@@ -23,10 +23,27 @@ internal static class RunCommand
             return 2;
         }
 
+        var seedText = ArgParser.GetString(flags, "--seed");
         int? seed = ArgParser.GetInt(flags, "--seed");
+        if (ArgParser.HasFlag(flags, "--seed") && seed is null)
+        {
+            Console.Error.WriteLine($"ERROR: --seed must be an integer, got '{seedText}'.");
+            return 2;
+        }
+
         var runId = ArgParser.GetString(flags, "--run-id");
-        var workdirPolicy = ParseWorkdirPolicy(ArgParser.GetString(flags, "--run-workdir-policy"));
-        var solverBackend = ParseSolverBackend(ArgParser.GetString(flags, "--solver-backend"));
+        RunWorkdirPolicy? workdirPolicy;
+        SolverBackend? solverBackend;
+        try
+        {
+            workdirPolicy = ParseWorkdirPolicy(ArgParser.GetString(flags, "--run-workdir-policy"));
+            solverBackend = ParseSolverBackend(ArgParser.GetString(flags, "--solver-backend"));
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"ERROR: {ex.Message}");
+            return 2;
+        }
 
         AppConfig config;
         try
@@ -40,7 +57,7 @@ internal static class RunCommand
             };
             config = ConfigLoader.LoadConfig(configPath, overrides);
         }
-        catch (ConfigError ex)
+        catch (ConfigException ex)
         {
             Console.Error.WriteLine($"ERROR: {ex.Message}");
             return 2;

@@ -23,7 +23,7 @@ internal static class NiTiSymmetry
 
     private static Matrix<double> M(double[,] v) => Matrix<double>.Build.DenseOfArray(v);
 
-    private static IReadOnlyList<Matrix<double>> BuildB2()
+    private static Matrix<double>[] BuildB2()
     {
         // Ops sourced from NiTi_pm3m.cif _symmetry_equiv_pos_as_xyz (1-indexed).
         // Expression 'a,b,c' means x'=a, y'=b, z'=c in terms of original x,y,z.
@@ -80,7 +80,7 @@ internal static class NiTiSymmetry
         };
     }
 
-    private static IReadOnlyList<Matrix<double>> BuildB19p()
+    private static Matrix<double>[] BuildB19p()
     {
         // From NiTiB19p.cif (P2_1/m, space group 11).
         // Only the rotational 3×3 part (translational part discarded).

@@ -27,7 +27,7 @@ internal static class ValidateConfigCommand
         {
             config = ConfigLoader.ValidateConfigFile(configPath);
         }
-        catch (ConfigError ex)
+        catch (ConfigException ex)
         {
             Console.Error.WriteLine($"ERROR: {ex.Message}");
             return 2;

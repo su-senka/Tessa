@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <ItemGroup>
-    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
-      <_Parameter1>Tessa.UnitTests</_Parameter1>
-    </AssemblyAttribute>
-  </ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>tessa</AssemblyName>
+    <RootNamespace>Tessa.Cli</RootNamespace>
+  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Tessa.Config\Tessa.Config.csproj" />
@@ -12,12 +12,5 @@
     <ProjectReference Include="..\Tessa.CppIntegration\Tessa.CppIntegration.csproj" />
     <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />
   </ItemGroup>
-
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
 
 </Project>

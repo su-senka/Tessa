@@ -389,12 +389,56 @@ public class CrystallographyTests
     }
 
     [Fact]
-    public void GenerateTwinParametersCacheReturnsSameObject()
+    public void GenerateTwinParametersIsDeterministicAcrossCalls()
     {
         var orientations = new List<IReadOnlyList<double>> { new double[] { 0.1, 0.5, 0.2 } };
         var r1 = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
         var r2 = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
-        Assert.Same(r1, r2);
+        Assert.Equal(r1.Normals[0], r2.Normals[0]);
+        Assert.Equal(r1.VolumeFractions, r2.VolumeFractions);
+        Assert.Equal(r1.Propensities, r2.Propensities);
+    }
+
+    [Fact]
+    public void TwinSystemCatalogIsComputedOnce()
+    {
+        Assert.Same(TwinningService.Catalog, TwinningService.Catalog);
+    }
+
+    // Each austenite deformation-twin family {K1}<η1> has 12 crystallographically
+    // distinct variants in the cubic B2 lattice. The original code keeps a symmetry-
+    // equivalent variant when either K1 or η1 is new (up to sign).
+    [Theory]
+    [InlineData("114")]
+    [InlineData("112")]
+    [InlineData("115")]
+    [InlineData("111")]
+    public void AusteniteDeformationTwinFamiliesHaveTwelveVariants(string family)
+    {
+        var ts = TwinningService.Catalog[family];
+        Assert.Equal(12, ts.N1_a.Count);
+        Assert.Equal(12, ts.A1_a.Count);
+        Assert.Equal(12, ts.C_a.Count);
+    }
+
+    [Fact]
+    public void AusteniteVariantsAreDistinctTwinningSystems()
+    {
+        foreach (var family in new[] { "114", "112", "115", "111" })
+        {
+            var ts = TwinningService.Catalog[family];
+            for (int i = 0; i < ts.N1_a.Count; i++)
+            {
+                // Shear direction lies in the twinning plane.
+                Assert.True(Math.Abs(ts.N1_a[i].DotProduct(ts.A1_a[i])) < 1e-12, $"{family}[{i}]");
+                for (int j = 0; j < i; j++)
+                {
+                    bool samePlane = Math.Abs(Math.Abs(ts.N1_a[i].DotProduct(ts.N1_a[j])) - 1) < 1e-12;
+                    bool sameDirection = Math.Abs(Math.Abs(ts.A1_a[i].DotProduct(ts.A1_a[j])) - 1) < 1e-12;
+                    Assert.False(samePlane && sameDirection, $"{family}: variants {j} and {i} coincide");
+                }
+            }
+        }
     }
 
     [Fact]

@@ -6,11 +6,11 @@ namespace Tessa.UnitTests;
 public class ConfigTests
 {
     // Walks up from the test binary to find the solution root (the directory
-    // containing Tessa.sln), mirroring the Python test's PROJECT_ROOT lookup.
+    // containing Tessa.slnx), mirroring the Python test's PROJECT_ROOT lookup.
     private static string SolutionRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Tessa.sln")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Tessa.slnx")))
             dir = dir.Parent;
         return dir?.FullName ?? throw new InvalidOperationException("Cannot locate solution root");
     }
@@ -43,7 +43,7 @@ public class ConfigTests
               "min_distance_among_lamellae": 0.1,
               "min_lamella_width": 0.05,
               "max_lamella_width": 0.5,
-              "growth_rates": [1.0],
+              "growth_rates": [1.0, 1.0, 1.0],
               "kappa": 0,
               "us": [0,0,1],
               "vs": [1,1,1],
@@ -52,7 +52,7 @@ public class ConfigTests
             }
             """;
         using var tmp = new TempConfigFile(json);
-        Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig(tmp.Path));
+        Assert.Throws<ConfigException>(() => ConfigLoader.LoadConfig(tmp.Path));
     }
 
     [Fact]
@@ -60,14 +60,14 @@ public class ConfigTests
     {
         var json = """{ "macroscopic_strain": 0.2 }""";
         using var tmp = new TempConfigFile(json);
-        var ex = Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig(tmp.Path));
+        var ex = Assert.Throws<ConfigException>(() => ConfigLoader.LoadConfig(tmp.Path));
         Assert.Contains("Missing required keys", ex.Message);
     }
 
     [Fact]
     public void NonJsonExtensionRejected()
     {
-        var ex = Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig("config.yaml"));
+        var ex = Assert.Throws<ConfigException>(() => ConfigLoader.LoadConfig("config.yaml"));
         Assert.Contains(".yaml", ex.Message);
     }
 
@@ -81,31 +81,49 @@ public class ConfigTests
             }
             """;
         using var tmp = new TempConfigFile(json);
-        var ex = Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig(tmp.Path));
+        var ex = Assert.Throws<ConfigException>(() => ConfigLoader.LoadConfig(tmp.Path));
         Assert.Contains("Unknown config keys", ex.Message);
     }
 
     [Fact]
-    public void UseSimulAnnealingDeprecationNoticePhaseN()
+    public void UseSimulAnnealingIsAcceptedWithDeprecationNotice()
     {
         var json = ValidJsonWith(extras: """
             , "use_simul_annealing": true
             """);
         using var tmp = new TempConfigFile(json);
-        var cfg = ConfigLoader.LoadConfig(tmp.Path, deprecationPhase: DeprecationPhase.N);
+        var cfg = ConfigLoader.LoadConfig(tmp.Path);
         Assert.Single(cfg.DeprecationNotices);
         Assert.Contains("use_simul_annealing", cfg.DeprecationNotices[0]);
     }
 
     [Fact]
-    public void UseSimulAnnealingFailsAtNPlusTwo()
+    public void UseSimulAnnealingSelectsBackendWhenSolverBackendAbsent()
     {
-        var json = ValidJsonWith(extras: """
-            , "use_simul_annealing": true
-            """);
-        using var tmp = new TempConfigFile(json);
-        Assert.Throws<ConfigError>(
-            () => ConfigLoader.LoadConfig(tmp.Path, deprecationPhase: DeprecationPhase.NPlusTwo));
+        var cfg = TinyConfigMinimal();
+        cfg.Remove("solver_backend");
+        cfg["use_simul_annealing"] = System.Text.Json.JsonSerializer.SerializeToElement(false);
+        Assert.Equal(SolverBackend.Deterministic, ConfigLoader.FromMapping(cfg, TinyDir()).SolverBackend);
+    }
+
+    [Fact]
+    public void AnnealingIsDefaultWhenNoBackendKeyIsGiven()
+    {
+        // Inherited default: use_simul_annealing defaults to true.
+        var cfg = TinyConfigMinimal();
+        cfg.Remove("solver_backend");
+        cfg.Remove("use_simul_annealing");
+        Assert.Equal(SolverBackend.Annealing, ConfigLoader.FromMapping(cfg, TinyDir()).SolverBackend);
+    }
+
+    [Fact]
+    public void GrowthRatesShorterThanMaxLamellaeFails()
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["max_lamellae_per_cell"] = System.Text.Json.JsonSerializer.SerializeToElement(6);
+        var ex = Assert.Throws<ConfigValidationException>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot()));
+        Assert.Contains("growth_rates: needs at least max_lamellae_per_cell (6) values, got 5", ex.Errors);
     }
 
     [Fact]
@@ -129,8 +147,8 @@ public class ConfigTests
     {
         var cfg = TinyConfigMinimal();
         cfg["seed"] = System.Text.Json.JsonSerializer.SerializeToElement(-1);
-        var ex = Assert.Throws<ConfigValidationError>(
-            () => ConfigLoader.FromMapping(cfg, SolutionRoot(), DeprecationPhase.N));
+        var ex = Assert.Throws<ConfigValidationException>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot()));
         Assert.Contains("seed: must be >= 0", ex.Errors);
     }
 
@@ -140,8 +158,8 @@ public class ConfigTests
         var cfg = TinyConfigMinimal();
         cfg["min_lamella_width"] = System.Text.Json.JsonSerializer.SerializeToElement(0.5);
         cfg["max_lamella_width"] = System.Text.Json.JsonSerializer.SerializeToElement(0.1);
-        var ex = Assert.Throws<ConfigValidationError>(
-            () => ConfigLoader.FromMapping(cfg, SolutionRoot(), DeprecationPhase.N));
+        var ex = Assert.Throws<ConfigValidationException>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot()));
         Assert.Contains("max_lamella_width: must be >= min_lamella_width", ex.Errors);
     }
 
@@ -150,12 +168,14 @@ public class ConfigTests
     {
         var cfg = TinyConfigMinimal();
         cfg["max_lamellae_per_cell"] = System.Text.Json.JsonSerializer.SerializeToElement(true);
-        var ex = Assert.Throws<ConfigValidationError>(
-            () => ConfigLoader.FromMapping(cfg, SolutionRoot(), DeprecationPhase.N));
+        var ex = Assert.Throws<ConfigValidationException>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot()));
         Assert.Contains("max_lamellae_per_cell: expected integer, got bool", ex.Errors);
     }
 
     // ---- helpers ----
+
+    private static string TinyDir() => Path.Combine(SolutionRoot(), "examples", "tiny");
 
     // Returns the tiny config's raw dictionary so individual tests can mutate it.
     private static Dictionary<string, System.Text.Json.JsonElement> TinyConfigMinimal()
@@ -183,7 +203,7 @@ public class ConfigTests
               "min_distance_among_lamellae": 0.1,
               "min_lamella_width": 0.05,
               "max_lamella_width": 0.5,
-              "growth_rates": [1.0],
+              "growth_rates": [1.0, 1.0, 1.0],
               "kappa": 0,
               "us": [0,0,1],
               "vs": [1,1,1],

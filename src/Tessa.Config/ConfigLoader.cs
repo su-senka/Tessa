@@ -4,77 +4,42 @@ namespace Tessa.Config;
 
 public static class ConfigLoader
 {
-    private sealed record DeprecatedFieldPolicy(
-        string Key,
-        string Replacement,
-        string FirstWarningVersion,
-        string RemovalVersion);
-
-    private static readonly IReadOnlyDictionary<string, DeprecatedFieldPolicy> DeprecatedFields =
-        new Dictionary<string, DeprecatedFieldPolicy>
+    // Keys that are still accepted but superseded, mapped to their replacement.
+    private static readonly IReadOnlyDictionary<string, string> DeprecatedKeys =
+        new Dictionary<string, string>
         {
-            ["use_simul_annealing"] = new("use_simul_annealing", "solver_backend", "0.1.0", "0.3.0")
+            ["use_simul_annealing"] = "solver_backend",
         };
 
-    public static AppConfig LoadConfig(
-        string configPath,
-        ConfigOverrides? overrides = null,
-        DeprecationPhase? deprecationPhase = null)
+    public static AppConfig LoadConfig(string configPath, ConfigOverrides? overrides = null)
     {
         var path = Path.GetFullPath(configPath);
         var data = ReadRawConfig(path);
-        var phase = ResolveDeprecationPhase(deprecationPhase);
 
         ApplyOverrides(data, overrides);
 
         try
         {
-            return FromMapping(data, Path.GetDirectoryName(path)!, phase);
+            return FromMapping(data, Path.GetDirectoryName(path)!);
         }
-        catch (ConfigValidationError ex)
+        catch (ConfigValidationException ex)
         {
             var detail = string.Join("\n", ex.Errors.Select(e => $"- {e}"));
-            throw new ConfigError($"Config validation failed for {path}:\n{detail}", ex);
+            throw new ConfigException($"Config validation failed for {path}:\n{detail}", ex);
         }
     }
 
-    public static AppConfig ValidateConfigFile(
-        string configPath,
-        DeprecationPhase? deprecationPhase = null)
-        => LoadConfig(configPath, overrides: null, deprecationPhase: deprecationPhase);
-
-    public static DeprecationPhase ResolveDeprecationPhase(
-        DeprecationPhase? explicit_ = null,
-        IReadOnlyDictionary<string, string>? env = null)
-    {
-        if (explicit_ is not null)
-            return explicit_.Value;
-
-        var environment = env ?? (IReadOnlyDictionary<string, string>)
-            System.Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
-                .ToDictionary(e => (string)e.Key, e => (string?)e.Value ?? "");
-
-        environment.TryGetValue("TESSA_DEPRECATION_PHASE", out var raw);
-        raw = (raw ?? "N").Trim();
-
-        return raw switch
-        {
-            "N" => DeprecationPhase.N,
-            "N+1" => DeprecationPhase.NPlusOne,
-            "N+2" => DeprecationPhase.NPlusTwo,
-            _ => throw new ConfigError(
-                "Invalid deprecation phase in TESSA_DEPRECATION_PHASE; expected one of N, N+1, N+2")
-        };
-    }
+    public static AppConfig ValidateConfigFile(string configPath) =>
+        LoadConfig(configPath, overrides: null);
 
     private static Dictionary<string, JsonElement> ReadRawConfig(string path)
     {
         if (!File.Exists(path))
-            throw new ConfigError($"Config file not found: {path}");
+            throw new ConfigException($"Config file not found: {path}");
 
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (ext != ".json")
-            throw new ConfigError($"Unsupported config format '{ext}'. Only JSON is supported.");
+            throw new ConfigException($"Unsupported config format '{ext}'. Only JSON is supported.");
 
         JsonDocument doc;
         try
@@ -84,13 +49,13 @@ public static class ConfigLoader
         }
         catch (JsonException ex)
         {
-            throw new ConfigError(
+            throw new ConfigException(
                 $"Invalid JSON in {path} at line {ex.LineNumber}, position {ex.BytePositionInLine}: {ex.Message}",
                 ex);
         }
 
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            throw new ConfigError($"Top-level config must be a JSON object: {path}");
+            throw new ConfigException($"Top-level config must be a JSON object: {path}");
 
         return doc.RootElement.EnumerateObject()
             .ToDictionary(p => p.Name, p => p.Value.Clone());
@@ -110,10 +75,7 @@ public static class ConfigLoader
             data["solver_backend"] = JsonSerializer.SerializeToElement(SolverBackendToString(sb));
     }
 
-    internal static AppConfig FromMapping(
-        Dictionary<string, JsonElement> data,
-        string baseDir,
-        DeprecationPhase phase)
+    internal static AppConfig FromMapping(Dictionary<string, JsonElement> data, string baseDir)
     {
         var errors = new List<string>();
         var deprecationNotices = new List<string>();
@@ -145,27 +107,10 @@ public static class ConfigLoader
         if (missing.Count > 0)
             errors.Add("Missing required keys: " + string.Join(", ", missing));
 
-        foreach (var (key, policy) in DeprecatedFields)
+        foreach (var (key, replacement) in DeprecatedKeys)
         {
-            if (!data.ContainsKey(key)) continue;
-
-            if (phase is DeprecationPhase.N or DeprecationPhase.NPlusOne)
-            {
-                var details =
-                    $"Deprecated config key '{policy.Key}' detected. " +
-                    $"Use '{policy.Replacement}' instead. " +
-                    $"First warned in {policy.FirstWarningVersion}, " +
-                    $"removal planned for {policy.RemovalVersion}.";
-                if (phase == DeprecationPhase.NPlusOne)
-                    details += " This key will fail validation in the next deprecation stage.";
-                deprecationNotices.Add(details);
-            }
-            else if (phase == DeprecationPhase.NPlusTwo)
-            {
-                errors.Add(
-                    $"{policy.Key}: removed in deprecation stage N+2; " +
-                    $"use '{policy.Replacement}' instead");
-            }
+            if (data.ContainsKey(key))
+                deprecationNotices.Add($"Config key '{key}' is deprecated; use '{replacement}' instead.");
         }
 
         // ---- type-coercion helpers (mirror Python's as_* nested functions) ----
@@ -400,6 +345,12 @@ public static class ConfigLoader
         if (maxLamellaWidth < minLamellaWidth)
             errors.Add("max_lamella_width: must be >= min_lamella_width");
 
+        // Lamella j uses growth_rates[j], so every possible lamella needs a rate.
+        var growthRates = AsRates("growth_rates");
+        if (growthRates.Count > 0 && maxLamellaePerCell > 0 && growthRates.Count < maxLamellaePerCell)
+            errors.Add(
+                $"growth_rates: needs at least max_lamellae_per_cell ({maxLamellaePerCell}) values, got {growthRates.Count}");
+
         // seed: absent or null JSON → null; otherwise parse as int with >= 0 check
         int? seedValue = null;
         if (data.TryGetValue("seed", out var seedEl) && seedEl.ValueKind != JsonValueKind.Null)
@@ -424,7 +375,7 @@ public static class ConfigLoader
             MinDistanceAmongLamellae = minDistanceAmongLamellae,
             MinLamellaWidth = minLamellaWidth,
             MaxLamellaWidth = maxLamellaWidth,
-            GrowthRates = AsRates("growth_rates"),
+            GrowthRates = growthRates,
             Kappa = AsFloat("kappa", defaultValue: 0.0),
             Us = AsVec3("us", defaultValue: [0.0, 0.0, 1.0]),
             Vs = AsVec3("vs", defaultValue: [1.0, 1.0, 1.0]),
@@ -439,7 +390,7 @@ public static class ConfigLoader
         };
 
         if (errors.Count > 0)
-            throw new ConfigValidationError(errors);
+            throw new ConfigValidationException(errors);
 
         return config;
     }

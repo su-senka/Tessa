@@ -91,13 +91,13 @@ public static class FeretBuilder
         bool verbose = false)
     {
         var cmakeExe = Which("cmake")
-            ?? throw new CppBuildError("cmake not found in PATH; install CMake >= 3.14");
+            ?? throw new CppBuildException("cmake not found in PATH; install CMake >= 3.14");
 
         var srcDir = Path.Combine(projectRoot, "native", "cpp");
         var buildDir = Path.Combine(srcDir, "build");
 
         if (!File.Exists(Path.Combine(srcDir, "CMakeLists.txt")))
-            throw new CppBuildError($"CMakeLists.txt not found at {srcDir}");
+            throw new CppBuildException($"CMakeLists.txt not found at {srcDir}");
 
         RunCmakeStep(cmakeExe, ["-S", srcDir, "-B", buildDir, $"-DCMAKE_BUILD_TYPE={buildType}"],
             workingDirectory: srcDir, verbose: verbose);
@@ -119,9 +119,9 @@ public static class FeretBuilder
         {
             result = ProcessRunner.RunCommand(allArgs, workingDirectory: workingDirectory);
         }
-        catch (ProcessExecutionError ex)
+        catch (ProcessExecutionException ex)
         {
-            throw new CppBuildError(ex.Message, ex);
+            throw new CppBuildException(ex.Message, ex);
         }
 
         if (verbose)
@@ -154,7 +154,7 @@ public static class FeretBuilder
         return Which(name);
     }
 
-    private static IReadOnlyDictionary<string, string> EnvironmentSnapshot()
+    private static Dictionary<string, string> EnvironmentSnapshot()
     {
         var result = new Dictionary<string, string>();
         foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())

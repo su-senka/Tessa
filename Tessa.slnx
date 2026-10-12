@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Tessa.Cli/Tessa.Cli.csproj" />
+    <Project Path="src/Tessa.Config/Tessa.Config.csproj" />
+    <Project Path="src/Tessa.CppIntegration/Tessa.CppIntegration.csproj" />
+    <Project Path="src/Tessa.Crystallography/Tessa.Crystallography.csproj" />
+    <Project Path="src/Tessa.Desktop/Tessa.Desktop.csproj" />
+    <Project Path="src/Tessa.Infra/Tessa.Infra.csproj" />
+    <Project Path="src/Tessa.Runner/Tessa.Runner.csproj" />
+    <Project Path="src/Tessa.Solver/Tessa.Solver.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tessa.RegressionTests/Tessa.RegressionTests.csproj" />
+    <Project Path="tests/Tessa.UnitTests/Tessa.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -43,7 +43,7 @@ internal static class DoctorCommand
                 FeretBuilder.BuildFeretTools(projectRoot);
                 Console.WriteLine("[OK   ] cpp:build: Feret binaries built successfully.");
             }
-            catch (CppBuildError ex)
+            catch (CppBuildException ex)
             {
                 Console.Error.WriteLine($"[ERROR] cpp:build: {ex.Message}");
                 errorCount++;
@@ -81,8 +81,8 @@ internal static class DoctorCommand
             ? new("tool:neper", "ok",   $"found at {neperPath}")
             : new("tool:neper", "warn", "not found in PATH or TESSA_NEPER"));
 
-        // General tools.
-        foreach (var tool in new[] { "voro++", "clang++", "g++" })
+        // Compilers (voro++ itself is vendored and compiled into the Feret tools).
+        foreach (var tool in new[] { "clang++", "g++" })
             checks.Add(ToolCheck(tool));
 
         // Feret build readiness (CMakeLists, sources, binaries, cmake, compiler).

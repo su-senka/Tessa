@@ -1,0 +1,43 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,targets,slnx,axaml,xml,json}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Fixture and snapshot data are frozen byte for byte.
+[tests/Tessa.RegressionTests/{Fixtures,Snapshots}/**]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+charset = unset
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_prefer_braces = when_multiline:silent
+dotnet_sort_system_directives_first = true
+
+# Scientific code mirrors the notation of the papers it implements (U_AM, L_A, eta1_a…).
+dotnet_diagnostic.IDE1006.severity = none
+# Culture-sensitive formatting is reviewed case by case; numeric I/O uses InvariantCulture.
+dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.CA1307.severity = suggestion
+dotnet_diagnostic.CA1310.severity = suggestion
+# Read-only interface return types are used deliberately to keep data immutable.
+dotnet_diagnostic.CA1859.severity = suggestion
+
+[tests/**.cs]
+# Test naming (Method_Scenario_Result) and literal-heavy test data.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1816.severity = none
+dotnet_diagnostic.CA1869.severity = none

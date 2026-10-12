@@ -9,7 +9,7 @@ public class CppIntegrationTests
     private static string SolutionRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Tessa.sln")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Tessa.slnx")))
             dir = dir.Parent;
         return dir?.FullName ?? throw new InvalidOperationException("Cannot locate solution root");
     }
@@ -112,7 +112,7 @@ public class CppIntegrationTests
         // Feret exits with non-zero (prints usage) when given no args.
         // This confirms the binary is invocable via RunFeret.
         var disc = FeretBuilder.DiscoverFeretTools(SolutionRoot());
-        var ex = Assert.Throws<Tessa.Infra.ProcessExecutionError>(
+        var ex = Assert.Throws<Tessa.Infra.ProcessExecutionException>(
             () => FeretRunner.RunFeret(disc.Feret!, []));
         // Error message must mention the binary name
         Assert.Contains("Feret", ex.Message);
@@ -122,7 +122,7 @@ public class CppIntegrationTests
     public void RunFeretTinyWithNoArgsExitsNonZeroButBinaryRuns()
     {
         var disc = FeretBuilder.DiscoverFeretTools(SolutionRoot());
-        var ex = Assert.Throws<Tessa.Infra.ProcessExecutionError>(
+        var ex = Assert.Throws<Tessa.Infra.ProcessExecutionException>(
             () => FeretRunner.RunFeret(disc.FeretTiny!, []));
         Assert.Contains("Feret_tiny", ex.Message);
     }

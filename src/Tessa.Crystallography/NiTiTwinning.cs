@@ -34,10 +34,6 @@ internal static class NiTiTwinningCalculator
 
         int nVariants = Ci_d.Length; // 12
 
-        // ── Seed twindata for key extraction ─────────────────────────────────
-        var seedTwinData = TwinEquationSolver.Solve(Uv[4], Uv[5],
-            L_A, Lr_A, L_M, Lr_M, R_AM[5], Ci_d[5], Ci_p[5], tol: 1e-10, min: false);
-
         // ── Initialise all transformation twin system containers ──────────────
         var twinSystems = new Dictionary<string, TwinSystem>();
         foreach (string tt in new[] { "100", "001", "Type I", "Type II" })
@@ -46,7 +42,7 @@ internal static class NiTiTwinningCalculator
         // ── Transformation twins (12×12 variant pairs) ───────────────────────
         BuildTransformationTwins(twinSystems, Uv, L_A, Lr_A, L_M, Lr_M,
             Ci_d, Ci_p, R_AM, b2SymOps, b2RecSymOps,
-            G_M, Gr_M, nVariants);
+            G_A, Gr_A, G_M, Gr_M, nVariants);
 
         // ── Deformation twins in martensite: 20-1 ────────────────────────────
         twinSystems["20-1"] = BuildMartensiteDeformationTwin20_1(
@@ -79,6 +75,7 @@ internal static class NiTiTwinningCalculator
         Matrix<double>[] Ci_d, Matrix<double>[] Ci_p, Matrix<double>[] R_AM,
         IReadOnlyList<Matrix<double>> b2SymOps,
         IReadOnlyList<Matrix<double>> b2RecSymOps,
+        Matrix<double> G_A, Matrix<double> Gr_A,
         Matrix<double> G_M, Matrix<double> Gr_M, int n)
     {
         for (int j = 0; j < n; j++)
@@ -217,7 +214,7 @@ internal static class NiTiTwinningCalculator
                     ts.Compression_a.Add(Qa * ts.Compression_m[^1]);
                     ts.Dm_a.Add(GetTwinningDislocation(
                         ts.K1_a_g[^1][0], ts.Eta1_a_g[^1][0], ts.Eta2_a_g[^1][0],
-                        L_A, G_M, Gr_M));
+                        L_A, G_A, Gr_A));
                 }
             }
         }
@@ -310,7 +307,8 @@ internal static class NiTiTwinningCalculator
                 VecEquals(K1new, k) || VecEquals(-1 * K1new, k));
             bool e1in = ts.Eta1_m.Any(e =>
                 VecEquals(eta1new, e) || VecEquals(-1 * eta1new, e));
-            if (k1in || e1in) continue;
+            // Original rule: keep the variant if either K1 or η1 is new (up to sign).
+            if (k1in && e1in) continue;
 
             AddMartensiteEntry(ts, eta1new, K1new, eta2new, K2new, L_M, Lr_M, G_M, Gr_M);
         }
@@ -345,10 +343,8 @@ internal static class NiTiTwinningCalculator
         ts.ShearAngle.Add(shearAngle);
         ts.S.Add(Math.Tan(shearAngle / 2) * 2);
 
-        var (strain, _, _) = ComputeStrainEigen(a1, n1, ts.S[^1], descending: false);
+        var (strain, tension, compression) = ComputeStrainEigen(a1, n1, ts.S[^1], descending: false);
         ts.StrainTensor_m.Add(strain);
-
-        var (_, tension, compression) = ComputeStrainEigen(a1, n1, ts.S[^1], descending: false);
         ts.Tension_m.Add(tension);
         ts.Compression_m.Add(compression);
         ts.Dm_m.Add(GetTwinningDislocation(K1, eta1, eta2, L, G, Gr));
@@ -367,10 +363,7 @@ internal static class NiTiTwinningCalculator
     {
         var ts = new TwinSystem();
 
-        // 114: n1 uses uvw2xyz for austenite (cubic), not hkl2xyz
-        bool isAustenite114Family = true; // all four families use uvw2xyz for n1 in Python
-        AddAusteniteEntry(ts, eta1_init, K1_init, eta2_init, K2_init,
-            L_A, Lr_A, G_A, Gr_A, useLatticeForNormal: isAustenite114Family);
+        AddAusteniteEntry(ts, eta1_init, K1_init, eta2_init, K2_init, L_A, Lr_A, G_A, Gr_A);
 
         for (int s = 0; s < b2RecSymOps.Count; s++)
         {
@@ -385,10 +378,10 @@ internal static class NiTiTwinningCalculator
                 VecEquals(K1new, k) || VecEquals(-1 * K1new, k));
             bool e1in = ts.Eta1_a.Any(e =>
                 VecEquals(eta1new, e) || VecEquals(-1 * eta1new, e));
-            if (k1in || e1in) continue;
+            // Original rule: keep the variant if either K1 or η1 is new (up to sign).
+            if (k1in && e1in) continue;
 
-            AddAusteniteEntry(ts, eta1new, K1new, eta2new, K2new,
-                L_A, Lr_A, G_A, Gr_A, useLatticeForNormal: isAustenite114Family);
+            AddAusteniteEntry(ts, eta1new, K1new, eta2new, K2new, L_A, Lr_A, G_A, Gr_A);
         }
         return ts;
     }
@@ -397,8 +390,7 @@ internal static class NiTiTwinningCalculator
         Vector<double> eta1, Vector<double> K1,
         Vector<double> eta2, Vector<double> K2,
         Matrix<double> L, Matrix<double> Lr,
-        Matrix<double> G, Matrix<double> Gr,
-        bool useLatticeForNormal)
+        Matrix<double> G, Matrix<double> Gr)
     {
         ts.Eta1_a.Add(eta1);
         ts.K1_a.Add(K1);
@@ -407,11 +399,10 @@ internal static class NiTiTwinningCalculator
 
         var a1 = L * eta1; a1 /= a1.L2Norm();
         var a2 = L * eta2; a2 /= a2.L2Norm();
-        // Python uses L (uvw→xyz) for n1 in austenite 114/112/115/111 blocks (not Lr)
-        var n1 = useLatticeForNormal ? (Lr * K1) : (Lr * K1);
-        n1 /= n1.L2Norm();
-        var n2 = useLatticeForNormal ? (Lr * K2) : (Lr * K2);
-        n2 /= n2.L2Norm();
+        // The Python code maps symmetry-equivalent K1/K2 with uvw2xyz rather than
+        // hkl2xyz; for the cubic parent lattice both give the same unit normal.
+        var n1 = Lr * K1; n1 /= n1.L2Norm();
+        var n2 = Lr * K2; n2 /= n2.L2Norm();
         ts.A1_a.Add(a1); ts.A2_a.Add(a2);
         ts.N1_a.Add(n1); ts.N2_a.Add(n2);
 
@@ -424,10 +415,8 @@ internal static class NiTiTwinningCalculator
         ts.ShearAngle.Add(shearAngle);
         ts.S.Add(Math.Tan(shearAngle / 2) * 2);
 
-        var (strain, _, _) = ComputeStrainEigen(a1, n1, ts.S[^1], descending: true);
+        var (strain, tension, compression) = ComputeStrainEigen(a1, n1, ts.S[^1], descending: true);
         ts.StrainTensor_a.Add(strain);
-
-        var (_, tension, compression) = ComputeStrainEigen(a1, n1, ts.S[^1], descending: true);
         ts.Tension_a.Add(tension);
         ts.Compression_a.Add(compression);
         ts.Dm_a.Add(GetTwinningDislocation(K1, eta1, eta2, L, G, Gr));

@@ -143,7 +143,7 @@ public sealed partial class RunViewModel : ObservableObject
                 $"Finished in {outcome.Duration.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)}s " +
                 $"· run {outcome.Result.GetValueOrDefault("run_id") ?? "?"}";
         }
-        catch (ConfigError ex)
+        catch (ConfigException ex)
         {
             IsFailed = true;
             StatusText = "Invalid config";
@@ -217,7 +217,7 @@ public sealed partial class RunViewModel : ObservableObject
             if (config.DeprecationNotices.Count > 0)
                 ErrorText = string.Join("\n", config.DeprecationNotices);
         }
-        catch (ConfigError ex)
+        catch (ConfigException ex)
         {
             ErrorText = ex.Message;
             StatusText = "Invalid config";

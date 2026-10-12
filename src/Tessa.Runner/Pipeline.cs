@@ -16,6 +16,8 @@ public static class Pipeline
     // Mirrors FERET_PARTITION_NUMBER in the Python source.
     private const int FeretPartitionNumber = 100;
 
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     public static Dictionary<string, string> RunPipeline(
         AppConfig config,
         RunWorkspace workspace,
@@ -27,7 +29,7 @@ public static class Pipeline
     {
         tessellationProvider ??= NeperTessellationProvider.Create();
 
-        logger.LogInformation("Entering Stage C pipeline");
+        RunnerLog.PipelineStarting(logger);
 
         var dataDir = Path.Combine(workspace.ArtifactsDir, "data");
         Directory.CreateDirectory(dataDir);
@@ -44,7 +46,7 @@ public static class Pipeline
             config.MacroscopicStrain,
             orientations,
             config.Strain,
-            msg => logger.LogInformation("{Message}", msg));
+            msg => RunnerLog.Stage(logger, msg));
 
         var normalsPath = WriteIndexedRows(
             Path.Combine(dataDir, "normals"),
@@ -84,11 +86,11 @@ public static class Pipeline
             Cells = cells,
         });
         var backendLabel = solverResult.Backend.ToString().ToLowerInvariant();
-        logger.LogInformation("Selected solver backend: {Backend}", backendLabel);
+        RunnerLog.SolverSelected(logger, backendLabel);
 
         var resultsJson = JsonSerializer.Serialize(
             CellsToSerializable(cells),
-            new JsonSerializerOptions { WriteIndented = true }) + "\n";
+            IndentedJson) + "\n";
         var resultsPath = Filesystem.WriteText(
             Path.Combine(workspace.ArtifactsDir, "results.json"),
             resultsJson);
@@ -124,7 +126,7 @@ public static class Pipeline
                 "status=ok",
             ]) + "\n");
 
-        logger.LogInformation("Wrote Stage C marker: {MarkerPath}", markerPath);
+        RunnerLog.MarkerWritten(logger, markerPath);
 
         return new Dictionary<string, string>
         {

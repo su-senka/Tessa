@@ -15,43 +15,6 @@ internal static class LatticeCorrespondence
                      Matrix<double>[] Cp, Matrix<double>[] CiP)
         B19pB2LatticeCorrespondence()
     {
-        // Waitz notation — 12 variants
-        // Each B19puvw→B2uvw column matrix: col0=a_m→B2, col1=b_m→B2, col2=c_m→B2
-        double[][,] cols = new double[][,]
-        {
-            // var 0: [1,0,0] [0,1,-1] [0,1,1]
-            new double[,]{{ 1, 0, 0},{ 0, 1, 1},{ 0,-1, 1}},
-            // var 1: [1,0,0] [0,-1,1] [0,-1,-1]
-            new double[,]{{ 1, 0, 0},{ 0,-1,-1},{ 0, 1,-1}},
-            // var 2: [1,0,0] [0,1,1] [0,-1,1]
-            new double[,]{{ 1, 0, 0},{ 0, 1,-1},{ 0, 1, 1}},
-            // var 3: [1,0,0] [0,-1,-1] [0,1,-1]
-            new double[,]{{ 1, 0, 0},{ 0,-1, 1},{ 0,-1,-1}},
-            // var 4: [0,-1,0] [-1,0,1] [-1,0,-1]
-            new double[,]{{ 0,-1,-1},{ 0, 1, 0},{-1,-1, 0}},
-            // var 5: [0,-1,0] [1,0,-1] [1,0,1]
-            new double[,]{{ 0,-1, 1},{ 0, 1, 0},{ 1,-1, 0}},
-            // var 6: [0,1,0] [1,0,1] [1,0,-1]
-            new double[,]{{ 0, 1, 1},{ 0, 1, 0},{ 1,-1, 0}},
-            // var 7: [0,1,0] [-1,0,-1] [-1,0,1]
-            new double[,]{{ 0, 1,-1},{ 0, 1, 0},{-1,-1, 0}},
-            // var 8: [0,0,-1] [1,-1,0] [-1,-1,0]
-            new double[,]{{ 0, 1,-1},{ 0,-1,-1},{-1, 0, 0}},
-            // var 9: [0,0,-1] [-1,1,0] [1,1,0]
-            new double[,]{{ 0,-1, 1},{ 0,-1, 1},{ 1, 0, 0}},
-            // var 10: [0,0,1] [-1,-1,0] [1,-1,0]
-            new double[,]{{ 0,-1,-1},{ 0, 1,-1},{-1, 0, 0}},
-            // var 11: [0,0,1] [1,1,0] [-1,1,0]
-            new double[,]{{ 0, 1, 1},{ 0,-1, 1},{ 1, 0, 0}},
-        };
-
-        // Waitz column assignments per variant from the Python source
-        // B19puvw_2_B2uvw_all[:,0,Variant], [:,1,Variant], [:,2,Variant]
-        var waitzCols = new double[][,]
-        {
-            // var 0
-            new double[,]{{1},{0},{0}}, // placeholder — we assign per variant below
-        };
         // Use the explicit per-variant data from the Python source
         var b19pToB2 = new Matrix<double>[12];
         PopulateWaitzMatrices(b19pToB2);

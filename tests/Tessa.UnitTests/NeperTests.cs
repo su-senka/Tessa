@@ -54,7 +54,7 @@ public class NeperTests : IDisposable
     public void ReadHeaderInvalidFileThrows()
     {
         var path = WriteTess("this is not a tess file");
-        Assert.Throws<TessellationParseError>(() => TessellationIo.ReadHeader(path));
+        Assert.Throws<TessellationParseException>(() => TessellationIo.ReadHeader(path));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class NeperTests : IDisposable
         var lines = Enumerable.Repeat("some line", 100).Append("***tess\n**cell\n7");
         var path = WriteTess(string.Join("\n", lines));
         // No ***tess in first 100 lines → parse error
-        Assert.Throws<TessellationParseError>(() => TessellationIo.ReadHeader(path));
+        Assert.Throws<TessellationParseException>(() => TessellationIo.ReadHeader(path));
     }
 
     // ---- TessellationIo.AssertValid ----
@@ -81,7 +81,7 @@ public class NeperTests : IDisposable
     public void AssertValidThrowsWhenCellCountBelowMinimum()
     {
         var path = WriteTess("***tess\n**cell\n2\n");
-        Assert.Throws<TessellationParseError>(
+        Assert.Throws<TessellationParseException>(
             () => TessellationIo.AssertValid(path, minCells: 5));
     }
 

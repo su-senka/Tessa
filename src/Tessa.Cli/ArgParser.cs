@@ -25,7 +25,8 @@ internal static class ArgParser
     internal static int? GetInt(IReadOnlyDictionary<string, string?> flags, string key)
     {
         var v = GetString(flags, key);
-        return v is not null && int.TryParse(v, out var n) ? n : null;
+        return v is not null && int.TryParse(v, System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
     internal static bool HasFlag(IReadOnlyDictionary<string, string?> flags, string key) =>

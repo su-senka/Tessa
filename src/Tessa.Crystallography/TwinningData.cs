@@ -82,8 +82,6 @@ internal static class TwinningDataCalculator
             td.A1.Add(a1);
 
             // Strain computations (mirrors the exec-dispatched block)
-            var z = MatrixHelper.Cross3(a1, n1);
-            var T = MatrixHelper.VStack3(n1, a1, z);   // not used after Python
             var Tij = 2 * MatrixHelper.Outer(a1, a1) - I;
             var strainNonSym = s * MatrixHelper.Outer(a1, n1);
             var defGrad = I + strainNonSym;

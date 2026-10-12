@@ -27,7 +27,7 @@ public static class SimulationRunner
             Path.Combine(workspace.LogsDir, "run.log"));
         var logger = runLogger.Logger;
 
-        logger.LogInformation("Starting run_id={RunId}", workspace.RunId);
+        RunnerLog.RunStarting(logger, workspace.RunId);
 
         var result = Pipeline.RunPipeline(config, workspace, logger, projectRoot, rng, effectiveSeed);
 

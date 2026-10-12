@@ -1,10 +1,10 @@
 namespace Tessa.Config;
 
-public sealed class ConfigValidationError : Exception
+public sealed class ConfigValidationException : Exception
 {
     public IReadOnlyList<string> Errors { get; }
 
-    public ConfigValidationError(IReadOnlyList<string> errors)
+    public ConfigValidationException(IReadOnlyList<string> errors)
         : base(string.Join("; ", errors))
     {
         Errors = errors;

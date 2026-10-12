@@ -39,7 +39,7 @@ public static class ProcessRunner
                 process.Kill(entireProcessTree: true);
                 stdoutTask.GetAwaiter().GetResult();
                 stderrTask.GetAwaiter().GetResult();
-                throw new ProcessExecutionError(
+                throw new ProcessExecutionException(
                     $"Command timed out after {timeoutSeconds}s: {string.Join(" ", args)}");
             }
         }
@@ -55,7 +55,7 @@ public static class ProcessRunner
             Stderr: stderrTask.GetAwaiter().GetResult());
 
         if (check && result.ExitCode != 0)
-            throw new ProcessExecutionError(
+            throw new ProcessExecutionException(
                 $"Command failed (exit={result.ExitCode}): {string.Join(" ", args)}\n" +
                 $"stderr:\n{result.Stderr.Trim()}");
 

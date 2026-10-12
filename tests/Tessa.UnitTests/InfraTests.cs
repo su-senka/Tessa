@@ -118,7 +118,7 @@ public class InfraTests : IDisposable
             ? ["cmd.exe", "/c", "exit 1"]
             : ["/bin/sh", "-c", "exit 1"];
 
-        var ex = Assert.Throws<ProcessExecutionError>(() => ProcessRunner.RunCommand(args));
+        var ex = Assert.Throws<ProcessExecutionException>(() => ProcessRunner.RunCommand(args));
         Assert.Contains("exit=1", ex.Message);
         Assert.Contains(args[0], ex.Message);
     }
@@ -141,7 +141,7 @@ public class InfraTests : IDisposable
             ? ["cmd.exe", "/c", "echo err 1>&2 && exit 1"]
             : ["/bin/sh", "-c", "echo err >&2; exit 1"];
 
-        var ex = Assert.Throws<ProcessExecutionError>(() => ProcessRunner.RunCommand(args));
+        var ex = Assert.Throws<ProcessExecutionException>(() => ProcessRunner.RunCommand(args));
         Assert.Contains("stderr:", ex.Message);
     }
 

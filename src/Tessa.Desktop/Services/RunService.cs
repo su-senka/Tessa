@@ -59,7 +59,7 @@ public sealed class RunService
         {
             if (stop.IsCancellationRequested) return;
             logPath = NewestRunLog(targetPath, since);
-            if (logPath is null) await Task.Delay(120);
+            if (logPath is null) await Task.Delay(120, CancellationToken.None);
         }
 
         using var stream = new FileStream(
@@ -69,17 +69,17 @@ public sealed class RunService
 
         while (true)
         {
-            if (await reader.ReadLineAsync() is { } line)
+            if (await reader.ReadLineAsync(CancellationToken.None) is { } line)
             {
                 log.Report(line);
                 continue;
             }
 
             if (stop.IsCancellationRequested) break;
-            await Task.Delay(100);
+            await Task.Delay(100, CancellationToken.None);
         }
 
-        while (await reader.ReadLineAsync() is { } remaining)
+        while (await reader.ReadLineAsync(CancellationToken.None) is { } remaining)
             log.Report(remaining);
     }
 

@@ -100,7 +100,7 @@ public sealed class NeperTessellationProvider : ITessellationProvider
         return null;
     }
 
-    private static IReadOnlyDictionary<string, string> EnvironmentSnapshot()
+    private static Dictionary<string, string> EnvironmentSnapshot()
     {
         var result = new Dictionary<string, string>();
         foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())

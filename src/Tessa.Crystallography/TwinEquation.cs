@@ -4,7 +4,7 @@ namespace Tessa.Crystallography;
 
 // Result record for a single (k=-1 or k=+1) solution from the twin equation solver.
 // Mirrors one element of the TWINDATA list from twin_equation_solution().
-internal sealed class TwinEquationResult
+internal sealed record TwinEquationResult
 {
     public double ShearAngle { get; init; }
     public double S { get; init; }
@@ -177,84 +177,27 @@ internal static class TwinEquationSolver
             });
         }
 
-        // Mirror Python: TWINDATA is built by swapping [1,0] then [0,1] solutions.
-        // Result 0: n1/a1 from k=-1 solution (idx 0), n2/a2 from k=+1 solution (idx 1).
-        // Result 1: n1/a1 from k=+1 solution (idx 1), n2/a2 from k=-1 solution (idx 0).
+        // Mirror Python: TWINDATA pairs each solution with its conjugate. The n2/a2,
+        // eta2/K2 fields of one solution are the n1/a1, eta1/K1 fields of the other.
         if (results.Count < 2) return results;
 
         var r0 = results[0];
         var r1 = results[1];
-
-        return new[]
-        {
-            new TwinEquationResult
-            {
-                ShearAngle   = r0.ShearAngle,
-                S            = r0.S,
-                B_a          = r0.B_a,
-                Rij_a        = r0.Rij_a,
-                K            = r0.K,
-                Type         = r0.Type,
-                N1_a         = r0.N1_a,
-                A1_a         = r0.A1_a,
-                N2_a         = r1.N1_a,
-                A2_a         = r1.A1_a,
-                Q_a          = r0.Q_a,
-                Eta1_a       = r0.Eta1_a,
-                K1_a         = r0.K1_a,
-                Eta1_a_type  = r0.Eta1_a_type,
-                K1_a_type    = r0.K1_a_type,
-                Eta2_a       = r1.Eta1_a,
-                K2_a         = r1.K1_a,
-                Eta2_a_type  = r1.Eta1_a_type,
-                K2_a_type    = r1.K1_a_type,
-                N1_m         = r0.N1_m,
-                A1_m         = r0.A1_m,
-                N2_m         = r1.N1_m,
-                A2_m         = r1.A1_m,
-                Q_m          = r0.Q_m,
-                R_m          = r0.R_m,
-                Eta1_m       = r0.Eta1_m,
-                K1_m         = r0.K1_m,
-                Eta2_m       = r1.Eta1_m,
-                K2_m         = r1.K1_m,
-                C_m          = r0.C_m,
-                C_a          = r0.C_a,
-            },
-            new TwinEquationResult
-            {
-                ShearAngle   = r1.ShearAngle,
-                S            = r1.S,
-                B_a          = r1.B_a,
-                Rij_a        = r1.Rij_a,
-                K            = r1.K,
-                Type         = r1.Type,
-                N1_a         = r1.N1_a,
-                A1_a         = r1.A1_a,
-                N2_a         = r0.N1_a,
-                A2_a         = r0.A1_a,
-                Q_a          = r1.Q_a,
-                Eta1_a       = r1.Eta1_a,
-                K1_a         = r1.K1_a,
-                Eta1_a_type  = r1.Eta1_a_type,
-                K1_a_type    = r1.K1_a_type,
-                Eta2_a       = r0.Eta1_a,
-                K2_a         = r0.K1_a,
-                Eta2_a_type  = r0.Eta1_a_type,
-                K2_a_type    = r0.K1_a_type,
-                N1_m         = r1.N1_m,
-                A1_m         = r1.A1_m,
-                N2_m         = r0.N1_m,
-                A2_m         = r0.A1_m,
-                Q_m          = r1.Q_m,
-                R_m          = r1.R_m,
-                Eta1_m       = r1.Eta1_m,
-                K1_m         = r1.K1_m,
-                Eta2_m       = r0.Eta1_m,
-                K2_m         = r0.K1_m,
-                C_m          = r1.C_m,
-                C_a          = r1.C_a,
-            },
-        };
+        return [WithConjugate(r0, r1), WithConjugate(r1, r0)];
     }
+
+    private static TwinEquationResult WithConjugate(TwinEquationResult twin, TwinEquationResult conjugate) =>
+        twin with
+        {
+            N2_a        = conjugate.N1_a,
+            A2_a        = conjugate.A1_a,
+            Eta2_a      = conjugate.Eta1_a,
+            K2_a        = conjugate.K1_a,
+            Eta2_a_type = conjugate.Eta1_a_type,
+            K2_a_type   = conjugate.K1_a_type,
+            N2_m        = conjugate.N1_m,
+            A2_m        = conjugate.A1_m,
+            Eta2_m      = conjugate.Eta1_m,
+            K2_m        = conjugate.K1_m,
+        };
 }

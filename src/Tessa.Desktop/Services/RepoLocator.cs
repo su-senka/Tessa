@@ -8,7 +8,7 @@ internal static class RepoLocator
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "Tessa.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "Tessa.slnx")))
                 return dir.FullName;
         }
 

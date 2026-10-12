@@ -107,6 +107,16 @@ public class CliTests
 
     // ── ValidateConfigCommand ─────────────────────────────────────────────
 
+    [Theory]
+    [InlineData("--seed", "abc")]
+    [InlineData("--run-workdir-policy", "nested")]
+    [InlineData("--solver-backend", "genetic")]
+    public void RunCommand_InvalidOptionValue_ReturnsExitCode2(string option, string value)
+    {
+        var code = RunCommand.Handle(["--config", "does-not-matter.json", option, value]);
+        Assert.Equal(2, code);
+    }
+
     [Fact]
     public void ValidateConfigCommand_MissingConfig_ReturnsExitCode2()
     {

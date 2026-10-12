@@ -76,11 +76,11 @@ public static class TessellationIo
         }
         catch (IOException ex)
         {
-            throw new TessellationParseError($"Cannot read .tess file {path}: {ex.Message}", ex);
+            throw new TessellationParseException($"Cannot read .tess file {path}: {ex.Message}", ex);
         }
 
         if (formatVersion is null && cellCount is null)
-            throw new TessellationParseError(
+            throw new TessellationParseException(
                 $"File does not appear to be a valid .tess file: {path}");
 
         return new TessellationHeader(formatVersion, generalFormat, cellCount);
@@ -90,7 +90,7 @@ public static class TessellationIo
     {
         var header = ReadHeader(path);
         if (header.CellCount is int count && count < minCells)
-            throw new TessellationParseError(
+            throw new TessellationParseException(
                 $".tess file {path} reports {count} cells, expected >= {minCells}");
         return header;
     }

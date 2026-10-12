@@ -1,39 +1,38 @@
 # tiny example
 
-Minimal 5-cell simulation used as the canonical first-release run.
+Minimal 5-grain simulation, used as the canonical first run.
 
 ## Usage
 
-From repository root:
+From the repository root:
 
 ```bash
-python main.py validate-config --config ./examples/tiny/config.json
-python main.py run --config ./examples/tiny/config.json --seed 7 --run-id first-release --run-workdir-policy target_subdir
+dotnet run --project src/Tessa.Cli -- validate-config --config ./examples/tiny/config.json
+dotnet run --project src/Tessa.Cli -- run --config ./examples/tiny/config.json --seed 7 --run-id first-release --run-workdir-policy target_subdir
 ```
 
 ## Inputs
 
-Uses in-repo inputs and CIF materials:
+All paths in `config.json` are relative to this directory.
 
 | Config key | File |
 |---|---|
-| `orientation_sample_path` | `examples/tiny/inputs/orientations` |
-| `tessellation_path` | `examples/tiny/inputs/tessellation` |
-| `inner_cells_path` | `examples/tiny/inputs/inner_cells` |
-| `neighbor_matrix_path` | `examples/tiny/inputs/M` |
-| `param_path` | `assets/NiTi/` |
+| `orientation_sample_path` | `inputs/orientations` (Bunge Euler angles in radians, one grain per line) |
+| `tessellation_path` | `inputs/tessellation` (`id x y z r` per line) |
+| `inner_cells_path` | `inputs/inner_cells` (1-based grain ids) |
+| `neighbor_matrix_path` | `inputs/M` (grain adjacency; not used by the pipeline yet) |
+| `param_path` | `../../assets/NiTi/` (CIF files; not used by the pipeline yet) |
 
 ## Outputs
 
 Written to `examples/tiny/result/first-release/`:
 
-- `artifacts/results.json` — per-cell simulation output
-- `artifacts/result.tess` — primary tessellation output
-- `artifacts/auxiliary.tess` — auxiliary tessellation output
+- `artifacts/results.json` — per-grain simulation results (twinning analysis and lamellae)
+- `artifacts/data/` — intermediate files (normals, volume fractions, Feret intervals and volume functions)
+- `artifacts/result.tess`, `artifacts/auxiliary.tess` — Neper output (see the known gap in the main README)
 - `logs/run.log` — run log
-
 
 ## Notes
 
-- `seed: 7` provides reproducible results for release checks.
-
+- The same `--seed` always reproduces the same results.
+- Seed 42 with this config is the end-to-end regression case in `tests/Tessa.RegressionTests`.
