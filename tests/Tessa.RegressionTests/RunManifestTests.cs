@@ -24,7 +24,7 @@ public sealed class RunManifestTests : IDisposable
             Config = config,
             Workspace = Filesystem.CreateRunWorkspace(_target, runsInSubdir: false, runIdOverride: runId),
             Seed = 42,
-            TessellationProvider = new StubTessellationProvider(),
+            Neper = new StubNeperRunner(),
         }, progress, cancellationToken);
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class RunManifestTests : IDisposable
 
         var stages = manifest["stages"]!.AsArray().Select(s => s!["stage"]!.GetValue<string>()).ToList();
         Assert.Equal(
-            ["reading_inputs", "twinning_analysis", "feret_geometry", "placing_lamellae", "writing_results", "tessellation"],
+            ["reading_inputs", "twinning_analysis", "feret_geometry", "placing_lamellae", "writing_results", "two_scale_tessellation"],
             stages);
 
         foreach (var input in manifest["inputs"]!.AsArray())
@@ -84,7 +84,7 @@ public sealed class RunManifestTests : IDisposable
             Config = reloaded,
             Workspace = Filesystem.CreateRunWorkspace(_target, runsInSubdir: false, runIdOverride: "second"),
             Seed = reloaded.Seed!.Value,
-            TessellationProvider = new StubTessellationProvider(),
+            Neper = new StubNeperRunner(),
         });
 
         Assert.Equal(File.ReadAllText(first.ResultsFile), File.ReadAllText(second.ResultsFile));

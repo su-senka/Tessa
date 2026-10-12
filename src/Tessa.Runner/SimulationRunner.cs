@@ -11,7 +11,7 @@ public static class SimulationRunner
         AppConfig config,
         string? runIdOverride = null,
         IProgress<PipelineProgress>? progress = null,
-        ITessellationProvider? tessellationProvider = null,
+        bool runNeper = true,
         CancellationToken cancellationToken = default)
     {
         var seed = config.Seed ?? Random.Shared.Next();
@@ -34,7 +34,7 @@ public static class SimulationRunner
                 Workspace = workspace,
                 Seed = seed,
                 Logger = logger,
-                TessellationProvider = tessellationProvider,
+                RunNeper = runNeper,
             }, progress, cancellationToken);
 
             RunnerLog.RunFinished(logger, result.Duration.TotalSeconds, result.CellCount, result.LamellaCount);

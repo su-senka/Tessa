@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
+    <ProjectReference Include="..\Tessa.Solver\Tessa.Solver.csproj" />
+  </ItemGroup>
+
+</Project>

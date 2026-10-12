@@ -76,7 +76,7 @@ internal sealed class RunManifest
                 })
                 .ToArray()),
             ["outputs"] = new JsonObject(outputs
-                .Where(kv => File.Exists(kv.Value) || Directory.Exists(kv.Value))
+                .Where(kv => kv.Value.Length > 0 && (File.Exists(kv.Value) || Directory.Exists(kv.Value)))
                 .Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)Workspace.Relative(kv.Value)))),
         };
 
@@ -97,7 +97,7 @@ internal sealed class RunManifest
         PipelineStage.FeretGeometry => "feret_geometry",
         PipelineStage.PlacingLamellae => "placing_lamellae",
         PipelineStage.WritingResults => "writing_results",
-        PipelineStage.Tessellation => "tessellation",
+        PipelineStage.TwoScaleTessellation => "two_scale_tessellation",
         _ => throw new ArgumentOutOfRangeException(nameof(stage)),
     };
 

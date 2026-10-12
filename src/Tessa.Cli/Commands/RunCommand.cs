@@ -90,6 +90,7 @@ internal static class RunCommand
                 config: config,
                 runIdOverride: runId,
                 progress: new StageProgressPrinter(),
+                runNeper: !ArgParser.HasFlag(flags, "--no-neper"),
                 cancellationToken: cancellation.Token);
         }
         catch (OperationCanceledException)
@@ -118,6 +119,7 @@ internal static class RunCommand
         Console.WriteLine($"  duration:        {result.Duration.TotalSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} s");
         Console.WriteLine($"  workspace_dir:   {ws.WorkspaceDir}");
         Console.WriteLine($"  results_file:    {result.ResultsFile}");
+        Console.WriteLine($"  two_scale_tess:  {result.TwoScaleTess ?? "(Neper not run; inputs in artifacts/neper)"}");
         Console.WriteLine($"  manifest_file:   {result.ManifestFile}");
         Console.WriteLine($"  log_file:        {ws.LogFile}");
         return 0;
@@ -162,5 +164,6 @@ internal static class RunCommand
         Console.WriteLine("  --run-id <string>                Optional explicit run ID for workspace naming.");
         Console.WriteLine("  --run-workdir-policy <policy>    Override workspace policy (runs_subdir|target_subdir).");
         Console.WriteLine("  --solver-backend <backend>       Override solver backend (deterministic|annealing).");
+        Console.WriteLine("  --no-neper                       Write the Neper input files but don't run Neper.");
     }
 }

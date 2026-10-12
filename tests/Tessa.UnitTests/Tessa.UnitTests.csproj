@@ -7,7 +7,12 @@
     <ProjectReference Include="..\..\src\Tessa.Solver\Tessa.Solver.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Crystallography\Tessa.Crystallography.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Runner\Tessa.Runner.csproj" />
+    <ProjectReference Include="..\..\src\Tessa.Neper\Tessa.Neper.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Cli\Tessa.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -24,7 +24,7 @@ Outputs go to `examples/tiny/result/first-release/`; see `examples/tiny/README.m
 
 ```
 tessa run --config <path> [--seed <n>] [--run-id <id>] [--run-workdir-policy runs_subdir|target_subdir]
-          [--solver-backend deterministic|annealing]
+          [--solver-backend deterministic|annealing] [--no-neper]
 tessa validate-config --config <path>
 tessa doctor
 ```
@@ -63,6 +63,7 @@ regression tests. See [docs/model-options.md](docs/model-options.md).
 | `src/Tessa.Runner` | Pipeline orchestration and file formats |
 | `src/Tessa.Config` | JSON config loading and validation |
 | `src/Tessa.Voronoi` | Feret intervals and volume functions via the native voro++ library |
+| `src/Tessa.Neper` | Two-scale Neper tessellation (grains split into twin lamellae) |
 | `src/Tessa.Infra` | Processes, logging, `.tess` I/O |
 | `src/Tessa.Cli` | The `tessa` command-line tool |
 | `src/Tessa.Desktop` | Avalonia desktop app (early) |
@@ -85,13 +86,9 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
 - **CMake ≥ 3.16 and a C++17 compiler** — `dotnet build` uses them to build `libtessa_voro`
   into `artifacts/native/` and copies it next to each app. Set `TESSA_NATIVE_LIB` to load a
   library from elsewhere.
-- **[Neper](https://neper.info/)** — must be on `PATH` (or set `TESSA_NEPER`); the run fails if
-  it is missing.
-
-> **Known gap:** the two-scale Neper export of the original code (`small.tess` / `2scale.tess`
-> with lamellae) is not ported yet. `result.tess` and `auxiliary.tess` are currently plain
-> Neper tessellations that do not reflect the simulated grains; `results.json` holds the
-> simulation results.
+- **[Neper](https://neper.info/)** — builds the two-scale tessellation (`small.tess`: grains,
+  `2scale.tess`: grains split into lamellae). Must be on `PATH` (or set `TESSA_NEPER`); with
+  `tessa run --no-neper` only its input files are written (`artifacts/neper/`).
 
 ## Third-party components
 

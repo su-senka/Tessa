@@ -26,6 +26,12 @@ The `*.exact` files hold the same Feret computation printed with 17 significant 
 `feret_unit_cube.exact` from `Feret_tiny`. `NativeFeretTests` requires `libtessa_voro` to
 reproduce them bit for bit on the reference platform (macOS, Apple silicon).
 
+`<fixture>/neper/` holds the two-scale Neper input files for the base config, deterministic
+solver, seed 42. They were written by the original Python functions (extracted verbatim from
+`Lamella-2.2_/core/tools.py`: `process_feret_data`, `write_auxiliary_files`,
+`recompute_lamellae`, `write_additional_files_for_neper`) from the same grains and lamellae;
+`TwoScaleExportTests` requires the C# export to reproduce every file byte for byte.
+
 ## `parity/`
 
 - `python_seed42_tiny.json` — the tiny example run through the original Python code

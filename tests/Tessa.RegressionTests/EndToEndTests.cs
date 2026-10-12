@@ -29,7 +29,7 @@ public class EndToEndTests
                 Config = config,
                 Workspace = workspace,
                 Seed = 42,
-                TessellationProvider = new StubTessellationProvider(),
+                Neper = new StubNeperRunner(),
             });
 
             var actual = JsonNode.Parse(File.ReadAllText(result.ResultsFile));

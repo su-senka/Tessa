@@ -29,7 +29,9 @@ Written to `examples/tiny/result/first-release/`:
 
 - `artifacts/results.json` — per-grain simulation results (twinning analysis and lamellae)
 - `artifacts/data/` — intermediate files (normals, volume fractions, Feret intervals and volume functions)
-- `artifacts/result.tess`, `artifacts/auxiliary.tess` — Neper output (see the known gap in the main README)
+- `artifacts/small.tess` — Neper tessellation of the grains (clipped to the unit cube)
+- `artifacts/2scale.tess` — the same grains split into lamellar layers (matrix and twin orientations)
+- `artifacts/neper/` — Neper input files (`seed`, `weight`, `ori`, `lam_wid`, `cell<i>`, …)
 - `logs/run.log` — run log
 - `run.json` — run manifest (version, seed, model options, input checksums, timings); its
   `config` section can be loaded as a config file to repeat the run

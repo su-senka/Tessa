@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Tessa.Config;
 using Tessa.Crystallography;
 using Tessa.Infra;
+using Tessa.Neper;
 using Tessa.Solver;
 using Tessa.Voronoi;
 
@@ -19,8 +20,12 @@ public sealed record PipelineRequest
     public required int Seed { get; init; }
     public ILogger Logger { get; init; } = NullLogger.Instance;
 
-    // Defaults to Neper (NeperTessellationProvider.Create()).
-    public ITessellationProvider? TessellationProvider { get; init; }
+    // Run Neper for the two-scale tessellation. When false, only its input files are
+    // written (artifacts/neper/), e.g. to run Neper elsewhere.
+    public bool RunNeper { get; init; } = true;
+
+    // Defaults to the Neper executable found on PATH or via TESSA_NEPER.
+    public INeperRunner? Neper { get; init; }
 }
 
 // The grain data a run starts from.
@@ -109,21 +114,27 @@ public static class Pipeline
             Path.Combine(workspace.ArtifactsDir, "results.json"),
             JsonSerializer.Serialize(CellsToSerializable(cells), IndentedJson) + "\n");
 
-        BeginStage(PipelineStage.Tessellation, "Neper tessellation");
-        var tessellationProvider = request.TessellationProvider ?? NeperTessellationProvider.Create();
-        // Neper failures surface as exceptions — no silent placeholder fallback.
-        var resultTess = Path.GetFullPath(tessellationProvider.Generate(
-            Path.Combine(workspace.ArtifactsDir, "result"), cells.Count));
-        var auxiliaryTess = Path.GetFullPath(tessellationProvider.Generate(
-            Path.Combine(workspace.ArtifactsDir, "auxiliary"), cells.Count));
+        BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
+        var neperDir = Path.Combine(workspace.ArtifactsDir, "neper");
+        var layout = ExportTwoScale(config, inputs, twinning, cells, neperDir, format);
+        string? smallTess = null, twoScaleTess = null;
+        if (request.RunNeper)
+        {
+            // Neper failures surface as exceptions — no silent fallback.
+            var neper = request.Neper ?? NeperProcessRunner.Create();
+            var (small, twoScale) = TwoScaleExport.RunNeper(neper, layout, neperDir);
+            smallTess = TessellationIo.CopyArtifact(small, Path.Combine(workspace.ArtifactsDir, TwoScaleExport.SmallTess));
+            twoScaleTess = TessellationIo.CopyArtifact(twoScale, Path.Combine(workspace.ArtifactsDir, TwoScaleExport.TwoScaleTess));
+        }
         manifest.RecordStage(currentStage, stageClock.Elapsed);
 
         clock.Stop();
         var manifestPath = manifest.Write(solverResult, cells, new Dictionary<string, string>
         {
             ["results"] = resultsPath,
-            ["result_tess"] = resultTess,
-            ["auxiliary_tess"] = auxiliaryTess,
+            ["small_tess"] = smallTess ?? "",
+            ["two_scale_tess"] = twoScaleTess ?? "",
+            ["neper_inputs"] = neperDir,
             ["data"] = dataDir,
             ["log"] = workspace.LogFile,
         }, clock.Elapsed);
@@ -136,8 +147,9 @@ public static class Pipeline
             Solver = solverResult,
             ResultsFile = resultsPath,
             ManifestFile = manifestPath,
-            ResultTess = resultTess,
-            AuxiliaryTess = auxiliaryTess,
+            SmallTess = smallTess,
+            TwoScaleTess = twoScaleTess,
+            TwoScaleGrains = layout.Cells.Count,
             CellCount = cells.Count,
             LamellaCount = cells.Sum(c => c.NumberOfLamellae()),
             Duration = clock.Elapsed,
@@ -176,6 +188,23 @@ public static class Pipeline
     {
         var feret = FeretGeometry.Compute(inputs.Generators, inputs.Radii, twinning.Normals);
         return config.Model.FullPrecisionGeometry ? feret : feret.RoundedToLegacyPrecision();
+    }
+
+    // prepare_for_neper(): clips every grain's Feret interval to the unit cube (voro++ with
+    // wall planes), maps its lamellae into it and writes the Neper input files. The clipped
+    // intervals are rounded like the other Feret values unless full precision is requested.
+    internal static TwoScaleLayout ExportTwoScale(
+        AppConfig config, SimulationInputs inputs, TwinningParameters twinning,
+        IReadOnlyList<Cell> cells, string neperDir, Func<double, string> format)
+    {
+        var clipped = FeretGeometry.ComputeClippedToUnitCube(inputs.Generators, inputs.Radii, twinning.Normals);
+        if (!config.Model.FullPrecisionGeometry)
+            clipped = clipped.RoundedToLegacyPrecision();
+        Filesystem.WriteText(Path.Combine(neperDir, "feret_small"), FeretText.FormatIntervals(clipped, format));
+
+        var layout = TwoScaleExport.Layout(cells, clipped.A, clipped.B);
+        TwoScaleExport.WriteInputs(layout, neperDir);
+        return layout;
     }
 
     // Twinning analysis, geometry and cell assembly — everything before the solver.

@@ -7,7 +7,7 @@ public enum PipelineStage
     FeretGeometry,
     PlacingLamellae,
     WritingResults,
-    Tessellation,
+    TwoScaleTessellation,
 }
 
 // Progress of a run. Completed/Total count work items within the stage when the stage

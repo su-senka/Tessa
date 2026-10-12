@@ -1,4 +1,4 @@
-using Tessa.Infra;
+using Tessa.Neper;
 using Tessa.Voronoi;
 
 namespace Tessa.Cli.Commands;
@@ -43,7 +43,7 @@ internal static class DoctorCommand
 
         checks.Add(NativeLibraryCheck());
 
-        var neperPath = NeperTessellationProvider.DiscoverNeperExecutable();
+        var neperPath = NeperExecutable.Discover();
         checks.Add(neperPath is not null
             ? new("tool:neper", "ok", $"found at {neperPath}")
             : new("tool:neper", "warn", "not found in PATH or TESSA_NEPER"));
