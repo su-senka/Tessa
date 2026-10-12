@@ -12,6 +12,9 @@ public sealed class LinearModel
 {
     public Formula Formula { get; }
     public IReadOnlyList<Coefficient> Coefficients { get; }
+
+    // Levels of the categorical variables in the fitted data (used for predictions).
+    public IReadOnlyDictionary<string, string[]> FactorLevels { get; }
     public double[] Fitted { get; }
     public double[] Residuals { get; }
     public int Observations { get; }
@@ -29,7 +32,8 @@ public sealed class LinearModel
     private LinearModel(Formula formula, DataTable data)
     {
         Formula = formula;
-        var columns = formula.DesignColumns(data);
+        FactorLevels = formula.FactorLevels(data);
+        var columns = formula.DesignColumns(data, FactorLevels);
         var y = Vector<double>.Build.DenseOfArray(Formula.Evaluate(formula.Response, data));
         int n = data.RowCount, p = columns.Count;
         if (p == 0) throw new ArgumentException("The model has no terms.");
@@ -80,7 +84,9 @@ public sealed class LinearModel
     // Predictions for new data (all variables used by the formula must be present).
     public double[] Predict(DataTable newData)
     {
-        var columns = Formula.DesignColumns(newData);
+        var columns = Formula.DesignColumns(newData, FactorLevels);
+        if (columns.Count != Coefficients.Count)
+            throw new ArgumentException("New data do not produce the fitted model's columns.");
         return Enumerable.Range(0, newData.RowCount)
             .Select(i => columns.Select((c, j) => c.Values[i] * Coefficients[j].Estimate).Sum())
             .ToArray();

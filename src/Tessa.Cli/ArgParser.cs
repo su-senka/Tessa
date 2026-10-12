@@ -40,6 +40,16 @@ internal static class ArgParser
     private static bool IsSwitch(string flag) =>
         flag is "--help" or "--all-cells" or "--no-neper" or "--moving-average" or "--build";
 
+    // All values of a repeatable flag, e.g. --run a --run b.
+    internal static List<string> GetAll(string[] args, string key)
+    {
+        var values = new List<string>();
+        for (int i = 0; i + 1 < args.Length; i++)
+            if (args[i] == key && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                values.Add(args[++i]);
+        return values;
+    }
+
     internal static string? GetString(IReadOnlyDictionary<string, string?> flags, string key) =>
         flags.TryGetValue(key, out var v) ? v : null;
 

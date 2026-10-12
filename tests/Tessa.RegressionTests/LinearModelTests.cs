@@ -95,6 +95,22 @@ public class LinearModelTests
             Assert.Equal(model.Fitted[i], predicted[i], 9);
     }
 
+    // Predicting for one group must use the fitted coding of the categorical variable.
+    [Fact]
+    public void PredictionsForASingleGroupUseTheFittedLevels()
+    {
+        var model = LinearModel.Fit("TSED ~ 0 + epsilon:model + I(epsilon^2):model + I(epsilon^3)", Data);
+        var rs = Enumerable.Range(0, Data.RowCount).Where(i => Data.Categorical("model")[i] == "RS").ToArray();
+        var newData = new DataTable(new Dictionary<string, string[]>
+        {
+            ["epsilon"] = rs.Select(i => Data.Numeric("epsilon")[i].ToString("R", CultureInfo.InvariantCulture)).ToArray(),
+            ["model"] = rs.Select(_ => "RS").ToArray(),
+        });
+        var predicted = model.Predict(newData);
+        for (int k = 0; k < rs.Length; k++)
+            Assert.Equal(model.Fitted[rs[k]], predicted[k], 9);
+    }
+
     [Fact]
     public void UnsupportedFormulasAreRejected()
     {

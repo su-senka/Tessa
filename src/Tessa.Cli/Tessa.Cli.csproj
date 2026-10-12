@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />
     <ProjectReference Include="..\Tessa.Texture\Tessa.Texture.csproj" />
     <ProjectReference Include="..\Tessa.Analysis\Tessa.Analysis.csproj" />
+    <ProjectReference Include="..\Tessa.Plotting\Tessa.Plotting.csproj" />
   </ItemGroup>
 
 </Project>

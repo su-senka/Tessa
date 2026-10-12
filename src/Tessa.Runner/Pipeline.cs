@@ -268,7 +268,7 @@ public static class Pipeline
 
     // Mirrors _read_tessellation(): 5-column whitespace-delimited text.
     // Column 0 is ignored; 1-3 are x/y/z; 4 is radius.
-    internal static (List<double[]> generators, List<double> radii) ReadTessellation(string path)
+    public static (List<double[]> generators, List<double> radii) ReadTessellation(string path)
     {
         var generators = new List<double[]>();
         var radii = new List<double>();
@@ -287,7 +287,7 @@ public static class Pipeline
     }
 
     // Mirrors _read_orientation(): 3-column whitespace-delimited (phi1, phi, phi2).
-    internal static List<IReadOnlyList<double>> ReadOrientation(string path)
+    public static List<IReadOnlyList<double>> ReadOrientation(string path)
     {
         var result = new List<IReadOnlyList<double>>();
         foreach (var line in File.ReadLines(path, Encoding.UTF8))
@@ -305,7 +305,7 @@ public static class Pipeline
     }
 
     // Mirrors _read_inner_cells(): one index per line, 1-based in file → 0-based in set.
-    internal static HashSet<int> ReadInnerCells(string path)
+    public static HashSet<int> ReadInnerCells(string path)
     {
         var inner = new HashSet<int>();
         foreach (var line in File.ReadLines(path, Encoding.UTF8))

@@ -1,0 +1,292 @@
+using MathNet.Numerics.Distributions;
+using ScottPlot;
+using SkiaSharp;
+using Tessa.Analysis;
+
+namespace Tessa.Plotting;
+
+// The thesis figures, formerly drawn with matplotlib/seaborn (uni/article/*.py) and R
+// (linreg.R). Numbers come from Tessa.Analysis (NumPy-style histograms, SciPy-style KDE,
+// R-style regression); this class only draws. Single-panel figures can be .png or .svg;
+// multi-panel figures are written as PNG.
+public static class Figures
+{
+    public const int Width = 1000;
+
+    // hist.py: one density histogram per run, stacked, sharing the x axis.
+    public static string Distributions(
+        IReadOnlyList<(string Label, RunData Run)> runs, DistributionMetric metric, string path)
+    {
+        var (bins, lo, hi, xMin, xMax, yMax, xLabel) = metric == DistributionMetric.Propensity
+            ? (40, 0.0, 0.5, 0.15, 0.52, 35.0, "Propensity")
+            : (40, 0.2, 0.7, 0.2, 0.7, 40.0, "Volume Fraction");
+
+        var plots = runs.Select((r, i) =>
+        {
+            var values = r.Run.Cells.Select(c => metric == DistributionMetric.Propensity
+                ? c.TwinningPropensity : c.VolumeFraction).ToList();
+            var plot = new Plot();
+            AddHistogram(plot, Histogram.Compute(values, bins, lo, hi, density: true), Colors.Black.WithAlpha(0.9));
+            plot.Title(r.Label, 15);
+            plot.YLabel("Frequency", 15);
+            if (i == runs.Count - 1) plot.XLabel(xLabel, 15);
+            plot.Axes.SetLimits(xMin, xMax, 0, yMax);
+            return plot;
+        }).ToList();
+
+        return SaveRows(plots, path, Width, 240 * plots.Count);
+    }
+
+    // lam_kde.py: KDE of normalised (centre, semi-width) for grains with one lamella, and
+    // per lamella for grains with two. Returns the written paths.
+    public static List<string> LamellaDensity(RunData run, string pathPrefix)
+    {
+        // load_json_data(): every grain with 1–3 lamellae, positions relative to the Feret interval.
+        var byCount = run.Cells
+            .Where(c => c.Rho > 0 && c.Lamellae.Count is >= 1 and <= 3)
+            .GroupBy(c => c.Lamellae.Count)
+            .ToDictionary(g => g.Key, g => g.Select(c => c.Lamellae
+                .Select(l => (Center: Math.Abs(l.Center - c.A) / c.Rho, Width: l.Width / c.Rho)).ToArray()).ToList());
+
+        var written = new List<string>();
+        if (byCount.TryGetValue(1, out var one) && one.Count >= 3)
+        {
+            var plot = DensityPanel(one.Select(r => r[0]).ToList(), 0.1, Colormap.Greens, "Center", "Semiwidth");
+            var path = pathPrefix + "-1-lamella.png";
+            plot.SavePng(path, 600, 400);
+            written.Add(path);
+        }
+        if (byCount.TryGetValue(2, out var two) && two.Count >= 3)
+        {
+            var first = DensityPanel(two.Select(r => r[0]).ToList(), 0.25, Colormap.Greys, "d₁", "Semi-width");
+            var second = DensityPanel(two.Select(r => r[1]).ToList(), 0.25, Colormap.Greys, "d₂", null);
+            written.Add(SaveColumns([first, second], pathPrefix + "-2-lamellae.png", 1200, 400));
+        }
+        return written;
+    }
+
+    // model.py: number of inner neighbours per inner grain (row sums of the inner block of M).
+    public static string NeighborCounts(IReadOnlyList<int> counts, string path)
+    {
+        var plot = new Plot();
+        int max = counts.Count == 0 ? 0 : counts.Max();
+        var bars = Enumerable.Range(0, max + 1)
+            .Select(k => new Bar { Position = k, Value = counts.Count(c => c == k), Size = 1, FillColor = Colors.Black, LineColor = Colors.Black })
+            .ToList();
+        plot.Add.Bars(bars);
+        plot.XLabel("Number of Neighbors", 20);
+        plot.YLabel("Number of Cells", 20);
+        plot.Axes.Margins(bottom: 0);
+        return Save(plot, path, 800, 500);
+    }
+
+    // model.py: volumes of the inner grains, 40 bins.
+    public static string GrainVolumes(IReadOnlyList<double> volumes, string path)
+    {
+        var plot = new Plot();
+        AddHistogram(plot, Histogram.Compute(volumes, 40), Colors.Black);
+        plot.XLabel("Cell Volume", 20);
+        plot.YLabel("Number of Cells", 20);
+        plot.Axes.Margins(bottom: 0);
+        return Save(plot, path, 800, 500);
+    }
+
+    // linreg.R diagnostics: normal QQ plot with qqline, and residuals against fitted values.
+    public static string RegressionDiagnostics(LinearModel model, string path)
+    {
+        var residuals = model.Residuals;
+        int n = residuals.Length;
+        var order = Enumerable.Range(0, n).OrderBy(i => residuals[i]).ToArray();
+        var theoretical = PPoints(n).Select(p => Normal.InvCDF(0, 1, p)).ToArray();
+        var sample = order.Select(i => residuals[i]).ToArray();
+
+        var qq = new Plot();
+        qq.Add.Markers(theoretical, sample, MarkerShape.FilledCircle, 5, Colors.Black);
+        // qqline: through the first and third quartiles of the sample and of N(0, 1).
+        double y1 = Quantile(sample, 0.25), y3 = Quantile(sample, 0.75);
+        double x1 = Normal.InvCDF(0, 1, 0.25), x3 = Normal.InvCDF(0, 1, 0.75);
+        double slope = (y3 - y1) / (x3 - x1), intercept = y1 - slope * x1;
+        var line = qq.Add.Function(x => intercept + slope * x);
+        line.LineColor = Colors.Black;
+        double pad = 0.05 * (sample[^1] - sample[0] + 1e-12);
+        qq.Axes.SetLimits(theoretical[0] - 0.2, theoretical[^1] + 0.2, sample[0] - pad, sample[^1] + pad);
+        qq.Title("Normal Q-Q Plot");
+        qq.XLabel("Theoretical Quantiles");
+        qq.YLabel("Sample Quantiles");
+
+        var rf = new Plot();
+        rf.Add.Markers(model.Fitted, residuals, MarkerShape.FilledCircle, 5, Colors.Gray);
+        rf.Add.HorizontalLine(0, 1, Colors.Gray, LinePattern.Dashed);
+        rf.XLabel("Fitted Values");
+        rf.YLabel("Residuals");
+
+        return SaveColumns([qq, rf], path, 1200, 500);
+    }
+
+    // linreg.R: data points of y against one variable, grouped by a categorical column,
+    // with the fitted curve of each group.
+    public static string RegressionCurves(
+        LinearModel model, DataTable data, string variable, string? group, double from, double to, string path)
+    {
+        var plot = new Plot();
+        var levels = group is null ? [""] : data.Levels(group);
+        var palette = new ScottPlot.Palettes.Category10();
+        var y = Formula.Evaluate(model.Formula.Response, data);
+        var x = data.Numeric(variable);
+
+        for (int g = 0; g < levels.Length; g++)
+        {
+            var color = palette.GetColor(g);
+            var rows = Enumerable.Range(0, data.RowCount)
+                .Where(i => group is null || data.Categorical(group)[i] == levels[g]).ToArray();
+            var markers = plot.Add.Markers(rows.Select(i => x[i]).ToArray(), rows.Select(i => y[i]).ToArray(),
+                g == 0 ? MarkerShape.OpenCircle : MarkerShape.OpenTriangleUp, 8, color);
+            markers.LegendText = levels[g];
+
+            const int points = 200;
+            var curveColumns = new Dictionary<string, string[]>
+            {
+                [variable] = Enumerable.Range(0, points)
+                    .Select(i => (from + (to - from) * i / (points - 1)).ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                    .ToArray(),
+            };
+            if (group is not null) curveColumns[group] = Enumerable.Repeat(levels[g], points).ToArray();
+            var curveData = new DataTable(curveColumns);
+            var curve = plot.Add.ScatterLine(curveData.Numeric(variable), model.Predict(curveData), color);
+            curve.LinePattern = LinePattern.Dashed;
+            curve.LineWidth = 2;
+        }
+
+        plot.XLabel(variable, 15);
+        plot.YLabel(model.Formula.Response, 15);
+        if (group is not null) plot.ShowLegend(Alignment.UpperLeft);
+        return Save(plot, path, 800, 600);
+    }
+
+    // linreg.R: predictions over a two-variable grid (ggplot geom_tile, plasma colours).
+    public static string RegressionHeatmap(
+        double[] xValues, double[] yValues, Func<double, double, double> predict, string xLabel, string yLabel,
+        string zLabel, string path)
+    {
+        var z = new double[yValues.Length, xValues.Length];
+        for (int r = 0; r < yValues.Length; r++)
+        for (int c = 0; c < xValues.Length; c++)
+            z[r, c] = predict(xValues[c], yValues[r]);
+
+        var plot = new Plot();
+        var heatmap = plot.Add.Heatmap(z);
+        heatmap.Colormap = new ScottPlot.Colormaps.Plasma();
+        heatmap.Extent = new CoordinateRect(xValues[0], xValues[^1], yValues[0], yValues[^1]);
+        heatmap.FlipVertically = true;
+        var bar = plot.Add.ColorBar(heatmap);
+        bar.Label = zLabel;
+        plot.XLabel(xLabel, 16);
+        plot.YLabel(yLabel, 16);
+        plot.Axes.Margins(0, 0);
+        return Save(plot, path, 800, 600);
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    private static Plot DensityPanel(List<(double Center, double Width)> points, double yMax, Colormap colormap,
+        string xLabel, string? yLabel)
+    {
+        var plot = new Plot();
+        var cx = points.Select(p => p.Center).ToArray();
+        var cy = points.Select(p => p.Width).ToArray();
+        // The article's limits (0.1 / 0.25), extended when the data reach beyond them.
+        yMax = Math.Max(yMax, cy.Max() * 1.05);
+
+        const int size = 200;
+        try
+        {
+            var kde = new GaussianKde2D(cx, cy);
+            var grid = kde.Grid(0, 1, 0, yMax, size);
+            var heatmap = plot.Add.Heatmap(grid);
+            heatmap.Colormap = colormap == Colormap.Greens
+                ? new ScottPlot.Colormaps.Greens()
+                : new ScottPlot.Colormaps.GrayscaleReversed();
+            heatmap.Extent = new CoordinateRect(0, 1, 0, yMax);
+            heatmap.FlipVertically = true;
+            heatmap.Smooth = true;
+            var bar = plot.Add.ColorBar(heatmap);
+            bar.Label = "Density";
+        }
+        catch (ArgumentException)
+        {
+            // Degenerate data (e.g. identical widths): show the points only.
+        }
+
+        plot.Add.Markers(cx, cy, MarkerShape.FilledCircle, 4, Colors.Black.WithAlpha(0.5));
+        plot.Axes.SetLimits(0, 1, 0, yMax);
+        plot.XLabel(xLabel, 15);
+        if (yLabel is not null) plot.YLabel(yLabel, 15);
+        return plot;
+    }
+
+    private enum Colormap { Greens, Greys }
+
+    private static void AddHistogram(Plot plot, Histogram histogram, Color color)
+    {
+        var bars = histogram.Counts.Select((count, i) => new Bar
+        {
+            Position = (histogram.Edges[i] + histogram.Edges[i + 1]) / 2,
+            Value = count,
+            Size = histogram.Edges[i + 1] - histogram.Edges[i],
+            FillColor = color,
+            LineWidth = 0,
+        }).ToList();
+        plot.Add.Bars(bars);
+    }
+
+    // R's ppoints(n): (i − a)/(n + 1 − 2a), a = 3/8 for n ≤ 10, else 1/2.
+    internal static double[] PPoints(int n)
+    {
+        double a = n <= 10 ? 3.0 / 8 : 0.5;
+        return Enumerable.Range(1, n).Select(i => (i - a) / (n + 1 - 2 * a)).ToArray();
+    }
+
+    // R's default quantile (type 7) of sorted values.
+    internal static double Quantile(double[] sorted, double p)
+    {
+        double h = (sorted.Length - 1) * p;
+        int lo = (int)Math.Floor(h);
+        int hi = Math.Min(lo + 1, sorted.Length - 1);
+        return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]);
+    }
+
+    private static string Save(Plot plot, string path, int width, int height)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) plot.SaveSvg(path, width, height);
+        else plot.SavePng(path, width, height);
+        return Path.GetFullPath(path);
+    }
+
+    private static string SaveRows(IReadOnlyList<Plot> plots, string path, int width, int height) =>
+        SaveMultiplot(plots, new ScottPlot.MultiplotLayouts.Rows(), path, width, height);
+
+    private static string SaveColumns(IReadOnlyList<Plot> plots, string path, int width, int height) =>
+        SaveMultiplot(plots, new ScottPlot.MultiplotLayouts.Columns(), path, width, height);
+
+    private static string SaveMultiplot(IReadOnlyList<Plot> plots, IMultiplotLayout layout, string path, int width, int height)
+    {
+        // Multiplot(first) avoids the empty default subplot of the parameterless constructor.
+        var multiplot = new Multiplot(plots[0]) { Layout = layout };
+        foreach (var plot in plots.Skip(1)) multiplot.Subplots.Add(plot);
+
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        surface.Canvas.Clear(SKColors.White);
+        multiplot.Render(surface.Canvas, new PixelRect(0, width, height, 0));
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+
+        var full = Path.GetFullPath(Path.ChangeExtension(path, ".png"));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        using var file = File.Create(full);
+        data.SaveTo(file);
+        return full;
+    }
+}
+
+public enum DistributionMetric { Propensity, VolumeFraction }

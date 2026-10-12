@@ -20,6 +20,7 @@ internal static class CliApp
             "sample-orientations" => SampleOrientationsCommand.Handle(args[1..]),
             "fit"             => FitCommand.Handle(args[1..]),
             "export"          => ExportCommand.Handle(args[1..]),
+            "plot"            => PlotCommand.Handle(args[1..]),
             "--help" or "-h" or "help" => Help(),
             var cmd => Unknown(cmd),
         };
@@ -46,6 +47,7 @@ internal static class CliApp
         Console.WriteLine("  sample-orientations  Generate grain orientations (textured / moving average).");
         Console.WriteLine("  export           Write analysis tables (runs, cells, lamellae) from run results.");
         Console.WriteLine("  fit              Least-squares regression with an R-style formula.");
+        Console.WriteLine("  plot             Thesis figures: distributions, lamellae, grains.");
         Console.WriteLine();
         Console.WriteLine("Run 'tessa <command> --help' for command-specific options.");
     }

@@ -48,6 +48,19 @@ internal static class FitCommand
             if (ArgParser.GetString(flags, "--json") is { } jsonPath)
                 Filesystem.WriteText(jsonPath, ToJson(model, comparison).ToJsonString(Indented) + "\n");
 
+            if (ArgParser.GetString(flags, "--plot") is { } plotPrefix)
+            {
+                Console.WriteLine($"Wrote {Tessa.Plotting.Figures.RegressionDiagnostics(model, plotPrefix + "-diagnostics.png")}");
+                if (ArgParser.GetString(flags, "--curve") is { } curve)
+                {
+                    var (variable, range) = (curve.Split('=')[0], curve.Split('=')[1].Split(':'));
+                    var group = model.Formula.Terms.SelectMany(t => t).FirstOrDefault(data.IsCategorical);
+                    Console.WriteLine("Wrote " + Tessa.Plotting.Figures.RegressionCurves(model, data, variable, group,
+                        double.Parse(range[0], CultureInfo.InvariantCulture), double.Parse(range[1], CultureInfo.InvariantCulture),
+                        plotPrefix + "-curves.png"));
+                }
+            }
+
             if (ArgParser.GetString(flags, "--grid") is { } grid)
             {
                 var gridOut = ArgParser.GetString(flags, "--grid-out")
@@ -62,6 +75,16 @@ internal static class FitCommand
                 }
                 Filesystem.WriteText(gridOut, sb.ToString());
                 Console.WriteLine($"Wrote {table.RowCount} predictions to {Path.GetFullPath(gridOut)}");
+
+                if (ArgParser.GetString(flags, "--plot") is { } heatmapPrefix && table.Columns.Count == 2)
+                {
+                    var (xName, yName) = (table.Columns[0], table.Columns[1]);
+                    var xs = table.Numeric(xName).Distinct().ToArray();
+                    var ys = table.Numeric(yName).Distinct().ToArray();
+                    Console.WriteLine("Wrote " + Tessa.Plotting.Figures.RegressionHeatmap(xs, ys, (x, y) =>
+                        model.Predict(new DataTable(new Dictionary<string, double[]> { [xName] = [x], [yName] = [y] }))[0],
+                        xName, yName, model.Formula.Response, heatmapPrefix + "-grid.png"));
+                }
             }
             return 0;
         }
@@ -154,5 +177,7 @@ internal static class FitCommand
         Console.WriteLine("  --compare \"y ~ …\"       F-test against a nested (reduced) model, like anova(reduced, full).");
         Console.WriteLine("  --json <path>          Write coefficients and statistics as JSON.");
         Console.WriteLine("  --grid \"x=lo:hi:n,…\"   Predict on a grid (empty lo/hi: data range), with --grid-out <csv>.");
+        Console.WriteLine("  --plot <prefix>        Diagnostics (QQ, residuals vs fitted) and, with a 2-variable --grid, a heatmap.");
+        Console.WriteLine("  --curve \"x=lo:hi\"      With --plot: data and fitted curves against x, per categorical level.");
     }
 }

@@ -59,8 +59,16 @@ public sealed class Formula
         return new Formula(text, response, intercept, terms, variables);
     }
 
-    // The design matrix columns: name and values per row.
-    public List<(string Name, double[] Values)> DesignColumns(DataTable data)
+    // Factor levels of every categorical variable in the formula, as found in `data`.
+    public Dictionary<string, string[]> FactorLevels(DataTable data) =>
+        Terms.SelectMany(t => t).Distinct()
+            .Where(f => IsCategorical(f, data))
+            .ToDictionary(f => f, f => data.Levels(f));
+
+    // The design matrix columns: name and values per row. Pass the levels of the fitted
+    // data when building columns for new data, so the coding (and column order) matches.
+    public List<(string Name, double[] Values)> DesignColumns(
+        DataTable data, IReadOnlyDictionary<string, string[]>? levels = null)
     {
         var columns = new List<(string, double[])>();
         if (HasIntercept)
@@ -89,12 +97,12 @@ public sealed class Formula
             }
 
             var factor = categorical[0];
-            var levels = data.Levels(factor);
+            var factorLevels = levels is not null && levels.TryGetValue(factor, out var known) ? known : data.Levels(factor);
             var labels = data.Categorical(factor);
             bool marginPresent = numeric.Count == 0
                 ? HasIntercept
                 : Terms.Any(t => t.ToHashSet().SetEquals(numeric));
-            foreach (var level in marginPresent ? levels.Skip(1) : levels)
+            foreach (var level in marginPresent ? factorLevels.Skip(1) : factorLevels)
             {
                 var values = product.Select((p, i) => labels[i] == level ? p : 0.0).ToArray();
                 var name = string.Join(':', ordered.Select(f => f == factor ? factor + level : f));
