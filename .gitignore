@@ -1,6 +1,8 @@
-# .NET build outputs
-bin/
-obj/
+# .NET build outputs (src and tests projects only)
+src/*/bin/
+src/*/obj/
+tests/*/bin/
+tests/*/obj/
 
 # NuGet
 *.nupkg
