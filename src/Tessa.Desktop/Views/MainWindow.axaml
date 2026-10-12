@@ -1,0 +1,81 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Tessa.Desktop.ViewModels"
+        xmlns:views="using:Tessa.Desktop.Views"
+        xmlns:svc="using:Tessa.Desktop.Services"
+        x:Class="Tessa.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Tessa"
+        Width="1200" Height="820"
+        MinWidth="1000" MinHeight="660"
+        Background="Transparent"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1">
+
+  <Grid ColumnDefinitions="234,*">
+
+    <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="10,0,10,12">
+
+        <StackPanel Grid.Row="0" Margin="10,54,10,16" Spacing="3">
+          <TextBlock Text="Tessa" Classes="title" />
+          <TextBlock Text="NiTi twinning simulation" Classes="caption" />
+        </StackPanel>
+
+        <ListBox Grid.Row="1"
+                 Classes="nav"
+                 ItemsSource="{Binding NavItems}"
+                 SelectedItem="{Binding SelectedNavItem}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:NavItem">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{Binding Icon}" Width="13" Height="13" />
+                <TextBlock Text="{Binding Title}"
+                           FontSize="13"
+                           FontWeight="Medium"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="3" Spacing="6" IsVisible="{Binding HasRecentRuns}">
+          <TextBlock Text="RECENT RUNS" Classes="sectionLabel" Margin="10,0,0,2" />
+          <ItemsControl ItemsSource="{Binding RecentRuns}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="svc:RecentRun">
+                <Button Classes="recentRun" Click="OnRecentRunClick" ToolTip.Tip="{Binding Path}">
+                  <StackPanel Spacing="1" HorizontalAlignment="Left">
+                    <TextBlock Text="{Binding RunId}" FontSize="12" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ModifiedText}" Classes="caption" FontSize="10.5" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+      </Grid>
+    </Border>
+
+    <Border Grid.Column="1"
+            Background="{DynamicResource ContentBrush}"
+            BorderBrush="{DynamicResource SeparatorBrush}"
+            BorderThickness="1,0,0,0">
+      <TransitioningContentControl Content="{Binding SelectedNavItem.Page}">
+        <TransitioningContentControl.PageTransition>
+          <CrossFade Duration="0:0:0.18" />
+        </TransitioningContentControl.PageTransition>
+        <TransitioningContentControl.DataTemplates>
+          <DataTemplate DataType="vm:RunViewModel">
+            <views:RunView />
+          </DataTemplate>
+          <DataTemplate DataType="vm:PlaceholderViewModel">
+            <views:PlaceholderView />
+          </DataTemplate>
+        </TransitioningContentControl.DataTemplates>
+      </TransitioningContentControl>
+    </Border>
+
+  </Grid>
+</Window>

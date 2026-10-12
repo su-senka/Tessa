@@ -4,6 +4,12 @@ src/*/obj/
 tests/*/bin/
 tests/*/obj/
 
+# University notes and data
+uni/
+
+# Legacy code snapshot
+Lamella-2.2_/
+
 # NuGet
 *.nupkg
 *.snupkg

@@ -1,0 +1,77 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <ResourceDictionary.ThemeDictionaries>
+
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="SidebarBrush"          Color="#B8F6F6F8" />
+      <SolidColorBrush x:Key="ContentBrush"          Color="#FFF7F7F9" />
+      <SolidColorBrush x:Key="CardBrush"             Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CardBorderBrush"       Color="#14000000" />
+      <SolidColorBrush x:Key="WellBrush"             Color="#FFF0F0F3" />
+      <SolidColorBrush x:Key="TextPrimaryBrush"      Color="#FF1D1D1F" />
+      <SolidColorBrush x:Key="TextSecondaryBrush"    Color="#993C3C43" />
+      <SolidColorBrush x:Key="TextTertiaryBrush"     Color="#663C3C43" />
+      <SolidColorBrush x:Key="SeparatorBrush"        Color="#2E3C3C43" />
+      <SolidColorBrush x:Key="AccentBrush"           Color="#FF007AFF" />
+      <SolidColorBrush x:Key="AccentHoverBrush"      Color="#FF0A6FE8" />
+      <SolidColorBrush x:Key="AccentPressedBrush"    Color="#FF0060D6" />
+      <SolidColorBrush x:Key="AccentSoftBrush"       Color="#1F007AFF" />
+      <SolidColorBrush x:Key="ControlFillBrush"      Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="ControlBorderBrush"    Color="#28000000" />
+      <SolidColorBrush x:Key="HoverFillBrush"        Color="#0F000000" />
+      <SolidColorBrush x:Key="SegmentTrackBrush"     Color="#12000000" />
+      <SolidColorBrush x:Key="SegmentThumbBrush"     Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="SuccessBrush"          Color="#FF34C759" />
+      <SolidColorBrush x:Key="SuccessSoftBrush"      Color="#2434C759" />
+      <SolidColorBrush x:Key="DangerBrush"           Color="#FFD70015" />
+      <SolidColorBrush x:Key="DangerSoftBrush"       Color="#20FF3B30" />
+      <SolidColorBrush x:Key="LogSurfaceBrush"       Color="#FF1C1C1E" />
+      <SolidColorBrush x:Key="LogTextBrush"          Color="#FFE8E8ED" />
+      <BoxShadows x:Key="CardShadow">0 1 2 #14000000, 0 6 16 -4 #1A000000</BoxShadows>
+      <BoxShadows x:Key="ThumbShadow">0 1 2 #26000000</BoxShadows>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="SidebarBrush"          Color="#B21F1F22" />
+      <SolidColorBrush x:Key="ContentBrush"          Color="#FF1A1A1C" />
+      <SolidColorBrush x:Key="CardBrush"             Color="#FF242428" />
+      <SolidColorBrush x:Key="CardBorderBrush"       Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="WellBrush"             Color="#FF2C2C30" />
+      <SolidColorBrush x:Key="TextPrimaryBrush"      Color="#FFF5F5F7" />
+      <SolidColorBrush x:Key="TextSecondaryBrush"    Color="#99EBEBF5" />
+      <SolidColorBrush x:Key="TextTertiaryBrush"     Color="#5CEBEBF5" />
+      <SolidColorBrush x:Key="SeparatorBrush"        Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="AccentBrush"           Color="#FF0A84FF" />
+      <SolidColorBrush x:Key="AccentHoverBrush"      Color="#FF3395FF" />
+      <SolidColorBrush x:Key="AccentPressedBrush"    Color="#FF0060D6" />
+      <SolidColorBrush x:Key="AccentSoftBrush"       Color="#2E0A84FF" />
+      <SolidColorBrush x:Key="ControlFillBrush"      Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="ControlBorderBrush"    Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="HoverFillBrush"        Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="SegmentTrackBrush"     Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="SegmentThumbBrush"     Color="#FF55555A" />
+      <SolidColorBrush x:Key="SuccessBrush"          Color="#FF30D158" />
+      <SolidColorBrush x:Key="SuccessSoftBrush"      Color="#2E30D158" />
+      <SolidColorBrush x:Key="DangerBrush"           Color="#FFFF453A" />
+      <SolidColorBrush x:Key="DangerSoftBrush"       Color="#2EFF453A" />
+      <SolidColorBrush x:Key="LogSurfaceBrush"       Color="#FF121214" />
+      <SolidColorBrush x:Key="LogTextBrush"          Color="#FFE8E8ED" />
+      <BoxShadows x:Key="CardShadow">0 1 2 #40000000, 0 8 20 -6 #59000000</BoxShadows>
+      <BoxShadows x:Key="ThumbShadow">0 1 3 #59000000</BoxShadows>
+    </ResourceDictionary>
+
+  </ResourceDictionary.ThemeDictionaries>
+
+  <FontFamily x:Key="FontSans">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
+  <FontFamily x:Key="FontMono">Menlo, SF Mono, Consolas, monospace</FontFamily>
+
+  <CornerRadius x:Key="RadiusSm">6</CornerRadius>
+  <CornerRadius x:Key="RadiusMd">8</CornerRadius>
+  <CornerRadius x:Key="RadiusLg">12</CornerRadius>
+  <CornerRadius x:Key="RadiusXl">16</CornerRadius>
+  <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+  <StreamGeometry x:Key="IconFolder">M1.6,4.4 A1.2,1.2 0 0 1 2.8,3.2 H6.2 L7.6,4.8 H13.2 A1.2,1.2 0 0 1 14.4,6 V11.6 A1.2,1.2 0 0 1 13.2,12.8 H2.8 A1.2,1.2 0 0 1 1.6,11.6 Z</StreamGeometry>
+
+</ResourceDictionary>
