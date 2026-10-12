@@ -6,6 +6,7 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Tessa.Analysis/Tessa.Analysis.csproj" />
     <Project Path="src/Tessa.Cli/Tessa.Cli.csproj" />
     <Project Path="src/Tessa.Config/Tessa.Config.csproj" />
     <Project Path="src/Tessa.Voronoi/Tessa.Voronoi.csproj" />

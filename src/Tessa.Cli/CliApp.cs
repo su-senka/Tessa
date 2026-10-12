@@ -18,6 +18,8 @@ internal static class CliApp
             "validate-config" => ValidateConfigCommand.Handle(args[1..]),
             "doctor"          => DoctorCommand.Handle(args[1..]),
             "sample-orientations" => SampleOrientationsCommand.Handle(args[1..]),
+            "fit"             => FitCommand.Handle(args[1..]),
+            "export"          => ExportCommand.Handle(args[1..]),
             "--help" or "-h" or "help" => Help(),
             var cmd => Unknown(cmd),
         };
@@ -42,6 +44,8 @@ internal static class CliApp
         Console.WriteLine("  validate-config  Validate config only; no I/O side effects.");
         Console.WriteLine("  doctor           Check environment and toolchain availability.");
         Console.WriteLine("  sample-orientations  Generate grain orientations (textured / moving average).");
+        Console.WriteLine("  export           Write analysis tables (runs, cells, lamellae) from run results.");
+        Console.WriteLine("  fit              Least-squares regression with an R-style formula.");
         Console.WriteLine();
         Console.WriteLine("Run 'tessa <command> --help' for command-specific options.");
     }

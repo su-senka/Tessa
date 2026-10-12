@@ -13,11 +13,32 @@ internal static class ArgParser
                 continue;
 
             var key = args[i];
-            var nextIsValue = i + 1 < args.Length && !args[i + 1].StartsWith("--");
+            var nextIsValue = !IsSwitch(key) && i + 1 < args.Length && !args[i + 1].StartsWith("--");
             flags[key] = nextIsValue ? args[++i] : null;
         }
         return flags;
     }
+
+    // Arguments that are neither flags nor flag values (e.g. input paths).
+    internal static List<string> Positional(string[] args)
+    {
+        var result = new List<string>();
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) && !IsSwitch(args[i]))
+                    i++;
+                continue;
+            }
+            result.Add(args[i]);
+        }
+        return result;
+    }
+
+    // Flags that never take a value.
+    private static bool IsSwitch(string flag) =>
+        flag is "--help" or "--all-cells" or "--no-neper" or "--moving-average" or "--build";
 
     internal static string? GetString(IReadOnlyDictionary<string, string?> flags, string key) =>
         flags.TryGetValue(key, out var v) ? v : null;

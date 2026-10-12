@@ -46,6 +46,14 @@ seeded with 42 on import), one fresh Python process per file:
 | `ma_k10.ori` | κ = 10 sample, then moving average |
 | `ma_file.ori` | moving average of `uniform.ori` |
 
+## `stats/`
+
+- `synthetic.csv` — a synthetic TSED-like dataset (model, epsilon, kappa, TSED).
+  `r_reference.txt` — R 4's `summary(lm(...))` and `anova(...)` for the models of
+  `uni/article/linreg.R` on it, printed with 17 significant digits.
+- `kde_points.csv` — 40 synthetic points; `kde_scipy.txt` — `scipy.stats.gaussian_kde`
+  (SciPy 1.18) bandwidth, kernel covariance and densities for them.
+
 ## `parity/`
 
 - `python_seed42_tiny.json` — the tiny example run through the original Python code

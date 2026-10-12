@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\src\Tessa.Runner\Tessa.Runner.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Voronoi\Tessa.Voronoi.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Texture\Tessa.Texture.csproj" />
+    <ProjectReference Include="..\..\src\Tessa.Analysis\Tessa.Analysis.csproj" />
   </ItemGroup>
 
 </Project>

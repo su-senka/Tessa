@@ -28,6 +28,8 @@ tessa run --config <path> [--seed <n>] [--run-id <id>] [--run-workdir-policy run
 tessa validate-config --config <path>
 tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--kappa k1,k2 --u "x y z;…" --v "x y z;…"]
                           [--moving-average] [--input <orientation file>] [--seed <n>]
+tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
+tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <path>] [--grid "x=lo:hi:n,…" --grid-out <csv>]
 tessa doctor
 ```
 
@@ -39,6 +41,13 @@ tessa doctor
   neighbours. With the default seed 42 it reproduces the original's output exactly
   (moving average: to within 1e-14). Without options it uses the config's `kappa`, `us`, `vs`,
   `use_moving_average` and `neighbor_matrix_path`.
+- `export` writes the analysis tables of one or more runs (searched recursively): `runs.csv`
+  (incl. the twinned volume fraction `VL_from_results`), `cells.csv`, `lamellae.csv` (positions
+  normalised by the Feret length) and `cells_local.csv`. Run metadata comes from `run.json`;
+  `--labels` joins study-specific columns (e.g. realization, outlier flags).
+- `fit` replaces the R regressions: least squares with R-style formulas (`0 +`, `a:b`,
+  `I(expr)`, categorical columns), printed like `summary(lm(...))`, with `--compare` for
+  `anova(reduced, full)` and prediction grids. Results agree with R to 1e-10.
 - `doctor` checks the .NET runtime, the native voro++ library, Neper and CMake.
 
 Each run creates a workspace under `target_path`:
@@ -70,6 +79,7 @@ regression tests. See [docs/model-options.md](docs/model-options.md).
 | `src/Tessa.Runner` | Pipeline orchestration and file formats |
 | `src/Tessa.Config` | JSON config loading and validation |
 | `src/Tessa.Voronoi` | Feret intervals and volume functions via the native voro++ library |
+| `src/Tessa.Analysis` | Results tables, histograms, 2D KDE, linear regression |
 | `src/Tessa.Texture` | Orientation sampling (textured, moving average) with NumPy's random stream |
 | `src/Tessa.Neper` | Two-scale Neper tessellation (grains split into twin lamellae) |
 | `src/Tessa.Infra` | Processes, logging, `.tess` I/O |
