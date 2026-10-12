@@ -21,7 +21,10 @@ data):
   (φ₁ ~ U(0, 2π), Φ = arccos(2U − 1), φ₂ ~ U(0, 2π)).
 
 `normals`, `feret` and `volume_function` were captured from `tessa run` like `tiny/`.
-A fresh CMake build of `native/cpp` reproduces both Feret outputs byte for byte.
+The `*.exact` files hold the same Feret computation printed with 17 significant digits
+(round-trip exact): `feret.exact` and `volume_function.exact` from the former `Feret` tool,
+`feret_unit_cube.exact` from `Feret_tiny`. `NativeFeretTests` requires `libtessa_voro` to
+reproduce them bit for bit on the reference platform (macOS, Apple silicon).
 
 ## `parity/`
 
