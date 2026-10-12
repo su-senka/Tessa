@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Tessa.Config;
 using Tessa.Infra;
+using Tessa.Solver;
 
 namespace Tessa.Runner;
 
@@ -13,7 +14,7 @@ public static class SimulationRunner
         string? runIdOverride = null)
     {
         var effectiveSeed = config.Seed ?? Random.Shared.Next();
-        var rng = new Random(effectiveSeed);
+        var rng = new Xoshiro256StarStar(effectiveSeed);
 
         var workspace = Filesystem.CreateRunWorkspace(
             projectRoot: projectRoot,

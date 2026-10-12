@@ -47,7 +47,7 @@ internal static class DeterministicHelpers
 
     // Mirrors truncated_poisson(): sample from a Poisson distribution capped at maxValue.
     // Uses the passed RNG instead of np.random so the caller controls reproducibility.
-    internal static int TruncatedPoisson(double lambda, int maxValue, Random rng)
+    internal static int TruncatedPoisson(double lambda, int maxValue, Xoshiro256StarStar rng)
     {
         if (maxValue < 1)
             throw new ArgumentException("maxValue must be >= 1", nameof(maxValue));
@@ -72,7 +72,7 @@ internal static class DeterministicHelpers
     }
 
     // Mirrors poisson_strategy().
-    internal static int PoissonStrategy(Cell cell, int maxLamellae, double maxFeret, Random rng)
+    internal static int PoissonStrategy(Cell cell, int maxLamellae, double maxFeret, Xoshiro256StarStar rng)
     {
         if (maxFeret <= 0) return 1;
 
@@ -85,7 +85,7 @@ internal static class DeterministicHelpers
     }
 
     // Mirrors place_lamellar_centers().
-    internal static List<double> PlaceLamellarCenters(Cell cell, int m, int maxAttempts, Random rng)
+    internal static List<double> PlaceLamellarCenters(Cell cell, int m, int maxAttempts, Xoshiro256StarStar rng)
     {
         double lo = cell.A + cell.MinDistanceFromEndpoints + cell.MinLamellaWidth;
         double hi = cell.B - cell.MinDistanceFromEndpoints - cell.MinLamellaWidth;
@@ -170,7 +170,7 @@ internal static class DeterministicHelpers
     // Mirrors grow(): the main deterministic lamellar placement loop.
     internal static List<Lamella> Grow(
         Cell cell,
-        Random rng,
+        Xoshiro256StarStar rng,
         int maxAttempts,
         int maxLamellae,
         double maxFeret,

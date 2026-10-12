@@ -8,7 +8,7 @@ internal static class AnnealingHelpers
 {
     // Mirrors initialize_state(): place lamellae evenly or at midpoint for the
     // initial annealing configuration.
-    internal static List<AnnealingStateLamella> InitializeState(Cell cell, Random rng)
+    internal static List<AnnealingStateLamella> InitializeState(Cell cell, Xoshiro256StarStar rng)
     {
         // generate_num_of_lamellae without strategy → random.randint(1, 3)
         int m = rng.Next(1, 4);
@@ -68,7 +68,7 @@ internal static class AnnealingHelpers
     // Mirrors neighbor(): perturb all lamellae; return null if no admissible
     // candidate found within max_attempts.
     internal static List<AnnealingStateLamella>? Neighbor(
-        IReadOnlyList<AnnealingStateLamella> state, double d, double l, Cell cell, Random rng,
+        IReadOnlyList<AnnealingStateLamella> state, double d, double l, Cell cell, Xoshiro256StarStar rng,
         int maxAttempts = 100)
     {
         for (int attempt = 0; attempt < maxAttempts; attempt++)
@@ -103,7 +103,7 @@ internal static class AnnealingHelpers
 
     // Mirrors simulated_annealing().
     internal static List<AnnealingStateLamella> SimulatedAnnealing(
-        Cell cell, Random rng,
+        Cell cell, Xoshiro256StarStar rng,
         double tol, int n, int m, double d, double l, double t0, double alpha)
     {
         var state = InitializeState(cell, rng);

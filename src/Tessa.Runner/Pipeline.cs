@@ -21,7 +21,7 @@ public static class Pipeline
         RunWorkspace workspace,
         ILogger logger,
         string projectRoot,
-        Random rng,
+        Xoshiro256StarStar rng,
         int effectiveSeed,
         ITessellationProvider? tessellationProvider = null)
     {

@@ -7,7 +7,7 @@ namespace Tessa.UnitTests;
 
 // Mirrors tests/unit/test_solver_core.py.
 // Pure-math tests use precision: 12 (tolerance ~5e-13).
-// Reproducibility tests rely on injected System.Random — same seed → same sequence.
+// Reproducibility tests rely on injected Xoshiro256StarStar — same seed → same sequence.
 public class SolverTests
 {
     // ── fixture ──────────────────────────────────────────────────────────────
@@ -124,21 +124,21 @@ public class SolverTests
     [Fact]
     public void TruncatedPoissonReturnsZeroForNonPositiveLambda()
     {
-        Assert.Equal(0, DeterministicHelpers.TruncatedPoisson(0.0, 5, new Random(1)));
-        Assert.Equal(0, DeterministicHelpers.TruncatedPoisson(-1.0, 5, new Random(1)));
+        Assert.Equal(0, DeterministicHelpers.TruncatedPoisson(0.0, 5, new Xoshiro256StarStar(1)));
+        Assert.Equal(0, DeterministicHelpers.TruncatedPoisson(-1.0, 5, new Xoshiro256StarStar(1)));
     }
 
     [Fact]
     public void TruncatedPoissonThrowsForMaxValueLessThanOne()
     {
         Assert.Throws<ArgumentException>(
-            () => DeterministicHelpers.TruncatedPoisson(1.0, 0, new Random(1)));
+            () => DeterministicHelpers.TruncatedPoisson(1.0, 0, new Xoshiro256StarStar(1)));
     }
 
     [Fact]
     public void TruncatedPoissonOutputInRange()
     {
-        var rng = new Random(42);
+        var rng = new Xoshiro256StarStar(42);
         for (int i = 0; i < 100; i++)
         {
             int v = DeterministicHelpers.TruncatedPoisson(1.5, 3, rng);
@@ -154,9 +154,9 @@ public class SolverTests
         var a = MakeCell();
         var b = MakeCell();
 
-        var lamellaeA = DeterministicHelpers.Grow(a, new Random(7),
+        var lamellaeA = DeterministicHelpers.Grow(a, new Xoshiro256StarStar(7),
             maxAttempts: 500, maxLamellae: 3, maxFeret: 1.0, solutionTolerance: 0.05, fixedNumPoints: true);
-        var lamellaeB = DeterministicHelpers.Grow(b, new Random(7),
+        var lamellaeB = DeterministicHelpers.Grow(b, new Xoshiro256StarStar(7),
             maxAttempts: 500, maxLamellae: 3, maxFeret: 1.0, solutionTolerance: 0.05, fixedNumPoints: true);
 
         Assert.Equal(
@@ -170,9 +170,9 @@ public class SolverTests
         var a = MakeCell();
         var b = MakeCell();
 
-        var lamellaeA = DeterministicHelpers.Grow(a, new Random(1),
+        var lamellaeA = DeterministicHelpers.Grow(a, new Xoshiro256StarStar(1),
             maxAttempts: 500, maxLamellae: 3, maxFeret: 1.0, solutionTolerance: 0.05, fixedNumPoints: true);
-        var lamellaeB = DeterministicHelpers.Grow(b, new Random(9999),
+        var lamellaeB = DeterministicHelpers.Grow(b, new Xoshiro256StarStar(9999),
             maxAttempts: 500, maxLamellae: 3, maxFeret: 1.0, solutionTolerance: 0.05, fixedNumPoints: true);
 
         // Not guaranteed to differ, but almost always will for different seeds.
@@ -189,9 +189,9 @@ public class SolverTests
         var a = MakeCell();
         var b = MakeCell();
 
-        var stateA = AnnealingHelpers.SimulatedAnnealing(a, new Random(11),
+        var stateA = AnnealingHelpers.SimulatedAnnealing(a, new Xoshiro256StarStar(11),
             tol: 0.02, n: 40, m: 30, d: 0.003, l: 0.001, t0: 0.01, alpha: 0.97);
-        var stateB = AnnealingHelpers.SimulatedAnnealing(b, new Random(11),
+        var stateB = AnnealingHelpers.SimulatedAnnealing(b, new Xoshiro256StarStar(11),
             tol: 0.02, n: 40, m: 30, d: 0.003, l: 0.001, t0: 0.01, alpha: 0.97);
 
         Assert.Equal(
@@ -349,7 +349,7 @@ public class SolverTests
                 RunId = "test-run",
             },
             ProjectRoot = "/tmp",
-            Rng = new Random(42),
+            Rng = new Xoshiro256StarStar(42),
             Cells = cells,
         };
 }
