@@ -16,7 +16,6 @@ public sealed record FieldRow(string Label, string Value);
 
 public sealed partial class RunViewModel : ObservableObject
 {
-    private readonly string _projectRoot;
     private readonly Action? _onRunFinished;
     private readonly StringBuilder _log = new();
 
@@ -41,7 +40,6 @@ public sealed partial class RunViewModel : ObservableObject
 
     public RunViewModel(string projectRoot, Action? onRunFinished = null)
     {
-        _projectRoot = projectRoot;
         _onRunFinished = onRunFinished;
 
         var bundled = Path.Combine(projectRoot, "examples", "tiny", "config.json");
@@ -123,25 +121,22 @@ public sealed partial class RunViewModel : ObservableObject
 
         try
         {
-            var outcome = await RunService.RunAsync(
-                ConfigPath, BuildOverrides(), _projectRoot, progress);
+            var result = await RunService.RunAsync(ConfigPath, BuildOverrides(), progress);
 
-            foreach (var key in new[]
-            {
-                "status", "run_id", "seed", "solver_backend", "solver_status",
-                "workspace_dir", "artifacts_dir", "log_file",
-            })
-            {
-                if (outcome.Result.TryGetValue(key, out var value))
-                    ResultFields.Add(new FieldRow(Humanize(key), value));
-            }
+            ResultFields.Add(new FieldRow("Run ID", result.RunId));
+            ResultFields.Add(new FieldRow("Seed", result.Seed.ToString(CultureInfo.InvariantCulture)));
+            ResultFields.Add(new FieldRow("Solver", $"{result.Solver.Backend} · {result.Solver.Status}"));
+            ResultFields.Add(new FieldRow("Grains", result.CellCount.ToString(CultureInfo.InvariantCulture)));
+            ResultFields.Add(new FieldRow("Lamellae", result.LamellaCount.ToString(CultureInfo.InvariantCulture)));
+            ResultFields.Add(new FieldRow("Workspace", result.Workspace.WorkspaceDir));
+            ResultFields.Add(new FieldRow("Manifest", result.ManifestFile));
 
-            ArtifactsDir = outcome.Result.GetValueOrDefault("artifacts_dir");
+            ArtifactsDir = result.Workspace.ArtifactsDir;
             IsSucceeded = true;
             StatusText = "Completed";
             StatusDetail =
-                $"Finished in {outcome.Duration.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)}s " +
-                $"· run {outcome.Result.GetValueOrDefault("run_id") ?? "?"}";
+                $"Finished in {result.Duration.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)}s " +
+                $"· run {result.RunId}";
         }
         catch (ConfigException ex)
         {
@@ -229,9 +224,4 @@ public sealed partial class RunViewModel : ObservableObject
 
     private static string Num(double value) =>
         value.ToString("0.####", CultureInfo.InvariantCulture);
-
-    private static string Humanize(string key) =>
-        string.Join(' ', key.Split('_').Select((word, index) => index == 0
-            ? char.ToUpperInvariant(word[0]) + word[1..]
-            : word));
 }

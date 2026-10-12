@@ -1,40 +1,49 @@
-using Microsoft.Extensions.Logging;
 using Tessa.Config;
 using Tessa.Infra;
-using Tessa.Solver;
 
 namespace Tessa.Runner;
 
 public static class SimulationRunner
 {
-    // Mirrors run_simulation(): seeds RNG, creates workspace, sets up logging, delegates to pipeline.
-    public static Dictionary<string, string> RunSimulation(
+    // Mirrors run_simulation(): resolves the seed, creates the run workspace, sets up the
+    // run log and runs the pipeline.
+    public static RunResult RunSimulation(
         AppConfig config,
-        string projectRoot,
-        string? runIdOverride = null)
+        string? runIdOverride = null,
+        IProgress<PipelineProgress>? progress = null,
+        ITessellationProvider? tessellationProvider = null,
+        CancellationToken cancellationToken = default)
     {
-        var effectiveSeed = config.Seed ?? Random.Shared.Next();
-        var rng = new Xoshiro256StarStar(effectiveSeed);
+        var seed = config.Seed ?? Random.Shared.Next();
 
         var workspace = Filesystem.CreateRunWorkspace(
-            projectRoot: projectRoot,
             targetPath: config.TargetPath,
             runsInSubdir: config.RunWorkdirPolicy == RunWorkdirPolicy.RunsSubdir,
             configRunId: config.RunId,
             runIdOverride: runIdOverride);
 
-        using var runLogger = RunLogger.SetupRunLogger(
-            Path.Combine(workspace.LogsDir, "run.log"));
+        using var runLogger = RunLogger.SetupRunLogger(workspace.LogFile);
         var logger = runLogger.Logger;
 
         RunnerLog.RunStarting(logger, workspace.RunId);
+        try
+        {
+            var result = Pipeline.Run(new PipelineRequest
+            {
+                Config = config,
+                Workspace = workspace,
+                Seed = seed,
+                Logger = logger,
+                TessellationProvider = tessellationProvider,
+            }, progress, cancellationToken);
 
-        var result = Pipeline.RunPipeline(config, workspace, logger, projectRoot, rng, effectiveSeed);
-
-        result["log_file"] = Path.GetFullPath(Path.Combine(workspace.LogsDir, "run.log"));
-        result["target_root"] = workspace.TargetRoot;
-        result["seed"] = effectiveSeed.ToString();
-
-        return result;
+            RunnerLog.RunFinished(logger, result.Duration.TotalSeconds, result.CellCount, result.LamellaCount);
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            RunnerLog.RunCancelled(logger);
+            throw;
+        }
     }
 }

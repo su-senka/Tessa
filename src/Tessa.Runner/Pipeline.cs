@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Tessa.Config;
 using Tessa.Crystallography;
 using Tessa.Infra;
@@ -10,173 +12,202 @@ using Tessa.Voronoi;
 
 namespace Tessa.Runner;
 
+public sealed record PipelineRequest
+{
+    public required AppConfig Config { get; init; }
+    public required RunWorkspace Workspace { get; init; }
+    public required int Seed { get; init; }
+    public ILogger Logger { get; init; } = NullLogger.Instance;
+
+    // Defaults to Neper (NeperTessellationProvider.Create()).
+    public ITessellationProvider? TessellationProvider { get; init; }
+}
+
+// The grain data a run starts from.
+internal sealed record SimulationInputs(
+    List<double[]> Generators,
+    List<double> Radii,
+    HashSet<int> InnerCells,
+    List<IReadOnlyList<double>> Orientations);
+
 public static class Pipeline
 {
-    // Number of volume-function samples per cell the model uses. voro++ produces
+    // Number of volume-function samples per cell the reference model uses. voro++ produces
     // FeretGeometry.DefaultSamples + 1 = 101 values (k = 0..100); like the original code
     // (FERET_PARTITION_NUMBER), the model keeps the first 100, so a cell's "volume" is the
-    // sample at k = 99.
+    // sample at k = 99. ModelOptions.ExactCellVolume uses all 101 and the exact volume.
     private const int FeretPartitionNumber = 100;
 
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
 
-    public static Dictionary<string, string> RunPipeline(
-        AppConfig config,
-        RunWorkspace workspace,
-        ILogger logger,
-        string projectRoot,
-        Xoshiro256StarStar rng,
-        int effectiveSeed,
-        ITessellationProvider? tessellationProvider = null)
+    public static RunResult Run(
+        PipelineRequest request,
+        IProgress<PipelineProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
-        tessellationProvider ??= NeperTessellationProvider.Create();
+        var config = request.Config;
+        var workspace = request.Workspace;
+        var logger = request.Logger;
+        var started = DateTimeOffset.UtcNow;
+        var clock = Stopwatch.StartNew();
+        var manifest = new RunManifest
+        {
+            Config = config,
+            Workspace = workspace,
+            Seed = request.Seed,
+            StartedUtc = started,
+        };
 
         RunnerLog.PipelineStarting(logger);
+        var stageClock = new Stopwatch();
+        var currentStage = PipelineStage.ReadingInputs;
+        void BeginStage(PipelineStage stage, string message, int total = 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (stageClock.IsRunning)
+                manifest.RecordStage(currentStage, stageClock.Elapsed);
+            currentStage = stage;
+            stageClock.Restart();
+            RunnerLog.StageStarted(logger, (int)stage + 1, PipelineProgress.StageCount, message);
+            progress?.Report(new PipelineProgress(stage, message, 0, total));
+        }
 
         var dataDir = Path.Combine(workspace.ArtifactsDir, "data");
         Directory.CreateDirectory(dataDir);
 
+        BeginStage(PipelineStage.ReadingInputs, "Reading tessellation and orientations");
+        var inputs = ReadInputs(config);
+
+        BeginStage(PipelineStage.TwinningAnalysis, "Twinning analysis of every grain");
+        var twinning = AnalyzeTwinning(config, inputs, msg => RunnerLog.Stage(logger, msg));
+        WriteIndexedRows(Path.Combine(dataDir, "normals"), twinning.Normals);
+        WriteIndexedRows(Path.Combine(dataDir, "volume_fractions"), Column(twinning.VolumeFractions));
+        WriteIndexedRows(Path.Combine(dataDir, "propensities"), Column(twinning.Propensities));
+
+        BeginStage(PipelineStage.FeretGeometry, "Feret intervals and volume functions (voro++)");
+        var feret = ComputeGeometry(config, inputs, twinning);
+        Func<double, string> format = config.Model.FullPrecisionGeometry ? FeretText.RoundTrip : LegacyText.Format;
+        Filesystem.WriteText(Path.Combine(dataDir, "feret"), FeretText.FormatIntervals(feret, format));
+        Filesystem.WriteText(Path.Combine(dataDir, "volume_function"), FeretText.FormatVolumeFunctions(feret, format));
+        var cells = BuildCells(config, inputs, twinning, feret);
+
+        BeginStage(PipelineStage.PlacingLamellae, "Placing lamellae", cells.Count);
+        var solverResult = SolverFactory.Build(config.SolverBackend).Solve(new SolverRequest
+        {
+            Cells = cells,
+            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules),
+            Rng = new Xoshiro256StarStar(request.Seed),
+            Progress = progress is null ? null : new SyncProgress<int>(done => progress.Report(
+                new PipelineProgress(PipelineStage.PlacingLamellae, "Placing lamellae", done, cells.Count))),
+            CancellationToken = cancellationToken,
+        });
+        var backendName = ConfigLoader.SolverBackendToString(solverResult.Backend);
+        RunnerLog.SolverSelected(logger, backendName);
+
+        BeginStage(PipelineStage.WritingResults, "Writing results.json");
+        var resultsPath = Filesystem.WriteText(
+            Path.Combine(workspace.ArtifactsDir, "results.json"),
+            JsonSerializer.Serialize(CellsToSerializable(cells), IndentedJson) + "\n");
+
+        BeginStage(PipelineStage.Tessellation, "Neper tessellation");
+        var tessellationProvider = request.TessellationProvider ?? NeperTessellationProvider.Create();
+        // Neper failures surface as exceptions — no silent placeholder fallback.
+        var resultTess = Path.GetFullPath(tessellationProvider.Generate(
+            Path.Combine(workspace.ArtifactsDir, "result"), cells.Count));
+        var auxiliaryTess = Path.GetFullPath(tessellationProvider.Generate(
+            Path.Combine(workspace.ArtifactsDir, "auxiliary"), cells.Count));
+        manifest.RecordStage(currentStage, stageClock.Elapsed);
+
+        clock.Stop();
+        var manifestPath = manifest.Write(solverResult, cells, new Dictionary<string, string>
+        {
+            ["results"] = resultsPath,
+            ["result_tess"] = resultTess,
+            ["auxiliary_tess"] = auxiliaryTess,
+            ["data"] = dataDir,
+            ["log"] = workspace.LogFile,
+        }, clock.Elapsed);
+        RunnerLog.ManifestWritten(logger, manifestPath);
+
+        return new RunResult
+        {
+            Workspace = workspace,
+            Seed = request.Seed,
+            Solver = solverResult,
+            ResultsFile = resultsPath,
+            ManifestFile = manifestPath,
+            ResultTess = resultTess,
+            AuxiliaryTess = auxiliaryTess,
+            CellCount = cells.Count,
+            LamellaCount = cells.Sum(c => c.NumberOfLamellae()),
+            Duration = clock.Elapsed,
+        };
+    }
+
+    // ── Stages (internal so tests can run the model without the I/O around it) ─────
+
+    internal static SimulationInputs ReadInputs(AppConfig config)
+    {
         var (generators, radii) = ReadTessellation(config.TessellationPath);
         var innerCells = ReadInnerCells(config.InnerCellsPath);
         var orientations = ReadOrientation(config.OrientationSamplePath);
 
         if (orientations.Count < generators.Count)
             throw new InvalidOperationException(
-                "Orientation sample has fewer rows than tessellation cells");
+                $"Orientation sample has fewer rows ({orientations.Count}) than tessellation cells ({generators.Count})");
 
-        var twinning = TwinningService.GenerateTwinParameters(
+        return new SimulationInputs(generators, radii, innerCells, orientations);
+    }
+
+    internal static TwinningParameters AnalyzeTwinning(
+        AppConfig config, SimulationInputs inputs, Action<string>? log = null) =>
+        TwinningService.GenerateTwinParameters(
             config.MacroscopicStrain,
-            orientations,
+            inputs.Orientations,
             config.Strain,
-            msg => RunnerLog.Stage(logger, msg));
+            log,
+            canonicalNormalSign: config.Model.CanonicalNormalSign);
 
-        WriteIndexedRows(
-            Path.Combine(dataDir, "normals"),
-            twinning.Normals);
-        WriteIndexedRows(
-            Path.Combine(dataDir, "volume_fractions"),
-            twinning.VolumeFractions.Select(v => (IReadOnlyList<double>)new[] { v }).ToList());
-        WriteIndexedRows(
-            Path.Combine(dataDir, "propensities"),
-            twinning.Propensities.Select(v => (IReadOnlyList<double>)new[] { v }).ToList());
+    // Feret intervals and volume functions along each grain's twinning normal (voro++).
+    // The reference model uses them rounded to 6 significant digits, as written by the
+    // former Feret tool (ModelOptions.FullPrecisionGeometry keeps full precision).
+    internal static FeretResult ComputeGeometry(
+        AppConfig config, SimulationInputs inputs, TwinningParameters twinning)
+    {
+        var feret = FeretGeometry.Compute(inputs.Generators, inputs.Radii, twinning.Normals);
+        return config.Model.FullPrecisionGeometry ? feret : feret.RoundedToLegacyPrecision();
+    }
 
-        // Feret intervals and volume functions along each grain's twinning normal (voro++).
-        // The model has always used these values rounded to 6 significant digits, as written
-        // by the former Feret tool; the files below are byte-identical to its output.
-        var feret = FeretGeometry
-            .Compute(generators, radii, twinning.Normals)
-            .RoundedToLegacyPrecision();
-        Filesystem.WriteText(Path.Combine(dataDir, "feret"), LegacyText.FormatIntervals(feret));
-        Filesystem.WriteText(Path.Combine(dataDir, "volume_function"), LegacyText.FormatVolumeFunctions(feret));
-
-        var aValues = feret.A;
-        var bValues = feret.B;
-        var volumeFunctions = feret.VolumeFunctions!
-            .Select(row => row[..FeretPartitionNumber])
-            .ToList();
-
-        var cells = BuildCells(
-            config, generators, radii, innerCells, orientations, twinning,
-            aValues, bValues, volumeFunctions);
-
-        var solver = SolverFactory.Build(config.SolverBackend);
-        // Decision #3: always pass real cells to both backends (fixes Python annealing no-op bug).
-        var solverResult = solver.Solve(new SolverRequest
-        {
-            Config = config,
-            Workspace = workspace,
-            ProjectRoot = projectRoot,
-            Rng = rng,
-            Cells = cells,
-        });
-        var backendLabel = solverResult.Backend.ToString().ToLowerInvariant();
-        RunnerLog.SolverSelected(logger, backendLabel);
-
-        var resultsJson = JsonSerializer.Serialize(
-            CellsToSerializable(cells),
-            IndentedJson) + "\n";
-        var resultsPath = Filesystem.WriteText(
-            Path.Combine(workspace.ArtifactsDir, "results.json"),
-            resultsJson);
-
-        var resultTessPrefix = Path.Combine(workspace.ArtifactsDir, "result");
-        var auxiliaryTessPrefix = Path.Combine(workspace.ArtifactsDir, "auxiliary");
-
-        // Decision #5: Neper failures surface as exceptions — no silent placeholder fallback.
-        tessellationProvider.Generate(resultTessPrefix, cells.Count);
-        tessellationProvider.Generate(auxiliaryTessPrefix, cells.Count);
-
-        var resultTess = resultTessPrefix + ".tess";
-        var auxiliaryTess = auxiliaryTessPrefix + ".tess";
-
-        var markerPath = Filesystem.WriteText(
-            Path.Combine(workspace.ArtifactsDir, "stage2_stub_run.txt"),
-            string.Join("\n", [
-                "tessa stagec run",
-                $"timestamp_utc={DateTime.UtcNow:O}",
-                $"run_id={workspace.RunId}",
-                $"workspace_dir={workspace.WorkspaceDir}",
-                $"config_tessellation={config.TessellationPath}",
-                $"config_orientation={config.OrientationSamplePath}",
-                $"seed={effectiveSeed}",
-                $"cells={cells.Count}",
-                $"solver_backend={backendLabel}",
-                $"solver_status={solverResult.Status}",
-                $"solver_details={solverResult.Details}",
-                $"feret_source=libtessa_voro",
-                $"neper_source=neper",
-                $"results_file={resultsPath}",
-                $"dotnet_version={Environment.Version}",
-                "status=ok",
-            ]) + "\n");
-
-        RunnerLog.MarkerWritten(logger, markerPath);
-
-        return new Dictionary<string, string>
-        {
-            ["status"] = "ok",
-            ["run_id"] = workspace.RunId,
-            ["workspace_dir"] = workspace.WorkspaceDir,
-            ["artifacts_dir"] = workspace.ArtifactsDir,
-            ["solver_backend"] = backendLabel,
-            ["solver_status"] = solverResult.Status,
-            ["marker_file"] = markerPath,
-            ["results_file"] = resultsPath,
-            ["result_tess"] = Path.GetFullPath(resultTess),
-            ["auxiliary_tess"] = Path.GetFullPath(auxiliaryTess),
-            ["small_tess"] = Path.GetFullPath(resultTess),
-            ["twoscale_tess"] = Path.GetFullPath(auxiliaryTess),
-        };
+    // Twinning analysis, geometry and cell assembly — everything before the solver.
+    internal static List<Cell> PrepareCells(AppConfig config, SimulationInputs inputs)
+    {
+        var twinning = AnalyzeTwinning(config, inputs);
+        return BuildCells(config, inputs, twinning, ComputeGeometry(config, inputs, twinning));
     }
 
     // Mirrors initialize_cells() + twinning_threshold(): assembles cells from the
     // twinning parameters and Feret output, scaling the geometric constraints by
     // each cell's Feret interval length.
     internal static List<Cell> BuildCells(
-        AppConfig config,
-        IReadOnlyList<double[]> generators,
-        IReadOnlyList<double> radii,
-        IReadOnlySet<int> innerCells,
-        IReadOnlyList<IReadOnlyList<double>> orientations,
-        TwinningParameters twinning,
-        IReadOnlyList<double> aValues,
-        IReadOnlyList<double> bValues,
-        IReadOnlyList<double[]> volumeFunctions)
+        AppConfig config, SimulationInputs inputs, TwinningParameters twinning, FeretResult feret)
     {
-        var cells = new List<Cell>(generators.Count);
-        for (int index = 0; index < generators.Count; index++)
+        bool exactVolume = config.Model.ExactCellVolume;
+        var cells = new List<Cell>(inputs.Generators.Count);
+        for (int index = 0; index < inputs.Generators.Count; index++)
         {
+            var volumeFunction = feret.VolumeFunctions![index];
             var cell = new Cell(
                 cid: index + 1,
-                generator: generators[index],
-                radius: radii[index],
-                a: aValues[index],
-                b: bValues[index],
+                generator: inputs.Generators[index],
+                radius: inputs.Radii[index],
+                a: feret.A[index],
+                b: feret.B[index],
                 volumeFraction: twinning.VolumeFractions[index],
                 twinningNormal: twinning.Normals[index],
                 twinningPropensity: twinning.Propensities[index],
-                volumeFunction: volumeFunctions[index],
-                twinningStrain: twinning.Strains[index].ToDictionary(kv => kv.Key, kv => kv.Value));
+                volumeFunction: exactVolume ? volumeFunction : volumeFunction[..FeretPartitionNumber],
+                twinningStrain: twinning.Strains[index].ToDictionary(kv => kv.Key, kv => kv.Value),
+                volume: exactVolume ? feret.CellVolumes[index] : 0.0);
 
             double scale = Math.Abs(cell.B - cell.A);
             cell.MinDistanceFromEndpoints = scale * config.MinDistanceFromEndpoints;
@@ -184,14 +215,24 @@ public static class Pipeline
             cell.MinLamellaWidth = scale * config.MinLamellaWidth;
             cell.MaxLamellaWidth = scale * config.MaxLamellaWidth;
             cell.GrowthRates = config.GrowthRates.ToList();
-            cell.Orientation = orientations[index];
+            cell.Orientation = inputs.Orientations[index];
             cell.LamellaOrientation = twinning.LamellaOrientations[index];
-            cell.IsInner = innerCells.Contains(index);
+            cell.IsInner = inputs.InnerCells.Contains(index);
             cells.Add(cell);
         }
 
         ComputeTwinningThresholds(cells);
         return cells;
+    }
+
+    private static List<IReadOnlyList<double>> Column(IReadOnlyList<double> values) =>
+        values.Select(v => (IReadOnlyList<double>)new[] { v }).ToList();
+
+    // Reports synchronously on the calling thread (Progress<T> would post to the
+    // captured context and could reorder or lag behind the run).
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     // ── File-format helpers ──────────────────────────────────────────────────
@@ -262,43 +303,6 @@ public static class Pipeline
             sb.Append('\n');
         }
         return Filesystem.WriteText(path, sb.ToString());
-    }
-
-    // Mirrors _read_feret(): 2-column whitespace-delimited (a, b).
-    internal static (List<double> aValues, List<double> bValues) ReadFeret(string path)
-    {
-        var aValues = new List<double>();
-        var bValues = new List<double>();
-        foreach (var line in File.ReadLines(path, Encoding.UTF8))
-        {
-            var parts = line.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2) continue;
-            aValues.Add(double.Parse(parts[0], CultureInfo.InvariantCulture));
-            bValues.Add(double.Parse(parts[1], CultureInfo.InvariantCulture));
-        }
-        return (aValues, bValues);
-    }
-
-    // Mirrors _read_volume_function(): each row has FeretPartitionNumber values.
-    // Short rows are zero-padded; short matrices are extended with zero rows.
-    internal static List<double[]> ReadVolumeFunction(string path, int numCells)
-    {
-        var matrix = new List<double[]>();
-        foreach (var line in File.ReadLines(path, Encoding.UTF8))
-        {
-            var parts = line.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) continue;
-            var row = new double[FeretPartitionNumber];
-            int count = Math.Min(parts.Length, FeretPartitionNumber);
-            for (int i = 0; i < count; i++)
-                row[i] = double.Parse(parts[i], CultureInfo.InvariantCulture);
-            matrix.Add(row);
-        }
-        while (matrix.Count < numCells)
-            matrix.Add(new double[FeretPartitionNumber]);
-        if (matrix.Count > numCells)
-            matrix.RemoveRange(numCells, matrix.Count - numCells);
-        return matrix;
     }
 
     // Mirrors _compute_twinning_thresholds(): Hall-Petch relation, linear interpolation.

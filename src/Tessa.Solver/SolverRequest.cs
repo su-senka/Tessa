@@ -1,16 +1,20 @@
 using Tessa.Config;
-using Tessa.Infra;
 
 namespace Tessa.Solver;
 
+public sealed record SolverSettings(int MaxLamellaePerCell, PlacementRules PlacementRules = PlacementRules.Tessa);
+
 public sealed record SolverRequest
 {
-    public required AppConfig Config { get; init; }
-    public required RunWorkspace Workspace { get; init; }
-    public required string ProjectRoot { get; init; }
-    // RNG is injected from Runner so that concurrent runs don't share global state.
+    // Cells are updated in place: the solver assigns each cell's Lamellae.
+    public required IReadOnlyList<Cell> Cells { get; init; }
+    public required SolverSettings Settings { get; init; }
+
+    // The single random stream of the run; cells are processed in order, so a seed
+    // reproduces the run exactly.
     public required Xoshiro256StarStar Rng { get; init; }
-    // Null/empty → solver returns early with a "ready but no cells" status.
-    // Phase 7 wires this to real cells for both backends (fixing the Python annealing bug).
-    public IReadOnlyList<Cell>? Cells { get; init; }
+
+    // Reports the number of cells processed so far.
+    public IProgress<int>? Progress { get; init; }
+    public CancellationToken CancellationToken { get; init; }
 }

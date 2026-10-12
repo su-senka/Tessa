@@ -5,7 +5,6 @@ namespace Tessa.Infra;
 public static class Filesystem
 {
     public static RunWorkspace CreateRunWorkspace(
-        string projectRoot,
         string targetPath,
         bool runsInSubdir,
         string? configRunId = null,
@@ -26,7 +25,6 @@ public static class Filesystem
 
         return new RunWorkspace
         {
-            ProjectRoot = Path.GetFullPath(projectRoot),
             TargetRoot = targetRoot,
             WorkspaceDir = Path.GetFullPath(workspaceDir),
             ArtifactsDir = Path.GetFullPath(artifactsDir),

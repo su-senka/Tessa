@@ -22,7 +22,8 @@ public static class TwinningService
         double epsilon,
         IReadOnlyList<IReadOnlyList<double>> orientationSample,
         string strainKey,
-        Action<string>? logInfo = null)
+        Action<string>? logInfo = null,
+        bool canonicalNormalSign = false)
     {
         logInfo?.Invoke("Computing twinning parameters from crystallography model");
 
@@ -51,7 +52,20 @@ public static class TwinningService
             td.TwinVolFrac.Add(frac);
         }
 
-        return BuildTwinningParameters(td, strainKey);
+        return BuildTwinningParameters(td, strainKey, canonicalNormalSign);
+    }
+
+    // K1 and −K1 describe the same twinning plane; which one a variant carries depends on
+    // the order of the symmetry operations that generated it. Canonical form: the first
+    // non-zero component is positive.
+    internal static double[] CanonicalSign(double[] normal)
+    {
+        foreach (double component in normal)
+        {
+            if (component > 0) return normal;
+            if (component < 0) return normal.Select(c => -c).ToArray();
+        }
+        return normal;
     }
 
     private static IReadOnlyDictionary<string, TwinSystem> ComputeTwinSystems()
@@ -70,7 +84,8 @@ public static class TwinningService
             NiTiSymmetry.B19pSymOps, NiTiSymmetry.B19pRecSymOps);
     }
 
-    private static TwinningParameters BuildTwinningParameters(TwinningData td, string strainKey)
+    private static TwinningParameters BuildTwinningParameters(
+        TwinningData td, string strainKey, bool canonicalNormalSign)
     {
         var strainMatrices = SelectStrainMatrices(td, strainKey);
 
@@ -79,7 +94,8 @@ public static class TwinningService
             .ToList();
 
         var normals = td.N_css
-            .Select(n => (IReadOnlyList<double>)new[] { n[0], n[1], n[2] })
+            .Select(n => new[] { n[0], n[1], n[2] })
+            .Select(n => (IReadOnlyList<double>)(canonicalNormalSign ? CanonicalSign(n) : n))
             .ToList();
 
         var propensities = td.SF.ToList();

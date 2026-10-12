@@ -167,7 +167,9 @@ internal static class DeterministicHelpers
         return lamellae;
     }
 
-    // Mirrors grow(): the main deterministic lamellar placement loop.
+    // Mirrors grow(): the main deterministic lamellar placement loop. Tries up to
+    // maxAttempts placements of m lamellae (m from the Poisson strategy), then falls back to
+    // a single lamella. The random draws happen in exactly the order of the original code.
     internal static List<Lamella> Grow(
         Cell cell,
         Xoshiro256StarStar rng,
@@ -175,12 +177,14 @@ internal static class DeterministicHelpers
         int maxLamellae,
         double maxFeret,
         double solutionTolerance,
-        bool fixedNumPoints = false)
+        bool fixedNumPoints = false,
+        PlacementRules rules = PlacementRules.Tessa)
     {
         double targetVolume = cell.Volume * cell.VolumeFraction;
-        double bestWidth = 0.0;
-        List<double> bestPoints = [];
-        double bestVfs = double.PositiveInfinity;
+        int pointAttempts = rules == PlacementRules.Tessa
+            ? SolverConstants.MaxAttemptsToPlacePoints
+            : SolverConstants.Lamella22MaxAttemptsToPlacePoints;
+        var best = new Candidate([], 0.0, double.PositiveInfinity);
 
         int m = fixedNumPoints ? PoissonStrategy(cell, maxLamellae, maxFeret, rng) : 0;
 
@@ -189,72 +193,73 @@ internal static class DeterministicHelpers
             if (!fixedNumPoints)
                 m = PoissonStrategy(cell, maxLamellae, maxFeret, rng);
 
-            var points = PlaceLamellarCenters(cell, m, SolverConstants.MaxAttemptsToPlacePoints, rng);
-            if (points.Count == 0) continue;
-
-            double minWidth = cell.MinLamellaWidth;
-            double maxWidth = Math.Min(
-                Math.Min(
-                    points[0] - cell.A - cell.MinDistanceFromEndpoints / cell.GrowthRates[0],
-                    cell.B - cell.MinDistanceFromEndpoints - points[^1] / cell.GrowthRates[^1]),
-                cell.MaxLamellaWidth);
-            maxWidth = ComputeMaxWidth(points, cell.GrowthRates, cell.MinDistanceAmongLamellae, maxWidth);
-
-            var minWidths = Enumerable.Repeat(minWidth, points.Count).ToArray();
-            var maxWidths = Enumerable.Repeat(maxWidth, points.Count).ToArray();
-
-            if (VolumeOfLamellae(cell, points, minWidths) <= targetVolume &&
-                targetVolume <= VolumeOfLamellae(cell, points, maxWidths))
-            {
-                var (optWidth, vfsClosest) = FindOptimalWidth(cell, points, minWidth, maxWidth, targetVolume);
-                if (vfsClosest < bestVfs)
-                {
-                    bestVfs = vfsClosest;
-                    bestWidth = optWidth;
-                    bestPoints = points;
-                }
-                if (vfsClosest <= solutionTolerance * targetVolume)
-                    return GenerateLamellae(cell, points, optWidth);
-            }
+            if (TryPlacement(cell, m, pointAttempts, targetVolume, rules, rng) is not { } candidate)
+                continue;
+            if (candidate.Error < best.Error)
+                best = candidate;
+            if (candidate.Error <= solutionTolerance * targetVolume)
+                return GenerateLamellae(cell, candidate.Points, candidate.Width);
         }
 
-        if (bestPoints.Count > 0)
-            return GenerateLamellae(cell, bestPoints, bestWidth);
+        if (best.Points.Count > 0)
+            return GenerateLamellae(cell, best.Points, best.Width);
 
-        // Fallback: try single lamella.
+        // Fallback: try a single lamella.
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
-            var points = PlaceLamellarCenters(cell, 1, SolverConstants.MaxAttemptsToPlacePoints, rng);
-            if (points.Count == 0) continue;
-
-            double minWidth = cell.MinLamellaWidth;
-            double maxWidth = Math.Min(
-                Math.Min(
-                    points[0] - cell.A - cell.MinDistanceFromEndpoints / cell.GrowthRates[0],
-                    cell.B - cell.MinDistanceFromEndpoints - points[^1] / cell.GrowthRates[^1]),
-                cell.MaxLamellaWidth);
-            maxWidth = ComputeMaxWidth(points, cell.GrowthRates, cell.MinDistanceAmongLamellae, maxWidth);
-
-            var minWidths = Enumerable.Repeat(minWidth, points.Count).ToArray();
-            var maxWidths = Enumerable.Repeat(maxWidth, points.Count).ToArray();
-
-            if (VolumeOfLamellae(cell, points, minWidths) <= targetVolume &&
-                targetVolume <= VolumeOfLamellae(cell, points, maxWidths))
-            {
-                var (optWidth, vfsClosest) = FindOptimalWidth(cell, points, minWidth, maxWidth, targetVolume);
-                if (vfsClosest < bestVfs)
-                {
-                    bestVfs = vfsClosest;
-                    bestWidth = optWidth;
-                    bestPoints = points;
-                }
-                if (vfsClosest <= solutionTolerance * targetVolume)
-                    return GenerateLamellae(cell, points, optWidth);
-            }
+            if (TryPlacement(cell, 1, pointAttempts, targetVolume, rules, rng) is not { } candidate)
+                continue;
+            if (candidate.Error < best.Error)
+                best = candidate;
+            if (candidate.Error <= solutionTolerance * targetVolume)
+                return GenerateLamellae(cell, candidate.Points, candidate.Width);
         }
 
-        return bestPoints.Count > 0 ? GenerateLamellae(cell, bestPoints, bestWidth) : [];
+        // D3: Tessa keeps the best out-of-tolerance single lamella; Lamella-2.2 places none.
+        return rules == PlacementRules.Tessa && best.Points.Count > 0
+            ? GenerateLamellae(cell, best.Points, best.Width)
+            : [];
     }
+
+    private sealed record Candidate(List<double> Points, double Width, double Error);
+
+    // One placement attempt: m centres, then the common half-width (scaled per lamella by
+    // its growth rate) whose total volume is closest to the target. Null when the centres
+    // don't fit or the target volume is outside the reachable range.
+    private static Candidate? TryPlacement(
+        Cell cell, int m, int pointAttempts, double targetVolume, PlacementRules rules, Xoshiro256StarStar rng)
+    {
+        var points = PlaceLamellarCenters(cell, m, pointAttempts, rng);
+        if (points.Count == 0) return null;
+
+        double minWidth = cell.MinLamellaWidth;
+        double maxWidth = Math.Min(Math.Min(
+            FirstLamellaBound(cell, points, rules), LastLamellaBound(cell, points, rules)), cell.MaxLamellaWidth);
+        maxWidth = ComputeMaxWidth(points, cell.GrowthRates, cell.MinDistanceAmongLamellae, maxWidth);
+
+        var minWidths = Enumerable.Repeat(minWidth, points.Count).ToArray();
+        var maxWidths = Enumerable.Repeat(maxWidth, points.Count).ToArray();
+
+        if (!(VolumeOfLamellae(cell, points, minWidths) <= targetVolume &&
+              targetVolume <= VolumeOfLamellae(cell, points, maxWidths)))
+            return null;
+
+        var (width, error) = FindOptimalWidth(cell, points, minWidth, maxWidth, targetVolume);
+        return new Candidate(points, width, error);
+    }
+
+    // D1: upper bounds on the half-width from the Feret interval ends. Note the operator
+    // precedence of the Tessa form (inherited from python-legacy): only ξ and p_last are
+    // divided by the growth rate. Lamella-2.2 does not divide at all.
+    private static double FirstLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
+        rules == PlacementRules.Tessa
+            ? points[0] - cell.A - cell.MinDistanceFromEndpoints / cell.GrowthRates[0]
+            : points[0] - cell.A - cell.MinDistanceFromEndpoints;
+
+    private static double LastLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
+        rules == PlacementRules.Tessa
+            ? cell.B - cell.MinDistanceFromEndpoints - points[^1] / cell.GrowthRates[^1]
+            : cell.B - cell.MinDistanceFromEndpoints - points[^1];
 
     // ── Private utilities ────────────────────────────────────────────────────
 
@@ -294,29 +299,32 @@ public sealed class DeterministicSolver : Solver
     public override SolverResult Solve(SolverRequest request)
     {
         var cells = request.Cells;
-        if (cells is not { Count: > 0 })
-            return new SolverResult(
-                SolverBackend.Deterministic,
-                "ok",
-                $"Deterministic solver ready; no cells provided for run_id={request.Workspace.RunId}");
+        if (cells.Count == 0)
+            return new SolverResult(SolverBackend.Deterministic, "ok", "Deterministic solver: no cells provided");
 
+        var settings = request.Settings;
         double maxFeret = cells.Max(c => c.VolumeFraction);
+        // D2: outer attempt budget.
+        int maxAttempts = settings.PlacementRules == PlacementRules.Tessa
+            ? settings.MaxLamellaePerCell * 100
+            : SolverConstants.Lamella22MaxIteration;
 
-        foreach (var cell in cells)
+        for (int i = 0; i < cells.Count; i++)
         {
-            if (!cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold)
-            {
-                cell.Lamellae = [];
-                continue;
-            }
-            cell.Lamellae = DeterministicHelpers.Grow(
-                cell,
-                request.Rng,
-                maxAttempts: request.Config.MaxLamellaePerCell * 100,
-                maxLamellae: request.Config.MaxLamellaePerCell,
-                maxFeret: maxFeret,
-                solutionTolerance: 0.05,
-                fixedNumPoints: true);
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var cell = cells[i];
+            cell.Lamellae = !cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold
+                ? []
+                : DeterministicHelpers.Grow(
+                    cell,
+                    request.Rng,
+                    maxAttempts: maxAttempts,
+                    maxLamellae: settings.MaxLamellaePerCell,
+                    maxFeret: maxFeret,
+                    solutionTolerance: 0.05,
+                    fixedNumPoints: true,
+                    rules: settings.PlacementRules);
+            request.Progress?.Report(i + 1);
         }
 
         int totalLamellae = cells.Sum(c => c.NumberOfLamellae());

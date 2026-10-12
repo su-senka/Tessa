@@ -1,0 +1,88 @@
+# Model options
+
+The optional `model` section of a config switches on corrections and variants of the
+simulation model. **Leaving it out (or setting every option to its default) gives the
+reference model**: the behaviour pinned by `tests/Tessa.RegressionTests` and used for all
+results so far. Every run records its options in `run.json` (`model`, with
+`is_reference_model`), so results from different models can't be mixed up silently.
+
+```json
+"model": {
+  "exact_cell_volume": false,
+  "full_precision_geometry": false,
+  "canonical_normal_sign": false,
+  "placement_rules": "tessa"
+}
+```
+
+| Key | Default | Effect when changed |
+| --- | --- | --- |
+| `exact_cell_volume` | `false` | Use the exact cell volume and all 101 volume-function samples. |
+| `full_precision_geometry` | `false` | Use full-precision Feret geometry instead of 6 significant digits. |
+| `canonical_normal_sign` | `false` | Give each grain's twinning normal a canonical sign. |
+| `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
+
+## `exact_cell_volume` (S1)
+
+voro++ samples each grain's volume function V(t) — the volume of the grain below a cut
+perpendicular to its twinning normal — at 101 points k = 0…100 across the Feret interval
+[a, b]. The original code read only the first 100 samples (`FERET_PARTITION_NUMBER = 100`).
+Two consequences carry over into the reference model:
+
+- the grain volume is taken as the last kept sample, V at 99 % of the interval, which
+  underestimates it and depends on the sign of the normal
+  (see [twinning-normal-sign-flip.md](twinning-normal-sign-flip.md));
+- the linear interpolation treats the 100 samples as evenly spanning the whole interval,
+  so sample k is used at a + (b − a)·k/99 although it was computed at a + (b − a)·k/100.
+
+With `true`, all 101 samples are used at their true positions and the grain volume is
+voro++'s exact cell volume. This changes the target lamella volume, the Hall–Petch
+thresholds and the lamella volumes.
+
+## `full_precision_geometry` (S2)
+
+The former Feret command-line tool wrote its results as text with C++ stream defaults:
+6 significant digits. The model has always used those rounded values (Feret interval ends,
+cell volumes, volume functions); the reference model reproduces that rounding exactly.
+With `true`, the full double-precision voro++ values are used, and the `data/feret` and
+`data/volume_function` files are written with round-trip precision.
+
+## `canonical_normal_sign` (S4)
+
+A twinning plane K1 and −K1 are the same plane; which sign a grain's selected variant carries
+depends on the order of the symmetry operations that generated the variant list. The sign does
+not affect the Schmid factor, volume fraction, strain or twin orientation, but it mirrors the
+grain's Feret interval and therefore changes how its volume function is sampled. With `true`,
+each grain's sample-frame normal is flipped so that its first non-zero component is positive,
+making results independent of the operation order (and equal to the Python code's).
+
+## `placement_rules` (D1–D3)
+
+The C# solver inherited three differences from the intermediate `python-legacy` port that the
+original research code (`Lamella-2.2_`) did not have. `"tessa"` (default) keeps them;
+`"lamella-2.2"` restores the original:
+
+| | `"tessa"` | `"lamella-2.2"` |
+| --- | --- | --- |
+| D1. Upper bound on the half-width from the interval ends | p₀ − a − ξ/θ₀ and b − ξ − p_last/θ_last | p₀ − a − ξ and b − ξ − p_last |
+| D2. Placement attempts per grain × point draws per attempt | 100 × `max_lamellae_per_cell` × 100 000 | 10 000 × 10 000 |
+| D3. Only the single-lamella fallback finds candidates, none within tolerance | keep the best one | place no lamellae |
+
+ξ is the minimum distance from the interval ends, θⱼ the growth rates and pⱼ the lamella
+centres. Note that in the D1 bound of `"tessa"` only ξ and p_last are divided by the growth
+rate (operator precedence in the python-legacy code), and θ_last is the last *configured*
+growth rate, not the rate of the last lamella. With growth rates whose first and last entries
+are 1, both rule sets give the same bound.
+
+## Not available as options
+
+- **Compression loading (S3).** The original `get_twinningdata` has a `tension` flag whose two
+  branches are identical (both take the maximum Schmid factor). Making compression meaningful
+  needs physics decisions this code can't make for you: which variant compression activates,
+  how the twinning propensity compared with the Hall–Petch threshold is defined for negative
+  Schmid factors, and how the volume fraction formula ε / ε_tw changes. Only tension is
+  supported.
+- **Zero twinning strain along the load (S5).** If a grain's twinning strain along the loading
+  direction is exactly 0, the reference model gives a volume fraction of 0; the Python code
+  divided by zero (∞, clamped to 1). Zero is the physically sensible value and the case does
+  not occur in practice, so there is no switch.

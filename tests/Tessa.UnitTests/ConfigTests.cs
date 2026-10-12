@@ -173,6 +173,67 @@ public class ConfigTests
         Assert.Contains("max_lamellae_per_cell: expected integer, got bool", ex.Errors);
     }
 
+    // ---- model options ----
+
+    [Fact]
+    public void ModelDefaultsToReferenceModel()
+    {
+        var cfg = ConfigLoader.LoadConfig(TinyConfigPath());
+        Assert.True(cfg.Model.IsDefault);
+    }
+
+    [Fact]
+    public void ModelOptionsAreParsed()
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["model"] = System.Text.Json.JsonDocument.Parse("""
+            { "exact_cell_volume": true, "full_precision_geometry": true,
+              "canonical_normal_sign": true, "placement_rules": "lamella-2.2" }
+            """).RootElement.Clone();
+        var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
+        Assert.True(model.ExactCellVolume);
+        Assert.True(model.FullPrecisionGeometry);
+        Assert.True(model.CanonicalNormalSign);
+        Assert.Equal(PlacementRules.Lamella22, model.PlacementRules);
+        Assert.False(model.IsDefault);
+    }
+
+    [Theory]
+    [InlineData("""{ "exact_volume": true }""", "model: unknown keys: exact_volume")]
+    [InlineData("""{ "exact_cell_volume": 1 }""", "model.exact_cell_volume: expected bool, got number")]
+    [InlineData("""{ "placement_rules": "python" }""", "model.placement_rules: expected one of tessa, lamella-2.2")]
+    [InlineData("""[]""", "model: expected an object")]
+    public void InvalidModelOptionsFail(string modelJson, string expectedError)
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["model"] = System.Text.Json.JsonDocument.Parse(modelJson).RootElement.Clone();
+        var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+        Assert.Contains(expectedError, ex.Errors);
+    }
+
+    // ---- config writer ----
+
+    [Fact]
+    public void WrittenConfigLoadsBackIdentically()
+    {
+        var original = ConfigLoader.LoadConfig(TinyConfigPath()) with
+        {
+            Seed = 123,
+            RunId = "again",
+            Model = new ModelOptions { CanonicalNormalSign = true, PlacementRules = PlacementRules.Lamella22 },
+        };
+        using var tmp = new TempConfigFile(ConfigWriter.ToJson(original).ToJsonString());
+        var reloaded = ConfigLoader.LoadConfig(tmp.Path);
+
+        Assert.Equal(original.Model, reloaded.Model);
+        Assert.Equal(original.GrowthRates, reloaded.GrowthRates);
+        Assert.Equal(original.Us, reloaded.Us);
+        Assert.Equal(original.Vs, reloaded.Vs);
+        Assert.Equal(
+            original with { GrowthRates = [], Us = [], Vs = [], DeprecationNotices = [] },
+            reloaded with { GrowthRates = [], Us = [], Vs = [], DeprecationNotices = [] });
+    }
+
     // ---- helpers ----
 
     private static string TinyDir() => Path.Combine(SolutionRoot(), "examples", "tiny");

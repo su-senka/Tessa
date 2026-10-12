@@ -71,31 +71,55 @@ internal static class RunCommand
                 Console.WriteLine($"  - {notice}");
         }
 
-        Dictionary<string, string> result;
+        if (!config.Model.IsDefault)
+            Console.WriteLine("Model options differ from the reference model; see run.json.");
+
+        // Ctrl+C stops the run between steps instead of killing the process.
+        using var cancellation = new CancellationTokenSource();
+        ConsoleCancelEventHandler onCancel = (_, e) =>
+        {
+            e.Cancel = true;
+            cancellation.Cancel();
+        };
+        Console.CancelKeyPress += onCancel;
+
+        RunResult result;
         try
         {
             result = SimulationRunner.RunSimulation(
                 config: config,
-                projectRoot: Environment.CurrentDirectory,
-                runIdOverride: runId);
+                runIdOverride: runId,
+                progress: new StageProgressPrinter(),
+                cancellationToken: cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("Run cancelled.");
+            return 130;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"ERROR: Run failed: {ex.Message}");
             return 1;
         }
+        finally
+        {
+            Console.CancelKeyPress -= onCancel;
+        }
 
+        var ws = result.Workspace;
         Console.WriteLine("Run completed.");
-        Console.WriteLine($"  status:          {result["status"]}");
-        Console.WriteLine($"  run_id:          {result["run_id"]}");
-        Console.WriteLine($"  seed:            {result["seed"]}");
-        Console.WriteLine($"  solver_backend:  {result["solver_backend"]}");
-        Console.WriteLine($"  solver_status:   {result["solver_status"]}");
-        Console.WriteLine($"  target_root:     {result["target_root"]}");
-        Console.WriteLine($"  workspace_dir:   {result["workspace_dir"]}");
-        Console.WriteLine($"  artifacts_dir:   {result["artifacts_dir"]}");
-        Console.WriteLine($"  marker_file:     {result["marker_file"]}");
-        Console.WriteLine($"  log_file:        {result["log_file"]}");
+        Console.WriteLine($"  run_id:          {result.RunId}");
+        Console.WriteLine($"  seed:            {result.Seed}");
+        Console.WriteLine($"  solver_backend:  {ValidateConfigCommand.SolverBackendLabel(result.Solver.Backend)}");
+        Console.WriteLine($"  solver_status:   {result.Solver.Status}");
+        Console.WriteLine($"  cells:           {result.CellCount}");
+        Console.WriteLine($"  lamellae:        {result.LamellaCount}");
+        Console.WriteLine($"  duration:        {result.Duration.TotalSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} s");
+        Console.WriteLine($"  workspace_dir:   {ws.WorkspaceDir}");
+        Console.WriteLine($"  results_file:    {result.ResultsFile}");
+        Console.WriteLine($"  manifest_file:   {result.ManifestFile}");
+        Console.WriteLine($"  log_file:        {ws.LogFile}");
         return 0;
     }
 
@@ -114,6 +138,19 @@ internal static class RunCommand
         null            => null,
         var v           => throw new ArgumentException($"Invalid --solver-backend: '{v}'"),
     };
+
+    // Prints one line per pipeline stage to stderr (stdout stays the result summary).
+    private sealed class StageProgressPrinter : IProgress<PipelineProgress>
+    {
+        private PipelineStage? _last;
+
+        public void Report(PipelineProgress value)
+        {
+            if (_last == value.Stage) return;
+            _last = value.Stage;
+            Console.Error.WriteLine($"[{value.StageNumber}/{PipelineProgress.StageCount}] {value.Message}");
+        }
+    }
 
     private static void PrintHelp()
     {

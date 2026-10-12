@@ -24,7 +24,7 @@ public sealed class RunLogger : IDisposable
             .WriteTo.File(
                 logFilePath,
                 outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3} {Message:lj}{NewLine}{Exception}",
-                encoding: Encoding.UTF8,
+                encoding: new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                 flushToDiskInterval: TimeSpan.Zero)
             .CreateLogger();
 

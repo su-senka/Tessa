@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 namespace Tessa.Voronoi;
 
@@ -16,27 +15,11 @@ public static class LegacyText
     public static double Round(double value) =>
         double.Parse(Format(value), NumberStyles.Float, CultureInfo.InvariantCulture);
 
-    // Byte-for-byte the former tool's `feret` file: "a b\n" per cell.
-    public static string FormatIntervals(FeretResult result)
-    {
-        var sb = new StringBuilder();
-        for (int i = 0; i < result.Count; i++)
-            sb.Append(Format(result.A[i])).Append(' ').Append(Format(result.B[i])).Append('\n');
-        return sb.ToString();
-    }
+    // Byte-for-byte the former tool's `feret` file.
+    public static string FormatIntervals(FeretResult result) =>
+        FeretText.FormatIntervals(result, Format);
 
-    // Byte-for-byte the former tool's `volume_function` file: "v0 v1 … vN \n" per cell.
-    public static string FormatVolumeFunctions(FeretResult result)
-    {
-        var rows = result.VolumeFunctions
-            ?? throw new ArgumentException("The result has no volume functions.", nameof(result));
-        var sb = new StringBuilder();
-        foreach (var row in rows)
-        {
-            foreach (var value in row)
-                sb.Append(Format(value)).Append(' ');
-            sb.Append('\n');
-        }
-        return sb.ToString();
-    }
+    // Byte-for-byte the former tool's `volume_function` file.
+    public static string FormatVolumeFunctions(FeretResult result) =>
+        FeretText.FormatVolumeFunctions(result, Format);
 }

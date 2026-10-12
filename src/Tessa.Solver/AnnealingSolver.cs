@@ -152,36 +152,37 @@ public sealed class AnnealingSolver : Solver
     public override SolverResult Solve(SolverRequest request)
     {
         var cells = request.Cells;
-        if (cells is not { Count: > 0 })
-            return new SolverResult(
-                SolverBackend.Annealing,
-                "ok",
-                $"Annealing solver ready; no cells provided for run_id={request.Workspace.RunId}");
+        if (cells.Count == 0)
+            return new SolverResult(SolverBackend.Annealing, "ok", "Annealing solver: no cells provided");
 
         int processed = 0;
         int totalLamellae = 0;
-        foreach (var cell in cells)
+        for (int i = 0; i < cells.Count; i++)
         {
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var cell = cells[i];
             if (!cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold)
             {
                 cell.Lamellae = [];
-                continue;
             }
+            else
+            {
+                var state = AnnealingHelpers.SimulatedAnnealing(
+                    cell,
+                    request.Rng,
+                    tol: SolverConstants.SaTolerance,
+                    n: SolverConstants.SaTemperatureSteps,
+                    m: SolverConstants.SaTrialsPerTemperature,
+                    d: SolverConstants.SaCenterPerturbation,
+                    l: SolverConstants.SaWidthPerturbation,
+                    t0: SolverConstants.SaInitialTemperature,
+                    alpha: SolverConstants.SaCoolingAlpha);
 
-            var state = AnnealingHelpers.SimulatedAnnealing(
-                cell,
-                request.Rng,
-                tol: SolverConstants.SaTolerance,
-                n: SolverConstants.SaTemperatureSteps,
-                m: SolverConstants.SaTrialsPerTemperature,
-                d: SolverConstants.SaCenterPerturbation,
-                l: SolverConstants.SaWidthPerturbation,
-                t0: SolverConstants.SaInitialTemperature,
-                alpha: SolverConstants.SaCoolingAlpha);
-
-            cell.Lamellae = AnnealingHelpers.SaveLamellae(cell, state);
-            processed++;
-            totalLamellae += cell.NumberOfLamellae();
+                cell.Lamellae = AnnealingHelpers.SaveLamellae(cell, state);
+                processed++;
+                totalLamellae += cell.NumberOfLamellae();
+            }
+            request.Progress?.Report(i + 1);
         }
 
         return new SolverResult(

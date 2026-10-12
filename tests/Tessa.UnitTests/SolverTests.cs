@@ -315,41 +315,8 @@ public class SolverTests
     private static SolverRequest MakeSolverRequest(IReadOnlyList<Cell>? cells) =>
         new()
         {
-            Config = new AppConfig
-            {
-                MacroscopicStrain = 0.0,
-                OrientationSamplePath = "",
-                TessellationPath = "",
-                InnerCellsPath = "",
-                TargetPath = "/tmp",
-                ParamPath = "",
-                NeighborMatrixPath = "",
-                MaxLamellaePerCell = 3,
-                MinDistanceFromEndpoints = 0.03,
-                MinDistanceAmongLamellae = 0.05,
-                MinLamellaWidth = 0.04,
-                MaxLamellaWidth = 0.2,
-                GrowthRates = [1.0, 1.0, 1.0],
-                Kappa = 0.0,
-                Us = [],
-                Vs = [],
-                UseMovingAverage = false,
-                UseSimulAnnealing = false,
-                SolverBackend = SolverBackend.Deterministic,
-                Strain = "test",
-                RunWorkdirPolicy = RunWorkdirPolicy.RunsSubdir,
-            },
-            Workspace = new RunWorkspace
-            {
-                ProjectRoot = "/tmp",
-                TargetRoot = "/tmp",
-                WorkspaceDir = "/tmp",
-                ArtifactsDir = "/tmp/artifacts",
-                LogsDir = "/tmp/logs",
-                RunId = "test-run",
-            },
-            ProjectRoot = "/tmp",
+            Cells = cells ?? [],
+            Settings = new SolverSettings(MaxLamellaePerCell: 3),
             Rng = new Xoshiro256StarStar(42),
-            Cells = cells,
         };
 }

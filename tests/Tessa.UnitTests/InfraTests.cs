@@ -24,7 +24,6 @@ public class InfraTests : IDisposable
     public void WorkspaceCreatesArtifactsAndLogs()
     {
         var ws = Filesystem.CreateRunWorkspace(
-            projectRoot: _tempRoot,
             targetPath: Path.Combine(_tempRoot, "result"),
             runsInSubdir: true);
 
@@ -37,7 +36,7 @@ public class InfraTests : IDisposable
     public void WorkspaceRunsSubdirLayout()
     {
         var targetPath = Path.Combine(_tempRoot, "result");
-        var ws = Filesystem.CreateRunWorkspace(_tempRoot, targetPath, runsInSubdir: true);
+        var ws = Filesystem.CreateRunWorkspace(targetPath, runsInSubdir: true);
 
         // workspace should be under target/runs/{runId}
         Assert.StartsWith(Path.Combine(ws.TargetRoot, "runs"), ws.WorkspaceDir);
@@ -48,7 +47,7 @@ public class InfraTests : IDisposable
     public void WorkspaceTargetSubdirLayout()
     {
         var targetPath = Path.Combine(_tempRoot, "result");
-        var ws = Filesystem.CreateRunWorkspace(_tempRoot, targetPath, runsInSubdir: false);
+        var ws = Filesystem.CreateRunWorkspace(targetPath, runsInSubdir: false);
 
         // workspace should be directly under target/{runId}
         Assert.Equal(Path.Combine(ws.TargetRoot, ws.RunId), ws.WorkspaceDir);
@@ -57,7 +56,7 @@ public class InfraTests : IDisposable
     [Fact]
     public void WorkspaceRunIdOverrideApplied()
     {
-        var ws = Filesystem.CreateRunWorkspace(_tempRoot, _tempRoot, runsInSubdir: true,
+        var ws = Filesystem.CreateRunWorkspace(_tempRoot, runsInSubdir: true,
             runIdOverride: "my-run-1");
         Assert.Equal("my-run-1", ws.RunId);
     }

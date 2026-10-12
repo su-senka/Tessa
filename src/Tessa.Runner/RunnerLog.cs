@@ -17,6 +17,15 @@ internal static partial class RunnerLog
     [LoggerMessage(Level = LogLevel.Information, Message = "Selected solver backend: {Backend}")]
     public static partial void SolverSelected(ILogger logger, string backend);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Wrote run marker: {MarkerPath}")]
-    public static partial void MarkerWritten(ILogger logger, string markerPath);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Stage {Number}/{Count}: {Description}")]
+    public static partial void StageStarted(ILogger logger, int number, int count, string description);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Wrote run manifest: {ManifestPath}")]
+    public static partial void ManifestWritten(ILogger logger, string manifestPath);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Run finished in {Seconds:0.000} s: {Cells} cells, {Lamellae} lamellae")]
+    public static partial void RunFinished(ILogger logger, double seconds, int cells, int lamellae);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Run cancelled")]
+    public static partial void RunCancelled(ILogger logger);
 }

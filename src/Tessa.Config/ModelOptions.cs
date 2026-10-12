@@ -1,0 +1,47 @@
+namespace Tessa.Config;
+
+// Opt-in corrections and variants of the simulation model. The defaults reproduce the
+// reference behaviour of Tessa exactly (pinned by the regression snapshots); every
+// non-default choice is recorded in the run manifest (run.json).
+//
+// Config: an optional "model" object, e.g.
+//   "model": { "exact_cell_volume": true, "canonical_normal_sign": true }
+public sealed record ModelOptions
+{
+    public static ModelOptions Default { get; } = new();
+
+    // S1. By default a cell's volume is the volume-function sample at 99 % of its Feret
+    // interval and the 100 kept samples are treated as spanning the whole interval (the
+    // original code read 100 of the 101 samples). When set, all 101 samples are used and the
+    // cell volume is the exact voro++ volume.
+    public bool ExactCellVolume { get; init; }
+
+    // S2. By default Feret intervals, volumes and volume functions are rounded to 6
+    // significant digits, as the former Feret tool's text files were. When set, the
+    // full-precision voro++ values are used.
+    public bool FullPrecisionGeometry { get; init; }
+
+    // S4. By default the sign of a grain's twinning-plane normal depends on the order of
+    // the B2 symmetry operations used to enumerate the variants (K1 and −K1 describe the same
+    // plane). The sign mirrors the grain's Feret interval and so changes its volume-function
+    // sampling. When set, the normal is flipped so its first non-zero component is positive.
+    public bool CanonicalNormalSign { get; init; }
+
+    // D1–D3. Lamella placement rules of the deterministic solver.
+    public PlacementRules PlacementRules { get; init; } = PlacementRules.Tessa;
+
+    public bool IsDefault => this == Default;
+}
+
+public enum PlacementRules
+{
+    // Reference behaviour: max-width bound p0 − a − ξ/θ₀ and b − ξ − p_last/θ_last,
+    // 100 × max_lamellae_per_cell placement attempts with 100 000 point draws each, and the
+    // best single-lamella fallback is kept even outside the tolerance.
+    Tessa,
+
+    // The original Lamella-2.2 code: max-width bound p0 − a − ξ and b − ξ − p_last,
+    // 10 000 attempts with 10 000 point draws each, and no lamellae unless the
+    // single-lamella fallback meets the tolerance.
+    Lamella22,
+}

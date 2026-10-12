@@ -90,7 +90,7 @@ public static class ConfigLoader
         var optional = new HashSet<string>
         {
             "target_path", "param_path", "strain", "seed", "run_workdir_policy",
-            "run_id", "solver_backend", "use_simul_annealing"
+            "run_id", "solver_backend", "use_simul_annealing", "model"
         };
 
         var unknown = data.Keys
@@ -320,6 +320,56 @@ public static class ConfigLoader
             return fallback;
         }
 
+        ModelOptions AsModelOptions()
+        {
+            if (!data.TryGetValue("model", out var el) || el.ValueKind == JsonValueKind.Null)
+                return ModelOptions.Default;
+            if (el.ValueKind != JsonValueKind.Object)
+            {
+                errors.Add("model: expected an object");
+                return ModelOptions.Default;
+            }
+
+            var known = new[]
+            {
+                "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "placement_rules",
+            };
+            var unknownModelKeys = el.EnumerateObject()
+                .Select(p => p.Name)
+                .Where(k => !known.Contains(k))
+                .Order()
+                .ToList();
+            if (unknownModelKeys.Count > 0)
+                errors.Add("model: unknown keys: " + string.Join(", ", unknownModelKeys));
+
+            bool Flag(string key)
+            {
+                if (!el.TryGetProperty(key, out var v)) return false;
+                if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
+                errors.Add($"model.{key}: expected bool, got {KindName(v.ValueKind)}");
+                return false;
+            }
+
+            var rules = PlacementRules.Tessa;
+            if (el.TryGetProperty("placement_rules", out var rulesEl))
+            {
+                switch (rulesEl.ValueKind == JsonValueKind.String ? rulesEl.GetString()!.Trim() : null)
+                {
+                    case "tessa": rules = PlacementRules.Tessa; break;
+                    case "lamella-2.2": rules = PlacementRules.Lamella22; break;
+                    default: errors.Add("model.placement_rules: expected one of tessa, lamella-2.2"); break;
+                }
+            }
+
+            return new ModelOptions
+            {
+                ExactCellVolume = Flag("exact_cell_volume"),
+                FullPrecisionGeometry = Flag("full_precision_geometry"),
+                CanonicalNormalSign = Flag("canonical_normal_sign"),
+                PlacementRules = rules,
+            };
+        }
+
         // ---- field parsing ----
 
         var macroscopicStrain = AsFloat("macroscopic_strain");
@@ -386,6 +436,7 @@ public static class ConfigLoader
             Seed = seedValue,
             RunWorkdirPolicy = AsWorkdirPolicy(),
             RunId = AsOptionalStr("run_id", defaultValue: null),
+            Model = AsModelOptions(),
             DeprecationNotices = deprecationNotices,
         };
 
@@ -395,14 +446,21 @@ public static class ConfigLoader
         return config;
     }
 
-    private static string SolverBackendToString(SolverBackend sb) => sb switch
+    public static string PlacementRulesToString(PlacementRules rules) => rules switch
+    {
+        PlacementRules.Tessa => "tessa",
+        PlacementRules.Lamella22 => "lamella-2.2",
+        _ => throw new ArgumentOutOfRangeException(nameof(rules))
+    };
+
+    public static string SolverBackendToString(SolverBackend sb) => sb switch
     {
         SolverBackend.Deterministic => "deterministic",
         SolverBackend.Annealing => "annealing",
         _ => throw new ArgumentOutOfRangeException(nameof(sb))
     };
 
-    private static string RunWorkdirPolicyToString(RunWorkdirPolicy policy) => policy switch
+    public static string RunWorkdirPolicyToString(RunWorkdirPolicy policy) => policy switch
     {
         RunWorkdirPolicy.RunsSubdir => "runs_subdir",
         RunWorkdirPolicy.TargetSubdir => "target_subdir",

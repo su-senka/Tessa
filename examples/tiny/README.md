@@ -31,6 +31,8 @@ Written to `examples/tiny/result/first-release/`:
 - `artifacts/data/` — intermediate files (normals, volume fractions, Feret intervals and volume functions)
 - `artifacts/result.tess`, `artifacts/auxiliary.tess` — Neper output (see the known gap in the main README)
 - `logs/run.log` — run log
+- `run.json` — run manifest (version, seed, model options, input checksums, timings); its
+  `config` section can be loaded as a config file to repeat the run
 
 ## Notes
 

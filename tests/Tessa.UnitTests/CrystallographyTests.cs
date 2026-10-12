@@ -441,6 +441,16 @@ public class CrystallographyTests
         }
     }
 
+    [Theory]
+    [InlineData(new[] { 0.5, -0.6, 0.6 }, new[] { 0.5, -0.6, 0.6 })]
+    [InlineData(new[] { -0.5, 0.6, 0.6 }, new[] { 0.5, -0.6, -0.6 })]
+    [InlineData(new[] { 0.0, -1.0, 0.0 }, new[] { 0.0, 1.0, 0.0 })]
+    [InlineData(new[] { 0.0, 0.0, 0.0 }, new[] { 0.0, 0.0, 0.0 })]
+    public void CanonicalSignMakesFirstNonZeroComponentPositive(double[] normal, double[] expected)
+    {
+        Assert.Equal(expected, TwinningService.CanonicalSign(normal));
+    }
+
     [Fact]
     public void StrainDictionaryHasExpectedKeys()
     {

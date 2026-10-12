@@ -26,5 +26,6 @@ public sealed record AppConfig
     public int? Seed { get; init; }
     public required RunWorkdirPolicy RunWorkdirPolicy { get; init; }
     public string? RunId { get; init; }
+    public ModelOptions Model { get; init; } = ModelOptions.Default;
     public IReadOnlyList<string> DeprecationNotices { get; init; } = [];
 }

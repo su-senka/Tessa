@@ -30,14 +30,29 @@ tessa doctor
 ```
 
 - `validate-config` checks config keys, types and paths without running anything.
-- `run` validates the config, applies the command-line overrides and runs the pipeline.
-  Runs are reproducible: the same config and `--seed` give bit-identical results.
+- `run` validates the config, applies the command-line overrides and runs the pipeline,
+  printing each stage to stderr. Ctrl+C stops it cleanly between steps.
 - `doctor` checks the .NET runtime, the native voro++ library, Neper and CMake.
 
 Each run creates a workspace under `target_path`:
 
 - `runs_subdir` (default): `target_path/runs/<run_id>/`
 - `target_subdir`: `target_path/<run_id>/`
+
+## Reproducibility
+
+The same config and seed give bit-identical results. Every run writes `run.json` into its
+workspace with the Tessa version (including the git commit), platform, model options, input
+file checksums, solver outcome, stage timings and outputs. Its `config` section is a complete
+config with the effective seed filled in — load it as a config file to repeat the run exactly,
+even when the original seed was random.
+
+## Model options
+
+The optional `model` config section switches on corrections of the reference model (exact
+cell volumes, full-precision geometry, canonical normal signs) or restores the original
+code's lamella placement rules. Without it, results match the reference model pinned by the
+regression tests. See [docs/model-options.md](docs/model-options.md).
 
 ## Repository layout
 

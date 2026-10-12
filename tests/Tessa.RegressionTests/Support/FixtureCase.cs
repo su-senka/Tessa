@@ -1,17 +1,13 @@
 using System.Text.Json.Nodes;
 using Tessa.Config;
-using Tessa.Crystallography;
-using Tessa.Infra;
 using Tessa.Runner;
 using Tessa.Solver;
 
 namespace Tessa.RegressionTests.Support;
 
 // A fixture directory holds the pipeline inputs (tessellation, inner_cells, orientations)
-// plus the captured output of the Feret C++ tool for those inputs (normals, feret,
-// volume_function). The Feret output depends only on the tessellation and the twinning
-// normals, which depend only on the orientations — so it is valid for every seed,
-// strain, and solver setting, and lets these tests run without the native binary.
+// plus the recorded output of the former Feret tool for them (normals, feret,
+// volume_function, *.exact), which NativeFeretTests checks the native library against.
 internal sealed class FixtureCase
 {
     public string Name { get; }
@@ -49,40 +45,25 @@ internal sealed class FixtureCase
         GrowthRates = [1.3, 0.8, 1.1, 0.9, 1.2],
     };
 
-    public List<Cell> BuildCells(AppConfig config)
-    {
-        var (generators, radii) = Pipeline.ReadTessellation(PathOf("tessellation"));
-        var innerCells = Pipeline.ReadInnerCells(PathOf("inner_cells"));
-        var orientations = Pipeline.ReadOrientation(PathOf("orientations"));
-        var twinning = TwinningService.GenerateTwinParameters(
-            config.MacroscopicStrain, orientations, config.Strain);
-        var (a, b) = Pipeline.ReadFeret(PathOf("feret"));
-        var volumeFunctions = Pipeline.ReadVolumeFunction(PathOf("volume_function"), generators.Count);
+    // The fixture's inputs, run through the same stages as the pipeline (twinning
+    // analysis, voro++ geometry, cell assembly).
+    public List<Cell> BuildCells(AppConfig config) =>
+        Pipeline.PrepareCells(config, Pipeline.ReadInputs(WithInputs(config)));
 
-        return Pipeline.BuildCells(
-            config, generators, radii, innerCells, orientations, twinning, a, b, volumeFunctions);
-    }
-
-    public static SolverResult Solve(AppConfig config, IReadOnlyList<Cell> cells, int seed)
+    public AppConfig WithInputs(AppConfig config) => config with
     {
-        var solver = SolverFactory.Build(config.SolverBackend);
-        return solver.Solve(new SolverRequest
+        TessellationPath = PathOf("tessellation"),
+        InnerCellsPath = PathOf("inner_cells"),
+        OrientationSamplePath = PathOf("orientations"),
+    };
+
+    public static SolverResult Solve(AppConfig config, IReadOnlyList<Cell> cells, int seed) =>
+        SolverFactory.Build(config.SolverBackend).Solve(new SolverRequest
         {
-            Config = config,
-            Workspace = new RunWorkspace
-            {
-                ProjectRoot = RepoPaths.Root,
-                TargetRoot = "",
-                WorkspaceDir = "",
-                ArtifactsDir = "",
-                LogsDir = "",
-                RunId = "regression",
-            },
-            ProjectRoot = RepoPaths.Root,
-            Rng = new Xoshiro256StarStar(seed),
             Cells = cells,
+            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules),
+            Rng = new Xoshiro256StarStar(seed),
         });
-    }
 
     // Compact per-cell record of everything the model computes (the volume-function
     // samples themselves are already pinned by the Feret fixture).
