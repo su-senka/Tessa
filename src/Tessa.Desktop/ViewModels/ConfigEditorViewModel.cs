@@ -1,0 +1,301 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Tessa.Config;
+
+namespace Tessa.Desktop.ViewModels;
+
+public enum FieldKind { Number, WholeNumber, OptionalInteger, Text, OptionalText, File, Folder, Toggle, Choice, NumberList, Vector }
+
+public sealed record ChoiceOption(string Value, string Label);
+
+// One editable config key. The text the user typed is kept as-is; it is written to the
+// JSON on every change and the loader's validation message for the key is shown inline.
+public sealed partial class ConfigField : ObservableObject
+{
+    private readonly ConfigEditorViewModel _owner;
+
+    public ConfigField(ConfigEditorViewModel owner, string key, string label, FieldKind kind,
+        string? help = null, IReadOnlyList<ChoiceOption>? choices = null, string? placeholder = null)
+    {
+        _owner = owner;
+        Key = key;
+        Label = label;
+        Kind = kind;
+        Help = help;
+        Choices = choices ?? [];
+        Placeholder = placeholder;
+    }
+
+    public string Key { get; }
+    public string Label { get; }
+    public FieldKind Kind { get; }
+    public string? Help { get; }
+    public string? Placeholder { get; }
+    public IReadOnlyList<ChoiceOption> Choices { get; }
+
+    public bool IsTextLike => Kind is not (FieldKind.Toggle or FieldKind.Choice);
+    public bool IsNumeric => Kind is FieldKind.Number or FieldKind.WholeNumber or FieldKind.OptionalInteger;
+    public bool IsPath => Kind is FieldKind.File or FieldKind.Folder;
+    public bool HasError => Error is not null;
+
+    [ObservableProperty] private string _text = "";
+    [ObservableProperty] private bool _isChecked;
+    [ObservableProperty] private ChoiceOption? _selectedChoice;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasError))] private string? _error;
+
+    internal bool Loading { get; set; }
+
+    partial void OnTextChanged(string value) { if (!Loading) _owner.FieldChanged(this); }
+    partial void OnIsCheckedChanged(bool value) { if (!Loading) _owner.FieldChanged(this); }
+    partial void OnSelectedChoiceChanged(ChoiceOption? value) { if (!Loading) _owner.FieldChanged(this); }
+
+    // JSON value for the current input, or null to remove the key.
+    internal JsonNode? ToJson()
+    {
+        string t = Text.Trim();
+        switch (Kind)
+        {
+            case FieldKind.Toggle: return JsonValue.Create(IsChecked);
+            case FieldKind.Choice: return SelectedChoice is null ? null : JsonValue.Create(SelectedChoice.Value);
+            case FieldKind.Number:
+                return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? JsonValue.Create(d)
+                    : t.Length == 0 ? null : JsonValue.Create(t);
+            case FieldKind.WholeNumber:
+            case FieldKind.OptionalInteger:
+                return int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? JsonValue.Create(i)
+                    : t.Length == 0 ? null : JsonValue.Create(t);
+            case FieldKind.NumberList:
+            case FieldKind.Vector:
+                var parts = t.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries);
+                var values = parts.Select(p => double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? (JsonNode?)v : p).ToArray();
+                return t.Length == 0 ? null : new JsonArray(values);
+            default:
+                return t.Length == 0 ? null : JsonValue.Create(Text);
+        }
+    }
+
+    internal void Load(JsonNode? node)
+    {
+        Loading = true;
+        try
+        {
+            switch (Kind)
+            {
+                case FieldKind.Toggle:
+                    IsChecked = node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+                    break;
+                case FieldKind.Choice:
+                    var s = node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
+                    SelectedChoice = Choices.FirstOrDefault(c => c.Value == s) ?? (Choices.Count > 0 ? Choices[0] : null);
+                    break;
+                case FieldKind.NumberList:
+                    Text = node is JsonArray a ? string.Join(", ", a.Select(Format)) : "";
+                    break;
+                case FieldKind.Vector:
+                    Text = node is JsonArray vec ? string.Join(" ", vec.Select(Format)) : "";
+                    break;
+                default:
+                    Text = node is null ? "" : Format(node);
+                    break;
+            }
+        }
+        finally
+        {
+            Loading = false;
+        }
+    }
+
+    private static string Format(JsonNode? node) => node switch
+    {
+        null => "",
+        JsonValue v when v.GetValueKind() == JsonValueKind.String => v.GetValue<string>(),
+        JsonValue v when v.GetValueKind() == JsonValueKind.Number => v.GetValue<double>().ToString("R", CultureInfo.InvariantCulture),
+        _ => node.ToJsonString(),
+    };
+}
+
+public sealed record ConfigSection(string Title, string? Footer, IReadOnlyList<ConfigField> Fields);
+
+// An open config document: the JSON as written by the user, its validated form, and the
+// fields that edit it.
+public sealed partial class ConfigEditorViewModel : ObservableObject
+{
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    private JsonObject _json = [];
+    private readonly Dictionary<string, ConfigField> _byKey = new(StringComparer.Ordinal);
+
+    public ObservableCollection<ConfigSection> Sections { get; } = [];
+    public ObservableCollection<string> GeneralErrors { get; } = [];
+    public ObservableCollection<string> Notices { get; } = [];
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DisplayName), nameof(HasFile))] private string? _filePath;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DisplayName))] private bool _isDirty;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsValid), nameof(ErrorCount))] private AppConfig? _config;
+    [ObservableProperty] private string _baseDirectory = Environment.CurrentDirectory;
+
+    public ConfigEditorViewModel()
+    {
+        BuildSections();
+    }
+
+    public bool HasFile => FilePath is not null;
+    public bool IsValid => Config is not null;
+    public int ErrorCount => GeneralErrors.Count + _byKey.Values.Count(f => f.HasError);
+    public string DisplayName => (FilePath is null ? "Untitled config" : Path.GetFileName(FilePath)) + (IsDirty ? " — Edited" : "");
+
+    public event EventHandler? Validated;
+
+    public void Load(string path)
+    {
+        var json = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+            ?? throw new ConfigException($"{path} is not a JSON object.");
+        Load(json, Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFullPath(path));
+    }
+
+    // filePath null: an unsaved document (e.g. the config of an earlier run).
+    public void Load(JsonObject json, string baseDirectory, string? filePath)
+    {
+        _json = (JsonObject)json.DeepClone();
+        BaseDirectory = baseDirectory;
+        FilePath = filePath;
+        foreach (var field in _byKey.Values)
+            field.Load(Get(field.Key));
+        IsDirty = false;
+        Validate();
+    }
+
+    public void Save(string path)
+    {
+        File.WriteAllText(path, _json.ToJsonString(Indented) + "\n");
+        FilePath = Path.GetFullPath(path);
+        BaseDirectory = Path.GetDirectoryName(FilePath)!;
+        IsDirty = false;
+        Validate();
+    }
+
+    // Relative paths are resolved against the config's folder, so a document saved
+    // elsewhere keeps pointing at the same files.
+    public string ResolvePath(string text) =>
+        Path.IsPathRooted(text) ? text : Path.GetFullPath(text, BaseDirectory);
+
+    internal void FieldChanged(ConfigField field)
+    {
+        Set(field.Key, field.ToJson());
+        IsDirty = true;
+        Validate();
+    }
+
+    private void Validate()
+    {
+        foreach (var f in _byKey.Values) f.Error = null;
+        GeneralErrors.Clear();
+        Notices.Clear();
+        try
+        {
+            Config = ConfigLoader.LoadFromJson(_json, BaseDirectory);
+            foreach (var notice in Config.DeprecationNotices) Notices.Add(notice);
+        }
+        catch (ConfigException ex)
+        {
+            Config = null;
+            var errors = ex.InnerException is ConfigValidationException validation ? validation.Errors : [ex.Message];
+            foreach (var error in errors)
+            {
+                var key = error.Split(':')[0].Trim();
+                var bracket = key.IndexOf('[');
+                if (bracket > 0) key = key[..bracket];
+                if (_byKey.TryGetValue(key, out var field))
+                    field.Error = Humanize(error[(error.IndexOf(':') + 1)..].Trim());
+                else
+                    GeneralErrors.Add(error);
+            }
+        }
+        OnPropertyChanged(nameof(ErrorCount));
+        Validated?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static string Humanize(string message) =>
+        message.Length == 0 ? message : char.ToUpperInvariant(message[0]) + message[1..] + (message.EndsWith('.') ? "" : ".");
+
+    private JsonNode? Get(string key) => key.StartsWith("model.", StringComparison.Ordinal)
+        ? (_json["model"] as JsonObject)?[key[6..]]
+        : _json[key];
+
+    private void Set(string key, JsonNode? value)
+    {
+        if (key.StartsWith("model.", StringComparison.Ordinal))
+        {
+            if (_json["model"] is not JsonObject model)
+                _json["model"] = model = [];
+            if (value is null) model.Remove(key[6..]);
+            else model[key[6..]] = value;
+            return;
+        }
+        if (value is null) _json.Remove(key);
+        else _json[key] = value;
+    }
+
+    private void BuildSections()
+    {
+        ConfigField F(string key, string label, FieldKind kind, string? help = null,
+            IReadOnlyList<ChoiceOption>? choices = null, string? placeholder = null)
+        {
+            var field = new ConfigField(this, key, label, kind, help, choices, placeholder);
+            _byKey[key] = field;
+            return field;
+        }
+
+        Sections.Add(new ConfigSection("Loading", null,
+        [
+            F("macroscopic_strain", "Macroscopic strain", FieldKind.Number, "Applied strain ε along the loading direction [0 0 1]."),
+            F("solver_backend", "Lamella placement", FieldKind.Choice, null,
+                [new("deterministic", "Deterministic"), new("annealing", "Simulated annealing")]),
+            F("seed", "Random seed", FieldKind.OptionalInteger, "Leave empty for a random seed; run.json records the seed used.", placeholder: "Random"),
+        ]));
+        Sections.Add(new ConfigSection("Lamellae",
+            "Widths and distances are fractions of each grain's Feret length along its twinning normal.",
+        [
+            F("max_lamellae_per_cell", "Maximum per grain", FieldKind.WholeNumber),
+            F("min_lamella_width", "Minimum half-width", FieldKind.Number),
+            F("max_lamella_width", "Maximum half-width", FieldKind.Number),
+            F("min_distance_from_endpoints", "Distance from grain boundary", FieldKind.Number),
+            F("min_distance_among_lamellae", "Distance between lamellae", FieldKind.Number),
+            F("growth_rates", "Growth rates", FieldKind.NumberList, "One rate θ per lamella (comma-separated).", placeholder: "1.0, 1.2, 1.2"),
+        ]));
+        Sections.Add(new ConfigSection("Inputs", "Relative paths are resolved against the config file's folder.",
+        [
+            F("tessellation_path", "Tessellation", FieldKind.File, "Generators and Laguerre weights: “id x y z r” per line."),
+            F("orientation_sample_path", "Orientations", FieldKind.File, "Bunge Euler angles (radians), one grain per line."),
+            F("inner_cells_path", "Inner grains", FieldKind.File, "1-based ids of grains away from the boundary."),
+            F("neighbor_matrix_path", "Neighbour matrix", FieldKind.File),
+            F("param_path", "Material data", FieldKind.Folder),
+        ]));
+        Sections.Add(new ConfigSection("Orientation sampling",
+            "Used by Orientation Sampling to generate an orientation file for these grains.",
+        [
+            F("kappa", "Texture strength κ", FieldKind.Number),
+            F("us", "Crystal direction u", FieldKind.Vector, placeholder: "0 0 1"),
+            F("vs", "Sample direction v", FieldKind.Vector, placeholder: "1 1 1"),
+            F("use_moving_average", "Average over neighbours", FieldKind.Toggle),
+        ]));
+        Sections.Add(new ConfigSection("Model",
+            "Off by default: the reference model. Changes are recorded in run.json.",
+        [
+            F("model.exact_cell_volume", "Exact grain volumes", FieldKind.Toggle, "Use voro++'s exact volume and all 101 volume-function samples."),
+            F("model.full_precision_geometry", "Full-precision geometry", FieldKind.Toggle, "Don't round Feret values to 6 significant digits."),
+            F("model.canonical_normal_sign", "Canonical normal sign", FieldKind.Toggle, "First non-zero component of each twinning normal positive."),
+            F("model.placement_rules", "Placement rules", FieldKind.Choice, null,
+                [new("tessa", "Tessa (reference)"), new("lamella-2.2", "Original Lamella 2.2")]),
+        ]));
+        Sections.Add(new ConfigSection("Output", null,
+        [
+            F("target_path", "Results folder", FieldKind.Folder),
+            F("run_workdir_policy", "Layout", FieldKind.Choice, null,
+                [new("runs_subdir", "results/runs/<run>"), new("target_subdir", "results/<run>")]),
+            F("run_id", "Run name", FieldKind.OptionalText, "Leave empty for a timestamped name.", placeholder: "Automatic"),
+        ]));
+    }
+}

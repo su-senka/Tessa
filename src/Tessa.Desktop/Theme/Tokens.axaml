@@ -1,77 +1,86 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!--
+    Colour roles, one meaning each. Text colours were checked for WCAG contrast on every
+    surface they sit on (window, grouped box, sidebar) in both appearances:
+      text primary ≥ 13:1, text secondary ≥ 4.8:1, accent text ≥ 4.7:1, danger ≥ 5:1.
+    The accent fill follows the system accent colour (SystemAccentColor).
+    "HighContrast" brushes replace these when Increase Contrast is on (see App.axaml.cs).
+  -->
   <ResourceDictionary.ThemeDictionaries>
 
     <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="SidebarBrush"          Color="#B8F6F6F8" />
-      <SolidColorBrush x:Key="ContentBrush"          Color="#FFF7F7F9" />
-      <SolidColorBrush x:Key="CardBrush"             Color="#FFFFFFFF" />
-      <SolidColorBrush x:Key="CardBorderBrush"       Color="#14000000" />
-      <SolidColorBrush x:Key="WellBrush"             Color="#FFF0F0F3" />
-      <SolidColorBrush x:Key="TextPrimaryBrush"      Color="#FF1D1D1F" />
-      <SolidColorBrush x:Key="TextSecondaryBrush"    Color="#993C3C43" />
-      <SolidColorBrush x:Key="TextTertiaryBrush"     Color="#663C3C43" />
-      <SolidColorBrush x:Key="SeparatorBrush"        Color="#2E3C3C43" />
-      <SolidColorBrush x:Key="AccentBrush"           Color="#FF007AFF" />
-      <SolidColorBrush x:Key="AccentHoverBrush"      Color="#FF0A6FE8" />
-      <SolidColorBrush x:Key="AccentPressedBrush"    Color="#FF0060D6" />
-      <SolidColorBrush x:Key="AccentSoftBrush"       Color="#1F007AFF" />
-      <SolidColorBrush x:Key="ControlFillBrush"      Color="#FFFFFFFF" />
-      <SolidColorBrush x:Key="ControlBorderBrush"    Color="#28000000" />
-      <SolidColorBrush x:Key="HoverFillBrush"        Color="#0F000000" />
-      <SolidColorBrush x:Key="SegmentTrackBrush"     Color="#12000000" />
-      <SolidColorBrush x:Key="SegmentThumbBrush"     Color="#FFFFFFFF" />
-      <SolidColorBrush x:Key="SuccessBrush"          Color="#FF34C759" />
-      <SolidColorBrush x:Key="SuccessSoftBrush"      Color="#2434C759" />
-      <SolidColorBrush x:Key="DangerBrush"           Color="#FFD70015" />
-      <SolidColorBrush x:Key="DangerSoftBrush"       Color="#20FF3B30" />
-      <SolidColorBrush x:Key="LogSurfaceBrush"       Color="#FF1C1C1E" />
-      <SolidColorBrush x:Key="LogTextBrush"          Color="#FFE8E8ED" />
-      <BoxShadows x:Key="CardShadow">0 1 2 #14000000, 0 6 16 -4 #1A000000</BoxShadows>
-      <BoxShadows x:Key="ThumbShadow">0 1 2 #26000000</BoxShadows>
+      <SolidColorBrush x:Key="WindowBrush" Color="#F5F5F7" />
+      <SolidColorBrush x:Key="ContentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="SidebarBrush" Color="#D9EBEBEF" />
+      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="GroupBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="GroupBorderBrush" Color="#1A000000" />
+      <SolidColorBrush x:Key="SeparatorBrush" Color="#E2E2E6" />
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1D1D1F" />
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#646469" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#0064D1" />
+      <SolidColorBrush x:Key="DangerBrush" Color="#C4171C" />
+      <SolidColorBrush x:Key="DangerSoftBrush" Color="#14C4171C" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="#1A7F37" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#9A5B00" />
+      <SolidColorBrush x:Key="WarningSoftBrush" Color="#18E5A000" />
+      <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FieldBorderBrush" Color="#33000000" />
+      <SolidColorBrush x:Key="HoverBrush" Color="#0F000000" />
+      <SolidColorBrush x:Key="PressedBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="TrackBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="ThumbBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="CodeBrush" Color="#F5F5F7" />
+      <BoxShadows x:Key="ThumbShadow">0 1 2 0 #33000000</BoxShadows>
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="SidebarBrush"          Color="#B21F1F22" />
-      <SolidColorBrush x:Key="ContentBrush"          Color="#FF1A1A1C" />
-      <SolidColorBrush x:Key="CardBrush"             Color="#FF242428" />
-      <SolidColorBrush x:Key="CardBorderBrush"       Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="WellBrush"             Color="#FF2C2C30" />
-      <SolidColorBrush x:Key="TextPrimaryBrush"      Color="#FFF5F5F7" />
-      <SolidColorBrush x:Key="TextSecondaryBrush"    Color="#99EBEBF5" />
-      <SolidColorBrush x:Key="TextTertiaryBrush"     Color="#5CEBEBF5" />
-      <SolidColorBrush x:Key="SeparatorBrush"        Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="AccentBrush"           Color="#FF0A84FF" />
-      <SolidColorBrush x:Key="AccentHoverBrush"      Color="#FF3395FF" />
-      <SolidColorBrush x:Key="AccentPressedBrush"    Color="#FF0060D6" />
-      <SolidColorBrush x:Key="AccentSoftBrush"       Color="#2E0A84FF" />
-      <SolidColorBrush x:Key="ControlFillBrush"      Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="ControlBorderBrush"    Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="HoverFillBrush"        Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="SegmentTrackBrush"     Color="#1AFFFFFF" />
-      <SolidColorBrush x:Key="SegmentThumbBrush"     Color="#FF55555A" />
-      <SolidColorBrush x:Key="SuccessBrush"          Color="#FF30D158" />
-      <SolidColorBrush x:Key="SuccessSoftBrush"      Color="#2E30D158" />
-      <SolidColorBrush x:Key="DangerBrush"           Color="#FFFF453A" />
-      <SolidColorBrush x:Key="DangerSoftBrush"       Color="#2EFF453A" />
-      <SolidColorBrush x:Key="LogSurfaceBrush"       Color="#FF121214" />
-      <SolidColorBrush x:Key="LogTextBrush"          Color="#FFE8E8ED" />
-      <BoxShadows x:Key="CardShadow">0 1 2 #40000000, 0 8 20 -6 #59000000</BoxShadows>
-      <BoxShadows x:Key="ThumbShadow">0 1 3 #59000000</BoxShadows>
+      <SolidColorBrush x:Key="WindowBrush" Color="#1E1E20" />
+      <SolidColorBrush x:Key="ContentBrush" Color="#1E1E20" />
+      <SolidColorBrush x:Key="SidebarBrush" Color="#D9252528" />
+      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="GroupBrush" Color="#2A2A2D" />
+      <SolidColorBrush x:Key="GroupBorderBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="SeparatorBrush" Color="#3A3A3D" />
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F5F7" />
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A8A8AD" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#4DA3FF" />
+      <SolidColorBrush x:Key="DangerBrush" Color="#FF6B60" />
+      <SolidColorBrush x:Key="DangerSoftBrush" Color="#1FFF6B60" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="#4ED17A" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#F2B54A" />
+      <SolidColorBrush x:Key="WarningSoftBrush" Color="#1FF2B54A" />
+      <SolidColorBrush x:Key="FieldBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="FieldBorderBrush" Color="#33FFFFFF" />
+      <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="PressedBrush" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="TrackBrush" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="ThumbBrush" Color="#5C5C61" />
+      <SolidColorBrush x:Key="CodeBrush" Color="#232326" />
+      <BoxShadows x:Key="ThumbShadow">0 1 2 0 #66000000</BoxShadows>
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>
 
-  <FontFamily x:Key="FontSans">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
-  <FontFamily x:Key="FontMono">Menlo, SF Mono, Consolas, monospace</FontFamily>
+  <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemAccentColor}" />
 
-  <CornerRadius x:Key="RadiusSm">6</CornerRadius>
-  <CornerRadius x:Key="RadiusMd">8</CornerRadius>
-  <CornerRadius x:Key="RadiusLg">12</CornerRadius>
-  <CornerRadius x:Key="RadiusXl">16</CornerRadius>
-  <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+  <FontFamily x:Key="MonoFont">Menlo, SF Mono, Consolas, monospace</FontFamily>
 
+  <!-- Icons: 16-unit grid, stroked shapes rendered as fills. -->
+  <StreamGeometry x:Key="IconPlay">M5,3 L13,8 L5,13 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconStop">M4,4 H12 V12 H4 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconRun">F1 M3,2.5 H13 A1,1 0 0 1 14,3.5 V12.5 A1,1 0 0 1 13,13.5 H3 A1,1 0 0 1 2,12.5 V3.5 A1,1 0 0 1 3,2.5 Z M3.5,4 V12 H12.5 V4 Z M5,6 H11 V7 H5 Z M5,8.5 H9 V9.5 H5 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconNew">M7.25,2 H8.75 V7.25 H14 V8.75 H8.75 V14 H7.25 V8.75 H2 V7.25 H7.25 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconOrientation">F1 M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,3 A5,5 0 1 0 8.01,3 Z M7.25,4 H8.75 V8.4 L11.2,10.1 L10.4,11.3 L7.25,9.2 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconRegression">M2,13 H14 V14 H2 Z M2,2 H3 V14 H2 Z M4.5,11 L13,4 L13.7,4.8 L5.2,11.8 Z M5,7 A1,1 0 1 1 4.99,7 Z M8,9 A1,1 0 1 1 7.99,9 Z M10,5 A1,1 0 1 1 9.99,5 Z M12,8 A1,1 0 1 1 11.99,8 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconSidebar">F1 M2.5,3 H13.5 A1,1 0 0 1 14.5,4 V12 A1,1 0 0 1 13.5,13 H2.5 A1,1 0 0 1 1.5,12 V4 A1,1 0 0 1 2.5,3 Z M3,4.5 V11.5 H5.5 V4.5 Z M7,4.5 V11.5 H13 V4.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconInspector">F1 M2.5,3 H13.5 A1,1 0 0 1 14.5,4 V12 A1,1 0 0 1 13.5,13 H2.5 A1,1 0 0 1 1.5,12 V4 A1,1 0 0 1 2.5,3 Z M10.5,4.5 V11.5 H13 V4.5 Z M3,4.5 V11.5 H9 V4.5 Z</StreamGeometry>
   <StreamGeometry x:Key="IconFolder">M1.6,4.4 A1.2,1.2 0 0 1 2.8,3.2 H6.2 L7.6,4.8 H13.2 A1.2,1.2 0 0 1 14.4,6 V11.6 A1.2,1.2 0 0 1 13.2,12.8 H2.8 A1.2,1.2 0 0 1 1.6,11.6 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconRefresh">F1 M8,2.5 A5.5,5.5 0 0 1 13.2,6.2 L14.5,5.5 L14,9 L10.8,7.6 L12,7 A4,4 0 1 0 12,9.5 L13.4,10 A5.5,5.5 0 1 1 8,2.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCheck">M3,8.5 L4.1,7.4 L6.6,9.9 L11.9,4.6 L13,5.7 L6.6,12.1 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconWarning">F1 M8,1.8 L15,14 H1 Z M7.3,6 V10 H8.7 V6 Z M7.3,11 V12.4 H8.7 V11 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconError">F1 M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M5.3,4.3 L4.3,5.3 L7,8 L4.3,10.7 L5.3,11.7 L8,9 L10.7,11.7 L11.7,10.7 L9,8 L11.7,5.3 L10.7,4.3 L8,7 Z</StreamGeometry>
 
 </ResourceDictionary>

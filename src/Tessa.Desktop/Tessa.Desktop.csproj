@@ -2,23 +2,30 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AssemblyName>Tessa</AssemblyName>
+    <RootNamespace>Tessa.Desktop</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationTitle>Tessa</ApplicationTitle>
+    <!-- macOS: Info.plist values used when the app is bundled. -->
+    <CFBundleName>Tessa</CFBundleName>
+    <CFBundleIdentifier>org.tessa.desktop</CFBundleIdentifier>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
-    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="ScottPlot.Avalonia" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Tessa.Config\Tessa.Config.csproj" />
     <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
     <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />
+    <ProjectReference Include="..\Tessa.Analysis\Tessa.Analysis.csproj" />
+    <ProjectReference Include="..\Tessa.Texture\Tessa.Texture.csproj" />
   </ItemGroup>
 
 </Project>

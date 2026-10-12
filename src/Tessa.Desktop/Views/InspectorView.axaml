@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             x:Class="Tessa.Desktop.Views.InspectorView">
+  <!-- DataContext: IEnumerable<InfoSection>. -->
+  <ItemsControl ItemsSource="{ReflectionBinding}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate DataType="vm:InfoSection">
+        <StackPanel Spacing="6" Margin="0,8,0,10">
+          <TextBlock Classes="sectionHeader" Text="{Binding Title}" />
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:InfoRow">
+                <StackPanel Spacing="1" Margin="0,3" ToolTip.Tip="{Binding Detail}">
+                  <TextBlock Classes="callout secondary" Text="{Binding Label}" TextWrapping="Wrap" />
+                  <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

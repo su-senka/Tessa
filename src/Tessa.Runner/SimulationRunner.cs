@@ -12,6 +12,7 @@ public static class SimulationRunner
         string? runIdOverride = null,
         IProgress<PipelineProgress>? progress = null,
         bool runNeper = true,
+        Tessa.Neper.INeperRunner? neper = null,
         CancellationToken cancellationToken = default)
     {
         var seed = config.Seed ?? Random.Shared.Next();
@@ -35,6 +36,7 @@ public static class SimulationRunner
                 Seed = seed,
                 Logger = logger,
                 RunNeper = runNeper,
+                Neper = neper,
             }, progress, cancellationToken);
 
             RunnerLog.RunFinished(logger, result.Duration.TotalSeconds, result.CellCount, result.LamellaCount);

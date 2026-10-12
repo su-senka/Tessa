@@ -1,0 +1,110 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Tessa.Config;
+using Tessa.Desktop.Services;
+using Tessa.Desktop.ViewModels;
+using Tessa.Desktop.Views;
+using Tessa.Runner;
+
+namespace Tessa.Desktop.Tests;
+
+// Renders every page in both appearances (catches binding and layout errors). Set
+// TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review.
+public sealed class RenderingTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("tessa-render-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    [Fact]
+    public async Task EveryPageRendersInLightAndDark()
+    {
+        // A run to show: the 125-grain regression fixture.
+        var fixture = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "medium");
+        var config = ConfigLoader.LoadConfig(Path.Combine(Headless.RepoRoot, "examples", "tiny", "config.json")) with
+        {
+            TessellationPath = Path.Combine(fixture, "tessellation"),
+            OrientationSamplePath = Path.Combine(fixture, "orientations"),
+            InnerCellsPath = Path.Combine(fixture, "inner_cells"),
+            TargetPath = _dir,
+            Seed = 42,
+        };
+        SimulationRunner.RunSimulation(config, runIdOverride: "medium-42", runNeper: false);
+
+        var screenshots = Environment.GetEnvironmentVariable("TESSA_SCREENSHOTS");
+        int frames = 0;
+
+        await Headless.Run(() =>
+        {
+            var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
+            settings.AddResultFolder(_dir);
+            using var vm = new MainWindowViewModel(settings);
+            // TESSA_SCREENSHOT_HEIGHT: a taller window to review content below the fold.
+            double height = double.TryParse(Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_HEIGHT"), out var h) ? h : 820;
+            var window = new MainWindow { DataContext = vm, Width = 1280, Height = height };
+            window.Show();
+
+            foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                Application.Current!.RequestedThemeVariant = variant;
+                string mode = variant == ThemeVariant.Dark ? "dark" : "light";
+
+                void Capture(string name)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    var frame = window.CaptureRenderedFrame();
+                    Assert.NotNull(frame);
+                    frames++;
+                    if (screenshots is not null)
+                    {
+                        Directory.CreateDirectory(screenshots);
+                        SavePng(frame!, Path.Combine(screenshots, $"{name}-{mode}.png"));
+                    }
+                }
+
+                vm.SelectedItem = vm.NewRunItem;
+                Capture("new-run");
+
+                vm.SelectedItem = vm.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "medium-42");
+                var run = Assert.IsType<RunDetailViewModel>(vm.CurrentPage);
+                foreach (var tab in Enum.GetValues<RunTab>())
+                {
+                    run.SelectedTab = tab;
+                    Capture($"run-{tab.ToString().ToLowerInvariant()}");
+                }
+
+                vm.SelectedItem = vm.OrientationsItem;
+                Capture("orientations");
+                vm.Regression.DataPath = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "stats", "synthetic.csv");
+                vm.Regression.CompareFormula = "TSED ~ 0 + epsilon + I(epsilon^2)";
+                vm.Regression.FitCommand.Execute(null);
+                vm.SelectedItem = vm.RegressionItem;
+                Capture("regression");
+
+                vm.SidebarVisible = false;
+                vm.InspectorVisible = false;
+                vm.SelectedItem = vm.NewRunItem;
+                Capture("new-run-collapsed");
+                vm.SidebarVisible = true;
+                vm.InspectorVisible = true;
+            }
+
+            var settingsWindow = new SettingsWindow { DataContext = new SettingsViewModel(settings, vm) };
+            settingsWindow.Show();
+            Dispatcher.UIThread.RunJobs();
+            var settingsFrame = settingsWindow.CaptureRenderedFrame();
+            if (screenshots is not null) SavePng(settingsFrame!, Path.Combine(screenshots, "settings-dark.png"));
+            settingsWindow.Close();
+            window.Close();
+        });
+
+        Assert.Equal(2 * 9, frames);
+    }
+
+#pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine
+    private static void SavePng(Avalonia.Media.Imaging.Bitmap frame, string path) => frame.Save(path);
+#pragma warning restore CS0618
+}

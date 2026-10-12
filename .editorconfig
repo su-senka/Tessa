@@ -41,3 +41,7 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1816.severity = none
 dotnet_diagnostic.CA1869.severity = none
+
+[src/Tessa.Desktop/**.cs]
+# MVVM: [RelayCommand] methods must be instance methods even when they use no state.
+dotnet_diagnostic.CA1822.severity = none

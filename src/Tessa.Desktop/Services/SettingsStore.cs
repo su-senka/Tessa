@@ -1,0 +1,76 @@
+using System.Text.Json;
+
+namespace Tessa.Desktop.Services;
+
+public sealed record AppSettings
+{
+    // Folders searched (recursively) for run workspaces; run targets are added automatically.
+    public List<string> ResultFolders { get; init; } = [];
+    public string? LastConfigPath { get; init; }
+
+    // Overrides Neper discovery (TESSA_NEPER, then PATH).
+    public string? NeperPath { get; init; }
+
+    public bool SidebarVisible { get; init; } = true;
+    public bool InspectorVisible { get; init; } = true;
+}
+
+// Settings live in ~/Library/Application Support/Tessa/settings.json (the platform's
+// local application data folder elsewhere).
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+    };
+
+    private readonly string _path;
+
+    public SettingsStore(string? path = null)
+    {
+        _path = path ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tessa", "settings.json");
+        Current = Load();
+    }
+
+    public AppSettings Current { get; private set; }
+
+    public event EventHandler? Changed;
+
+    public void Update(Func<AppSettings, AppSettings> change)
+    {
+        Current = change(Current);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path, JsonSerializer.Serialize(Current, Options));
+        }
+        catch (IOException)
+        {
+            // Settings are a convenience; failing to save them must not break the app.
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void AddResultFolder(string folder)
+    {
+        var full = Path.GetFullPath(folder);
+        if (Current.ResultFolders.Contains(full, StringComparer.Ordinal)) return;
+        Update(s => s with { ResultFolders = [.. s.ResultFolders, full] });
+    }
+
+    private AppSettings Load()
+    {
+        try
+        {
+            return File.Exists(_path)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Options) ?? new AppSettings()
+                : new AppSettings();
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            return new AppSettings();
+        }
+    }
+}

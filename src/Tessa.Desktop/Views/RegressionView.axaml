@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             x:Class="Tessa.Desktop.Views.RegressionView"
+             x:DataType="vm:RegressionViewModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="900" Margin="24,8,24,32" Spacing="6">
+      <TextBlock Classes="headline" Text="Model" Margin="4,0" />
+      <Border Classes="group">
+        <StackPanel>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="160,*,Auto">
+              <TextBlock Text="Data" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Text="{Binding DataPath}" Watermark="CSV file with a header row"
+                       AutomationProperties.Name="Data file" />
+              <Button Grid.Column="2" Content="Choose…" Margin="6,0,0,0" Click="OnChooseData" />
+            </Grid>
+          </Border>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="160,*">
+              <TextBlock Text="Formula" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Classes="mono" Text="{Binding Formula}" AutomationProperties.Name="Formula" />
+            </Grid>
+          </Border>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="160,*">
+              <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock Text="Compare with" />
+                <TextBlock Classes="subheadline secondary" Text="Optional nested model (F-test)" />
+              </StackPanel>
+              <TextBox Grid.Column="1" Classes="mono" Text="{Binding CompareFormula}" Watermark="e.g. TSED ~ 0 + epsilon + I(epsilon^2)"
+                       AutomationProperties.Name="Reduced model" />
+            </Grid>
+          </Border>
+          <Border Classes="row last">
+            <Grid ColumnDefinitions="160,*">
+              <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock Text="Curve variable" />
+                <TextBlock Classes="subheadline secondary" Text="x axis of the fitted-curve chart" />
+              </StackPanel>
+              <TextBox Grid.Column="1" Width="160" HorizontalAlignment="Left" Text="{Binding CurveVariable}"
+                       AutomationProperties.Name="Curve variable" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+        <Button Classes="primary" Content="Fit" Command="{Binding FitCommand}" />
+      </StackPanel>
+      <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+      </Border>
+
+      <StackPanel Spacing="6" IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,10,0,0">
+        <TextBlock Classes="headline" Text="Summary" Margin="4,0" />
+        <Border Classes="code">
+          <SelectableTextBlock Classes="mono" Text="{Binding Summary}" />
+        </Border>
+        <Border Classes="code" IsVisible="{Binding Anova, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <SelectableTextBlock Classes="mono" Text="{Binding Anova}" />
+        </Border>
+      </StackPanel>
+      <UniformGrid Name="ChartGrid" Columns="2" Margin="0,10,-10,0" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

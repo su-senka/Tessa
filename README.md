@@ -20,6 +20,16 @@ dotnet run --project src/Tessa.Cli -- doctor
 
 Outputs go to `examples/tiny/result/first-release/`; see `examples/tiny/README.md`.
 
+## Desktop app
+
+```bash
+dotnet run --project src/Tessa.Desktop
+```
+
+Runs simulations from an editable configuration, lists and inspects runs (overview, grains
+table, charts, files, log) and hosts the orientation-sampling and regression tools. See
+[docs/desktop.md](docs/desktop.md).
+
 ## Commands
 
 ```
@@ -95,9 +105,10 @@ regression tests. See [docs/model-options.md](docs/model-options.md).
 | `src/Tessa.Neper` | Two-scale Neper tessellation (grains split into twin lamellae) |
 | `src/Tessa.Infra` | Processes, logging, `.tess` I/O |
 | `src/Tessa.Cli` | The `tessa` command-line tool |
-| `src/Tessa.Desktop` | Avalonia desktop app (early) |
+| `src/Tessa.Desktop` | Desktop app (Avalonia, macOS-first) |
 | `native/` | `tessa_voro` C library (CMake) and the vendored voro++ sources |
 | `tests/Tessa.UnitTests` | Unit tests |
+| `tests/Tessa.Desktop.Tests` | Desktop view models and headless rendering of every page |
 | `tests/Tessa.RegressionTests` | Approved-output snapshots, end-to-end and native-tool checks, legacy parity |
 
 ## Tests

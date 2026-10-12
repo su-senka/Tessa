@@ -29,6 +29,26 @@ public static class ConfigLoader
         }
     }
 
+    // Validates and resolves a config held in memory (e.g. while it is being edited).
+    // Relative paths resolve against baseDirectory. Throws ConfigException whose inner
+    // ConfigValidationException lists every problem.
+    public static AppConfig LoadFromJson(
+        System.Text.Json.Nodes.JsonObject json, string baseDirectory, ConfigOverrides? overrides = null)
+    {
+        var data = json.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value is null ? JsonSerializer.SerializeToElement<object?>(null) : JsonSerializer.SerializeToElement(kv.Value));
+        ApplyOverrides(data, overrides);
+        try
+        {
+            return FromMapping(data, Path.GetFullPath(baseDirectory));
+        }
+        catch (ConfigValidationException ex)
+        {
+            throw new ConfigException("Config validation failed:\n" + string.Join("\n", ex.Errors.Select(e => $"- {e}")), ex);
+        }
+    }
+
     public static AppConfig ValidateConfigFile(string configPath) =>
         LoadConfig(configPath, overrides: null);
 

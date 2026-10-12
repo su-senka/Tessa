@@ -1,31 +1,98 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform;
-using Tessa.Desktop.Services;
+using Avalonia.Platform.Storage;
 using Tessa.Desktop.ViewModels;
 
 namespace Tessa.Desktop.Views;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IDialogs
 {
+    // With the sidebar hidden, the toolbar starts after the window controls.
+    public static readonly IValueConverter ToolbarInset =
+        new FuncValueConverter<bool, Thickness>(sidebar => new Thickness(sidebar ? 0 : 72, 0, 0, 0));
+
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = new MainWindowViewModel();
-
-        // macOS maps these to NSVisualEffectView; on platforms without vibrancy the
-        // opaque token brushes still render a complete window.
-        TransparencyLevelHint =
-        [
-            WindowTransparencyLevel.AcrylicBlur,
-            WindowTransparencyLevel.Blur,
-            WindowTransparencyLevel.None,
-        ];
+        // The window's toolbar area moves the window, as a title bar does.
+        Toolbar.PointerPressed += (_, e) =>
+        {
+            if (e.Source == Toolbar && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                BeginMoveDrag(e);
+        };
+        Toolbar.DoubleTapped += (_, e) =>
+        {
+            if (e.Source == Toolbar) OnZoom(this, e);
+        };
     }
 
-    private void OnRecentRunClick(object? sender, RoutedEventArgs e)
+    protected override void OnDataContextChanged(EventArgs e)
     {
-        if (sender is Control { DataContext: RecentRun run })
-            Reveal.InFileManager(run.Path);
+        base.OnDataContextChanged(e);
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.Dialogs = this;
+            vm.SettingsRequested += (_, _) => SettingsWindow.ShowSingle(this, vm);
+            vm.AboutRequested += (_, _) => new AboutWindow().ShowDialog(this);
+        }
     }
+
+    // ── IDialogs ────────────────────────────────────────────────────────────
+
+    public async Task<string?> OpenFileAsync(string title, IReadOnlyList<string>? patterns = null)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = patterns is null ? null : [new FilePickerFileType(title) { Patterns = patterns }],
+        });
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public async Task<string?> SaveFileAsync(string title, string suggestedName, IReadOnlyList<string>? patterns = null)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            FileTypeChoices = patterns is null ? null : [new FilePickerFileType(title) { Patterns = patterns }],
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    public async Task<string?> PickFolderAsync(string title)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    // ── Menu handlers ───────────────────────────────────────────────────────
+
+    private void OnCloseWindow(object? sender, EventArgs e) => Close();
+    private void OnMinimize(object? sender, EventArgs e) => WindowState = WindowState.Minimized;
+    private void OnZoom(object? sender, EventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void OnFullScreen(object? sender, EventArgs e) =>
+        WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+
+    private void OnTab(object? sender, EventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { CurrentPage: RunDetailViewModel run } &&
+            sender is NativeMenuItem { CommandParameter: string tab } &&
+            Enum.TryParse<RunTab>(tab, out var value))
+            run.SelectedTab = value;
+    }
+
+    // Edit menu: act on the focused text field.
+    private TextBox? FocusedTextBox => FocusManager?.GetFocusedElement() as TextBox;
+    private void OnUndo(object? sender, EventArgs e) => FocusedTextBox?.Undo();
+    private void OnRedo(object? sender, EventArgs e) => FocusedTextBox?.Redo();
+    private void OnCut(object? sender, EventArgs e) => FocusedTextBox?.Cut();
+    private void OnCopy(object? sender, EventArgs e) => FocusedTextBox?.Copy();
+    private void OnPaste(object? sender, EventArgs e) => FocusedTextBox?.Paste();
+    private void OnSelectAll(object? sender, EventArgs e) => FocusedTextBox?.SelectAll();
 }

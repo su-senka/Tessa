@@ -20,6 +20,7 @@
     <Project Path="src/Tessa.Texture/Tessa.Texture.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Tessa.Desktop.Tests/Tessa.Desktop.Tests.csproj" />
     <Project Path="tests/Tessa.RegressionTests/Tessa.RegressionTests.csproj" />
     <Project Path="tests/Tessa.UnitTests/Tessa.UnitTests.csproj" />
   </Folder>

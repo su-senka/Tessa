@@ -1,0 +1,154 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:sp="using:ScottPlot.Avalonia"
+             x:Class="Tessa.Desktop.Views.RunDetailView"
+             x:DataType="vm:RunDetailViewModel">
+  <Grid RowDefinitions="Auto,*">
+
+    <!-- Header: badges and actions, then the tab control. -->
+    <StackPanel Grid.Row="0" Margin="24,4,24,12" Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Classes="badge" Classes.warning="{Binding !IsReferenceModel}" Margin="0,0,6,4">
+            <TextBlock Text="{Binding ModelLabel}" />
+          </Border>
+          <Border Classes="badge" Margin="0,0,6,4" IsVisible="{Binding HasManifest}">
+            <TextBlock Text="{Binding SolverLabel}" />
+          </Border>
+          <Border Classes="badge" Margin="0,0,6,4" IsVisible="{Binding HasManifest}">
+            <TextBlock Text="{Binding SeedLabel}" />
+          </Border>
+        </WrapPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button Content="Run Again…" ToolTip.Tip="Open this run's settings in New Run (⌥⌘R)"
+                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RerunCurrentCommand}"
+                  IsEnabled="{Binding HasManifest}" />
+          <Button Content="Export Tables…" ToolTip.Tip="runs.csv, cells.csv, lamellae.csv, cells_local.csv (⇧⌘E)"
+                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportTablesCommand}" />
+        </StackPanel>
+      </Grid>
+      <Border Classes="segmentTrack" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Classes="segment" GroupName="runtab" Content="Overview" ToolTip.Tip="⌘1"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="Grains" ToolTip.Tip="⌘2"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="Charts" ToolTip.Tip="⌘3"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Charts}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="Files" ToolTip.Tip="⌘4"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Files}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="Log" ToolTip.Tip="⌘5"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Log}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Overview -->
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}">
+      <StackPanel Margin="24,0,24,24" Spacing="16">
+        <ItemsControl ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:StatTile">
+              <Border Classes="group" Padding="14,12" Margin="0,0,10,0">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="callout secondary" Text="{Binding Label}" />
+                  <TextBlock Classes="statValue" Text="{Binding Value}" />
+                  <TextBlock Classes="subheadline secondary" Text="{Binding Caption}" TextWrapping="Wrap"
+                             IsVisible="{Binding Caption, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasStages}">
+          <TextBlock Classes="headline" Text="Time per stage" />
+          <Border Classes="group" Padding="14,10">
+            <ItemsControl ItemsSource="{Binding Stages}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StageTiming">
+                  <Grid ColumnDefinitions="190,*,70" Margin="0,4">
+                    <TextBlock Text="{Binding Stage}" />
+                    <ProgressBar Grid.Column="1" Height="8" MinHeight="8" CornerRadius="4" VerticalAlignment="Center"
+                                 Maximum="1" Value="{Binding Fraction}" AutomationProperties.Name="{Binding Stage}" />
+                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding SecondsText}" TextAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Grains (table view of everything the charts show). -->
+    <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="24,0,24,24"
+          IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}">
+      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
+        <TextBox Width="160" Watermark="Find grain" Text="{Binding GrainSearch}" AutomationProperties.Name="Find grain" />
+        <CheckBox Content="Twinned grains only" IsChecked="{Binding TwinnedOnly}" />
+      </StackPanel>
+      <Border Grid.Row="1" Classes="group" Padding="0" ClipToBounds="True">
+        <DataGrid ItemsSource="{Binding Grains}" IsReadOnly="True" CanUserSortColumns="True" AutoGenerateColumns="False"
+                  AutomationProperties.Name="Grains">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Grain" Binding="{Binding Grain}" Width="Auto" />
+            <DataGridTextColumn Header="Inner" Binding="{Binding InnerText}" Width="Auto" />
+            <DataGridTextColumn Header="Propensity" Binding="{Binding Propensity, StringFormat={}{0:0.0000}}" Width="Auto" />
+            <DataGridTextColumn Header="Threshold" Binding="{Binding Threshold, StringFormat={}{0:0.0000}}" Width="Auto" />
+            <DataGridTextColumn Header="Vol. fraction" Binding="{Binding VolumeFraction, StringFormat={}{0:0.0000}}" Width="Auto" />
+            <DataGridTextColumn Header="Volume" Binding="{Binding Volume, StringFormat={}{0:0.000000}}" Width="Auto" />
+            <DataGridTextColumn Header="Feret length" Binding="{Binding FeretLength, StringFormat={}{0:0.0000}}" Width="Auto" />
+            <DataGridTextColumn Header="Lamellae" Binding="{Binding Lamellae}" Width="Auto" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+    </Grid>
+
+    <!-- Charts: built in code (ScottPlot), redrawn on appearance changes. -->
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Charts}">
+      <UniformGrid Name="ChartGrid" Columns="2" Margin="24,0,14,24" VerticalAlignment="Top" />
+    </ScrollViewer>
+
+    <!-- Files -->
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Files}">
+      <Border Classes="group" Margin="24,0,24,24" VerticalAlignment="Top">
+        <ItemsControl ItemsSource="{Binding Files}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:OutputFile">
+              <Border Classes="row">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <StackPanel Spacing="1">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <TextBlock Classes="secondary" Text="{Binding Size}" />
+                    </StackPanel>
+                    <TextBlock Classes="callout secondary" Text="{Binding Description}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Open" Margin="8,0,0,0" VerticalAlignment="Center"
+                          Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).OpenFileCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Grid.Column="2" Content="Show in Finder" Margin="8,0,0,0" VerticalAlignment="Center"
+                          Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).RevealFileCommand}"
+                          CommandParameter="{Binding}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </ScrollViewer>
+
+    <!-- Log -->
+    <Border Grid.Row="1" Classes="code" Margin="24,0,24,24"
+            IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Log}">
+      <ScrollViewer>
+        <SelectableTextBlock Classes="mono" Text="{Binding LogText}" TextWrapping="Wrap" />
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>
