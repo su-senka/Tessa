@@ -188,13 +188,15 @@ public class ConfigTests
         var cfg = TinyConfigMinimal();
         cfg["model"] = System.Text.Json.JsonDocument.Parse("""
             { "exact_cell_volume": true, "full_precision_geometry": true,
-              "canonical_normal_sign": true, "placement_rules": "lamella-2.2" }
+              "canonical_normal_sign": true, "placement_rules": "lamella-2.2",
+              "random_streams": "per-grain" }
             """).RootElement.Clone();
         var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
         Assert.True(model.ExactCellVolume);
         Assert.True(model.FullPrecisionGeometry);
         Assert.True(model.CanonicalNormalSign);
         Assert.Equal(PlacementRules.Lamella22, model.PlacementRules);
+        Assert.Equal(RandomStreams.PerGrain, model.RandomStreams);
         Assert.False(model.IsDefault);
     }
 
@@ -202,6 +204,7 @@ public class ConfigTests
     [InlineData("""{ "exact_volume": true }""", "model: unknown keys: exact_volume")]
     [InlineData("""{ "exact_cell_volume": 1 }""", "model.exact_cell_volume: expected bool, got number")]
     [InlineData("""{ "placement_rules": "python" }""", "model.placement_rules: expected one of tessa, lamella-2.2")]
+    [InlineData("""{ "random_streams": "parallel" }""", "model.random_streams: expected one of shared, per-grain")]
     [InlineData("""[]""", "model: expected an object")]
     public void InvalidModelOptionsFail(string modelJson, string expectedError)
     {
@@ -220,7 +223,10 @@ public class ConfigTests
         {
             Seed = 123,
             RunId = "again",
-            Model = new ModelOptions { CanonicalNormalSign = true, PlacementRules = PlacementRules.Lamella22 },
+            Model = new ModelOptions
+            {
+                CanonicalNormalSign = true, PlacementRules = PlacementRules.Lamella22, RandomStreams = RandomStreams.PerGrain,
+            },
         };
         using var tmp = new TempConfigFile(ConfigWriter.ToJson(original).ToJsonString());
         var reloaded = ConfigLoader.LoadConfig(tmp.Path);

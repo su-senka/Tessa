@@ -17,7 +17,16 @@ public sealed record FeretResult(
         Round(A),
         Round(B),
         Round(CellVolumes),
-        VolumeFunctions?.Select(Round).ToArray());
+        RoundRows(VolumeFunctions));
 
     private static double[] Round(double[] values) => values.Select(LegacyText.Round).ToArray();
+
+    // Rounding is a pure function of each value, so the rows are rounded in parallel.
+    private static double[][]? RoundRows(double[][]? rows)
+    {
+        if (rows is null) return null;
+        var rounded = new double[rows.Length][];
+        Parallel.For(0, rows.Length, i => rounded[i] = Round(rows[i]));
+        return rounded;
+    }
 }

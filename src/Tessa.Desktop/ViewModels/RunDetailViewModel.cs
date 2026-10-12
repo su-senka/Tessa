@@ -156,6 +156,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         {
             new("Status", model["is_reference_model"]!.GetValue<bool>() ? "Reference model" : "Modified"),
             new("Placement rules", model["placement_rules"]!.GetValue<string>()),
+            // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
+            new("Random numbers", model["random_streams"]?.GetValue<string>() == "per-grain" ? "One stream per grain" : "One stream"),
         };
         foreach (var (key, label) in new[] { ("exact_cell_volume", "Exact grain volumes"), ("full_precision_geometry", "Full-precision geometry"), ("canonical_normal_sign", "Canonical normal sign") })
             modelRows.Add(new InfoRow(label, model[key]!.GetValue<bool>() ? "On" : "Off"));

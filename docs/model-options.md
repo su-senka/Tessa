@@ -11,7 +11,8 @@ results so far. Every run records its options in `run.json` (`model`, with
   "exact_cell_volume": false,
   "full_precision_geometry": false,
   "canonical_normal_sign": false,
-  "placement_rules": "tessa"
+  "placement_rules": "tessa",
+  "random_streams": "shared"
 }
 ```
 
@@ -21,6 +22,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `full_precision_geometry` | `false` | Use full-precision Feret geometry instead of 6 significant digits. |
 | `canonical_normal_sign` | `false` | Give each grain's twinning normal a canonical sign. |
 | `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
+| `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
 
 ## `exact_cell_volume` (S1)
 
@@ -73,6 +75,24 @@ centres. Note that in the D1 bound of `"tessa"` only ξ and p_last are divided b
 rate (operator precedence in the python-legacy code), and θ_last is the last *configured*
 growth rate, not the rate of the last lamella. With growth rates whose first and last entries
 are 1, both rule sets give the same bound.
+
+## `random_streams`
+
+Both solvers draw random numbers while placing lamellae. With `"shared"` (default), all grains
+draw from one xoshiro256** stream seeded from the run's seed, one grain after another. Each
+grain's draws therefore depend on how many numbers every earlier grain used, so grains must
+be placed one at a time.
+
+With `"per-grain"`, grain *i* (0-based, in tessellation order) draws from its own stream: the
+seed's generator advanced by *i* + 1 calls of xoshiro256**'s `jump()`, i.e. 2¹²⁸ draws each,
+so the streams never overlap. A grain's lamellae then depend only on the seed and that grain,
+and grains are placed in parallel on all cores. The output is identical for any number of
+threads (`ModelOptionsTests` checks 1, 2, 3 and all cores).
+
+This changes no physics, but a seed gives a different realisation than with `"shared"`, so
+the run is marked `is_reference_model: false`. It pays off mainly with the annealing solver:
+on a synthetic 8 000-grain tessellation (10 cores), placement takes 1.9 s with `"shared"` and
+0.3 s with `"per-grain"`; the deterministic solver needs well under 0.1 s either way.
 
 ## Not available as options
 

@@ -41,6 +41,32 @@ public sealed class Xoshiro256StarStar
     public int Next(int lo, int hiExclusive) =>
         lo + (int)(NextUInt64() % (ulong)(hiExclusive - lo));
 
+    // Advances the generator by 2^128 draws, as jump() of the reference implementation.
+    // Successive jumps give non-overlapping streams (2^128 values each) for parallel work.
+    public void Jump()
+    {
+        ReadOnlySpan<ulong> jump = [0x180ec6d33cfd0abaUL, 0xd5a61266f0c9392cUL, 0xa9582618e03fc9aaUL, 0x39abdc4529b1661cUL];
+        ulong s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+        foreach (ulong word in jump)
+        {
+            for (int bit = 0; bit < 64; bit++)
+            {
+                if ((word & (1UL << bit)) != 0)
+                {
+                    s0 ^= _s0;
+                    s1 ^= _s1;
+                    s2 ^= _s2;
+                    s3 ^= _s3;
+                }
+                NextUInt64();
+            }
+        }
+        (_s0, _s1, _s2, _s3) = (s0, s1, s2, s3);
+    }
+
+    // An independent generator in the same state.
+    public Xoshiro256StarStar Clone() => (Xoshiro256StarStar)MemberwiseClone();
+
     private static ulong RotL(ulong x, int k) => (x << k) | (x >> (64 - k));
 
     private static ulong SplitMix64(ref ulong state)

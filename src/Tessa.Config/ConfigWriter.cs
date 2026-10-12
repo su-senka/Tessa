@@ -45,6 +45,7 @@ public static class ConfigWriter
         ["full_precision_geometry"] = model.FullPrecisionGeometry,
         ["canonical_normal_sign"] = model.CanonicalNormalSign,
         ["placement_rules"] = ConfigLoader.PlacementRulesToString(model.PlacementRules),
+        ["random_streams"] = ConfigLoader.RandomStreamsToString(model.RandomStreams),
     };
 
     private static JsonArray Numbers(IEnumerable<double> values) =>

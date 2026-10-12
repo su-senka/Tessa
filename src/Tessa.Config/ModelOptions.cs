@@ -30,7 +30,24 @@ public sealed record ModelOptions
     // D1–D3. Lamella placement rules of the deterministic solver.
     public PlacementRules PlacementRules { get; init; } = PlacementRules.Tessa;
 
+    // How lamella placement draws its random numbers. The reference draws every grain's
+    // numbers from one stream, grain after grain, which forces the grains to be placed one
+    // at a time. PerGrain gives each grain its own stream (the seed's generator jumped
+    // 2^128 draws per grain index), so grains are placed in parallel and the result depends
+    // only on the seed, not on the thread count. A seed therefore gives a different (equally
+    // valid) realisation than with Shared.
+    public RandomStreams RandomStreams { get; init; } = RandomStreams.Shared;
+
     public bool IsDefault => this == Default;
+}
+
+public enum RandomStreams
+{
+    // Reference: one stream shared by all grains, drawn grain after grain.
+    Shared,
+
+    // One independent stream per grain; placement runs in parallel.
+    PerGrain,
 }
 
 public enum PlacementRules

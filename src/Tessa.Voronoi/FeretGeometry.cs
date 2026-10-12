@@ -12,13 +12,17 @@ public static class FeretGeometry
     public const int DefaultSamples = 100;
 
     // Feret intervals, exact cell volumes and volume functions in the padded domain.
+    // The volume functions are computed on `threads` threads (0: one per core); the
+    // result does not depend on the thread count.
     public static FeretResult Compute(
         IReadOnlyList<IReadOnlyList<double>> generators,
         IReadOnlyList<double> radii,
         IReadOnlyList<IReadOnlyList<double>> directions,
         int samples = DefaultSamples,
-        double domainPadding = DefaultDomainPadding)
+        double domainPadding = DefaultDomainPadding,
+        int threads = 0)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(threads);
         var input = Pack(generators, radii, directions);
         int n = radii.Count;
         var a = new double[n];
@@ -32,7 +36,7 @@ public static class FeretGeometry
                    pa = a, pb = b, pv = volumes, pf = volumeFunction)
             {
                 Check(NativeMethods.tessa_feret_full(
-                    n, xyz, r, dirs, domainPadding, samples, pa, pb, pv, pf));
+                    n, xyz, r, dirs, domainPadding, samples, threads, pa, pb, pv, pf));
             }
         }
 

@@ -26,59 +26,79 @@ internal static class AnnealingHelpers
         return points.Select(p => new AnnealingStateLamella(p, eta1)).ToList();
     }
 
-    // Mirrors energy(): absolute deviation of current volume from target.
-    internal static double Energy(IReadOnlyList<AnnealingStateLamella> state, Cell cell)
+    // The annealing loop below works on a state held in two arrays (centres and widths, in
+    // lamella order) instead of lists of AnnealingStateLamella. The arithmetic and the
+    // random draws are the same, in the same order, as in the original functions it mirrors.
+
+    // Mirrors energy(): absolute deviation of the lamellae's volume from the target.
+    private static double Energy(Cell cell, double[] centers, double[] widths)
     {
         double targetVolume = cell.Volume * cell.VolumeFraction;
-        double volume = DeterministicHelpers.VolumeOfLamellae(
-            cell,
-            state.Select(l => l.Center).ToArray(),
-            state.Select(l => l.Width).ToArray());
+        double volume = DeterministicHelpers.VolumeOfLamellae(cell, centers, widths);
         return Math.Abs(volume - targetVolume);
     }
 
     // Mirrors is_als(): admissible lamella set check.
-    internal static bool IsAls(IReadOnlyList<AnnealingStateLamella> state, Cell cell)
-    {
-        if (state.Count == 0) return false;
+    internal static bool IsAls(IReadOnlyList<AnnealingStateLamella> state, Cell cell) =>
+        IsAls(cell, state.Select(l => l.Center).ToArray(), state.Select(l => l.Width).ToArray(),
+            new int[state.Count]);
 
-        var sorted = state.OrderBy(l => l.Center).ToList();
+    // `order` is scratch space for the lamellae sorted by centre (a stable insertion sort,
+    // like OrderBy; states hold a handful of lamellae).
+    private static bool IsAls(Cell cell, double[] centers, double[] widths, int[] order)
+    {
+        int count = centers.Length;
+        if (count == 0) return false;
+
+        for (int i = 0; i < count; i++)
+        {
+            int j = i;
+            for (; j > 0 && centers[order[j - 1]] > centers[i]; j--)
+                order[j] = order[j - 1];
+            order[j] = i;
+        }
+
         double xi = cell.MinDistanceFromEndpoints;
         double eta1 = cell.MinLamellaWidth;
         double gamma = cell.MinDistanceAmongLamellae;
         double eta2 = cell.MaxLamellaWidth;
 
-        if (sorted[0].Center - sorted[0].Width < cell.A + xi) return false;
-        if (sorted[^1].Center + sorted[^1].Width > cell.B - xi) return false;
+        int first = order[0], last = order[count - 1];
+        if (centers[first] - widths[first] < cell.A + xi) return false;
+        if (centers[last] + widths[last] > cell.B - xi) return false;
 
-        for (int i = 0; i < sorted.Count - 1; i++)
+        for (int i = 0; i < count - 1; i++)
         {
-            double gap = (sorted[i + 1].Center - sorted[i + 1].Width) -
-                         (sorted[i].Center + sorted[i].Width);
+            int lo = order[i], hi = order[i + 1];
+            double gap = (centers[hi] - widths[hi]) - (centers[lo] + widths[lo]);
             if (gap < gamma) return false;
         }
 
-        foreach (var lam in sorted)
+        for (int i = 0; i < count; i++)
         {
-            if (lam.Width < eta1 || lam.Width > eta2) return false;
+            double width = widths[order[i]];
+            if (width < eta1 || width > eta2) return false;
         }
         return true;
     }
 
-    // Mirrors neighbor(): perturb all lamellae; return null if no admissible
-    // candidate found within max_attempts.
-    internal static List<AnnealingStateLamella>? Neighbor(
-        IReadOnlyList<AnnealingStateLamella> state, double d, double l, Cell cell, Xoshiro256StarStar rng,
-        int maxAttempts = 100)
+    // Mirrors neighbor(): perturbs every lamella (centre, then width) until the result is
+    // admissible; writes it to the candidate arrays. False if no admissible candidate was
+    // found within maxAttempts.
+    private static bool Neighbor(
+        Cell cell, double[] centers, double[] widths, double d, double l, Xoshiro256StarStar rng,
+        double[] candidateCenters, double[] candidateWidths, int[] order, int maxAttempts = 100)
     {
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
-            var candidate = state.Select(lam => new AnnealingStateLamella(
-                lam.Center + (rng.NextDouble() * 2 * d - d),
-                lam.Width + (rng.NextDouble() * 2 * l - l))).ToList();
-            if (IsAls(candidate, cell)) return candidate;
+            for (int i = 0; i < centers.Length; i++)
+            {
+                candidateCenters[i] = centers[i] + (rng.NextDouble() * 2 * d - d);
+                candidateWidths[i] = widths[i] + (rng.NextDouble() * 2 * l - l);
+            }
+            if (IsAls(cell, candidateCenters, candidateWidths, order)) return true;
         }
-        return null;
+        return false;
     }
 
     // Mirrors acceptance_probability().
@@ -93,42 +113,49 @@ internal static class AnnealingHelpers
     internal static double Temperature(int step, double initial, double alpha) =>
         initial * Math.Pow(alpha, step);
 
-    // Mirrors is_acceptable(): check whether current energy meets the tolerance.
-    internal static bool IsAcceptable(IReadOnlyList<AnnealingStateLamella> state, Cell cell, double tol)
-    {
-        double accuracy = Energy(state, cell);
-        double targetVolume = cell.VolumeFraction * cell.Volume;
-        return accuracy < tol * targetVolume;
-    }
-
-    // Mirrors simulated_annealing().
+    // Mirrors simulated_annealing(). is_acceptable() compares the energy with
+    // tol × target volume; the energy of the current state is kept rather than recomputed
+    // for every trial (it is a pure function of the state, so the values are the same).
     internal static List<AnnealingStateLamella> SimulatedAnnealing(
         Cell cell, Xoshiro256StarStar rng,
         double tol, int n, int m, double d, double l, double t0, double alpha)
     {
-        var state = InitializeState(cell, rng);
-        if (state.Count == 0) return state;
-        if (IsAcceptable(state, cell, tol)) return state;
+        var initial = InitializeState(cell, rng);
+        if (initial.Count == 0) return initial;
+
+        var centers = initial.Select(lam => lam.Center).ToArray();
+        var widths = initial.Select(lam => lam.Width).ToArray();
+        var candidateCenters = new double[centers.Length];
+        var candidateWidths = new double[centers.Length];
+        var order = new int[centers.Length];
+
+        double acceptable = tol * (cell.VolumeFraction * cell.Volume);
+        double currentEnergy = Energy(cell, centers, widths);
+        if (currentEnergy < acceptable) return initial;
 
         for (int step = 1; step <= n; step++)
         {
             double temp = Temperature(step, t0, alpha);
             for (int trial = 0; trial < m; trial++)
             {
-                var candidate = Neighbor(state, d, l, cell, rng);
-                if (candidate is null) continue;
+                if (!Neighbor(cell, centers, widths, d, l, rng, candidateCenters, candidateWidths, order))
+                    continue;
 
-                double currentEnergy = Energy(state, cell);
-                double newEnergy = Energy(candidate, cell);
+                double newEnergy = Energy(cell, candidateCenters, candidateWidths);
                 if (AcceptanceProbability(currentEnergy, newEnergy, temp) >= rng.NextDouble())
                 {
-                    state = candidate;
-                    if (IsAcceptable(state, cell, tol)) return state;
+                    (centers, candidateCenters) = (candidateCenters, centers);
+                    (widths, candidateWidths) = (candidateWidths, widths);
+                    currentEnergy = newEnergy;
+                    if (currentEnergy < acceptable) return State(centers, widths);
                 }
             }
         }
-        return state;
+        return State(centers, widths);
     }
+
+    private static List<AnnealingStateLamella> State(double[] centers, double[] widths) =>
+        centers.Select((center, i) => new AnnealingStateLamella(center, widths[i])).ToList();
 
     // Mirrors save_lamellae(): convert AnnealingStateLamella list to Lamella records.
     // Note: annealing widths are per-lamella (not width*theta like deterministic).
@@ -155,36 +182,29 @@ public sealed class AnnealingSolver : Solver
         if (cells.Count == 0)
             return new SolverResult(SolverBackend.Annealing, "ok", "Annealing solver: no cells provided");
 
-        int processed = 0;
-        int totalLamellae = 0;
-        for (int i = 0; i < cells.Count; i++)
+        PlaceAll(request, (cell, rng) =>
         {
-            request.CancellationToken.ThrowIfCancellationRequested();
-            var cell = cells[i];
             if (!cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold)
             {
                 cell.Lamellae = [];
+                return;
             }
-            else
-            {
-                var state = AnnealingHelpers.SimulatedAnnealing(
-                    cell,
-                    request.Rng,
-                    tol: SolverConstants.SaTolerance,
-                    n: SolverConstants.SaTemperatureSteps,
-                    m: SolverConstants.SaTrialsPerTemperature,
-                    d: SolverConstants.SaCenterPerturbation,
-                    l: SolverConstants.SaWidthPerturbation,
-                    t0: SolverConstants.SaInitialTemperature,
-                    alpha: SolverConstants.SaCoolingAlpha);
+            var state = AnnealingHelpers.SimulatedAnnealing(
+                cell,
+                rng,
+                tol: SolverConstants.SaTolerance,
+                n: SolverConstants.SaTemperatureSteps,
+                m: SolverConstants.SaTrialsPerTemperature,
+                d: SolverConstants.SaCenterPerturbation,
+                l: SolverConstants.SaWidthPerturbation,
+                t0: SolverConstants.SaInitialTemperature,
+                alpha: SolverConstants.SaCoolingAlpha);
+            cell.Lamellae = AnnealingHelpers.SaveLamellae(cell, state);
+        });
 
-                cell.Lamellae = AnnealingHelpers.SaveLamellae(cell, state);
-                processed++;
-                totalLamellae += cell.NumberOfLamellae();
-            }
-            request.Progress?.Report(i + 1);
-        }
-
+        var placed = cells.Where(c => c.IsInner && c.TwinningPropensity > c.TwinningThreshold).ToList();
+        int processed = placed.Count;
+        int totalLamellae = placed.Sum(c => c.NumberOfLamellae());
         return new SolverResult(
             SolverBackend.Annealing,
             "ok",

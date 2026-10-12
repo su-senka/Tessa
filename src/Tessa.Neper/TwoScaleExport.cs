@@ -85,8 +85,9 @@ public static class TwoScaleExport
         Write(directory, "small_normals", cells.Select((c, i) =>
             $"{i + 1} {R(c.TwinningNormal[0])} {R(c.TwinningNormal[1])} {R(c.TwinningNormal[2])}\n"));
 
-        // cell<i>: one orientation per segment — the grain's own for gaps, the twin's for lamellae.
-        for (int i = 0; i < cells.Count; i++)
+        // cell<i>: one orientation per segment — the grain's own for gaps, the twin's for
+        // lamellae. One small file per grain, so they are written in parallel.
+        Parallel.For(0, cells.Count, i =>
         {
             var cell = cells[i];
             Write(directory, $"cell{i + 1}", layout.Segments[i].Select(s =>
@@ -94,7 +95,7 @@ public static class TwoScaleExport
                 var o = s.IsLamella ? cell.LamellaOrientation : cell.Orientation;
                 return $"{R(o[0])} {R(o[1])} {R(o[2])}\n";
             }));
-        }
+        });
 
         // lam_wid: "<i> w1:w2:…:wn". A single segment is written "w:0"; otherwise segments
         // narrower than 0.001 are skipped. (As in the original, skipping the last segment

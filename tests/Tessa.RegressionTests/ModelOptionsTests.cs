@@ -10,7 +10,7 @@ namespace Tessa.RegressionTests;
 // reference output (SimulationSnapshotTests).
 public class ModelOptionsTests
 {
-    public static TheoryData<string> Options() => ["exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-placement"];
+    public static TheoryData<string> Options() => ["exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-placement", "per-grain-streams"];
 
     private static ModelOptions Model(string option) => option switch
     {
@@ -18,14 +18,16 @@ public class ModelOptionsTests
         "full-precision-geometry" => new ModelOptions { FullPrecisionGeometry = true },
         "canonical-normal-sign" => new ModelOptions { CanonicalNormalSign = true },
         "lamella-2.2-placement" => new ModelOptions { PlacementRules = PlacementRules.Lamella22 },
+        "per-grain-streams" => new ModelOptions { RandomStreams = RandomStreams.PerGrain },
         _ => throw new ArgumentOutOfRangeException(nameof(option)),
     };
 
-    private static List<Cell> Run(ModelOptions model, int seed = 42)
+    private static List<Cell> Run(ModelOptions model, int seed = 42,
+        SolverBackend backend = SolverBackend.Deterministic, int maxThreads = 0)
     {
-        var config = FixtureCase.BaseConfig() with { Model = model };
+        var config = FixtureCase.BaseConfig() with { Model = model, SolverBackend = backend };
         var cells = FixtureCase.Medium.BuildCells(config);
-        FixtureCase.Solve(config, cells, seed);
+        FixtureCase.Solve(config, cells, seed, maxThreads);
         return cells;
     }
 
@@ -43,6 +45,46 @@ public class ModelOptionsTests
         var reference = FixtureCase.ToSnapshot(Run(ModelOptions.Default)).ToJsonString();
         var changed = FixtureCase.ToSnapshot(Run(Model(option))).ToJsonString();
         Assert.NotEqual(reference, changed);
+    }
+
+    // Per-grain streams make placement parallel; the result must depend only on the seed,
+    // not on the number of threads or the order in which grains finish.
+    [Theory]
+    [InlineData(SolverBackend.Deterministic)]
+    [InlineData(SolverBackend.Annealing)]
+    public void PerGrainStreamsDoNotDependOnTheThreadCount(SolverBackend backend)
+    {
+        var model = new ModelOptions { RandomStreams = RandomStreams.PerGrain };
+        var serial = FixtureCase.ToSnapshot(Run(model, backend: backend, maxThreads: 1)).ToJsonString();
+        foreach (int threads in new[] { 2, 3, 0 })
+            Assert.Equal(serial, FixtureCase.ToSnapshot(Run(model, backend: backend, maxThreads: threads)).ToJsonString());
+    }
+
+    [Fact]
+    public void PerGrainStreamsWithAnnealingMatchSnapshot()
+    {
+        var model = new ModelOptions { RandomStreams = RandomStreams.PerGrain };
+        Snapshot.Match("medium-model-per-grain-streams-annealing-seed42",
+            FixtureCase.ToSnapshot(Run(model, backend: SolverBackend.Annealing)));
+    }
+
+    // Each grain's stream is fixed by the seed and the grain's index alone.
+    [Fact]
+    public void PerGrainStreamsGiveEachGrainItsOwnStream()
+    {
+        var model = new ModelOptions { RandomStreams = RandomStreams.PerGrain };
+        var config = FixtureCase.BaseConfig() with { Model = model };
+        var all = FixtureCase.Medium.BuildCells(config);
+        FixtureCase.Solve(config, all, 42);
+
+        // Solving the same cells again with only one twinning grain left changes nothing for it.
+        var again = FixtureCase.Medium.BuildCells(config);
+        var keep = all.First(c => c.Lamellae.Count > 0).Cid;
+        foreach (var cell in again.Where(c => c.Cid != keep))
+            cell.IsInner = false;
+        FixtureCase.Solve(config, again, 42);
+
+        Assert.Equal(all.Single(c => c.Cid == keep).Lamellae, again.Single(c => c.Cid == keep).Lamellae);
     }
 
     [Fact]

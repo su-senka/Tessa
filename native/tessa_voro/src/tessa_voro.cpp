@@ -8,7 +8,11 @@
 
 #include "voro++.hh"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <mutex>
+#include <thread>
 #include <exception>
 #include <string>
 #include <vector>
@@ -86,6 +90,26 @@ struct laguerre {
     }
 };
 
+// Feret interval [a, b] and exact volume of cell idx.
+void measure_cell(voro::voronoicell_neighbor &c, int idx, const std::vector<point> &normals,
+                  const double *xyz, std::vector<double> &v,
+                  double *a, double *b, double *cell_volume) {
+    cell_volume[idx] = c.volume();
+    point gen = {xyz[3 * idx], xyz[3 * idx + 1], xyz[3 * idx + 2]};
+
+    c.vertices(gen.x, gen.y, gen.z, v);
+
+    double ml = closest_point_on_line(gen, normals[idx], {v[0], v[1], v[2]});
+    a[idx] = ml;
+    b[idx] = ml;
+
+    for (int k = 3; k < (int)v.size(); k += 3) {
+        ml = closest_point_on_line(gen, normals[idx], {v[k], v[k + 1], v[k + 2]});
+        if (ml < a[idx]) a[idx] = ml;
+        if (ml > b[idx]) b[idx] = ml;
+    }
+}
+
 // Feret interval [a, b] and exact volume of every computable cell.
 void compute_line_segments(voro::container_poly &con, const std::vector<point> &normals,
                            const double *xyz, double *a, double *b, double *cell_volume) {
@@ -95,50 +119,93 @@ void compute_line_segments(voro::container_poly &con, const std::vector<point> &
     for (int j = 0; j < con.nxyz; j++) {
         for (int i = 0; i < con.co[j]; i++) {
             if (!con.compute_cell(c, j, i)) continue;
-
-            int idx = con.id[j][i] - 1;
-            cell_volume[idx] = c.volume();
-            point gen = {xyz[3 * idx], xyz[3 * idx + 1], xyz[3 * idx + 2]};
-
-            c.vertices(gen.x, gen.y, gen.z, v);
-
-            double ml = closest_point_on_line(gen, normals[idx], {v[0], v[1], v[2]});
-            a[idx] = ml;
-            b[idx] = ml;
-
-            for (int k = 3; k < (int)v.size(); k += 3) {
-                ml = closest_point_on_line(gen, normals[idx], {v[k], v[k + 1], v[k + 2]});
-                if (ml < a[idx]) a[idx] = ml;
-                if (ml > b[idx]) b[idx] = ml;
-            }
+            measure_cell(c, con.id[j][i] - 1, normals, xyz, v, a, b, cell_volume);
         }
     }
 }
 
 // Volume of each cell below `samples` equally spaced cuts along its normal. The cell is
 // computed once and copied for each cut (the former tool recomputed it every time; the
-// result is identical).
-void compute_volume_functions(voro::container_poly &con, const std::vector<point> &normals,
-                              const double *a, const double *b, int samples,
-                              double *volume_function) {
-    voro::voronoicell_neighbor cell, cut;
+// result is identical). (voro++'s copy assignment takes a non-const reference; cut_cell
+// only reads `cell`.)
+void cut_cell(voro::voronoicell_neighbor &cell, point normal, double a, double b,
+              int samples, double *row) {
+    voro::voronoicell_neighbor cut;
+    row[0] = 0.0;
+    for (int k = 1; k <= samples; k++) {
+        cut = cell;
+        double cut_pos = a + (b - a) * double(k) / samples;
+        cut.plane(normal.x, normal.y, normal.z, 2.0 * cut_pos);
+        row[k] = cut.volume();
+    }
+}
+
+// compute_line_segments plus the volume functions, from a single computation of each cell.
+//
+// voro++ keeps per-particle state in the container while it computes a cell, so cells are
+// computed (and measured) serially, a batch at a time; the cuts of a batch (most of the
+// work) are spread over `threads` threads. Each value is produced by the same operations
+// as in a serial loop, so the output does not depend on the thread count.
+void compute_cells_and_volume_functions(voro::container_poly &con, const std::vector<point> &normals,
+                                        const double *xyz, int samples, int threads,
+                                        double *a, double *b, double *cell_volume,
+                                        double *volume_function) {
     const int stride = samples + 1;
+    const size_t batch_size = threads <= 1 ? 1 : (size_t)threads * 16;
+    std::vector<double> v;
+
+    std::vector<voro::voronoicell_neighbor> cells(batch_size);
+    std::vector<int> ids(batch_size);
+    size_t filled = 0;
+
+    auto flush = [&] {
+        if (filled == 0) return;
+        auto work = [&](size_t i) {
+            int idx = ids[i];
+            cut_cell(cells[i], normals[idx], a[idx], b[idx], samples,
+                     volume_function + (size_t)idx * stride);
+        };
+        if (threads <= 1 || filled == 1) {
+            for (size_t i = 0; i < filled; i++) work(i);
+        } else {
+            std::atomic<size_t> next{0};
+            std::exception_ptr error;
+            std::mutex error_lock;
+            auto worker = [&] {
+                try {
+                    for (size_t i; (i = next.fetch_add(1)) < filled;) work(i);
+                } catch (...) {
+                    std::lock_guard<std::mutex> guard(error_lock);
+                    if (!error) error = std::current_exception();
+                    next = filled;
+                }
+            };
+            std::vector<std::thread> pool;
+            int count = std::min<int>(threads, (int)filled) - 1;
+            for (int t = 0; t < count; t++) pool.emplace_back(worker);
+            worker();
+            for (auto &t : pool) t.join();
+            if (error) std::rethrow_exception(error);
+        }
+        filled = 0;
+    };
 
     for (int j = 0; j < con.nxyz; j++) {
         for (int i = 0; i < con.co[j]; i++) {
-            if (!con.compute_cell(cell, j, i)) continue;
-
+            if (!con.compute_cell(cells[filled], j, i)) continue;
             int idx = con.id[j][i] - 1;
-            double *row = volume_function + (size_t)idx * stride;
-            row[0] = 0.0;
-            for (int k = 1; k <= samples; k++) {
-                cut = cell;
-                double cut_pos = a[idx] + (b[idx] - a[idx]) * double(k) / samples;
-                cut.plane(normals[idx].x, normals[idx].y, normals[idx].z, 2.0 * cut_pos);
-                row[k] = cut.volume();
-            }
+            measure_cell(cells[filled], idx, normals, xyz, v, a, b, cell_volume);
+            ids[filled++] = idx;
+            if (filled == batch_size) flush();
         }
     }
+    flush();
+}
+
+int resolve_threads(int threads) {
+    if (threads > 0) return threads;
+    unsigned hw = std::thread::hardware_concurrency();
+    return hw == 0 ? 1 : (int)hw;
 }
 
 template <typename F>
@@ -167,7 +234,7 @@ int tessa_voro_abi_version(void) { return TESSA_VORO_ABI_VERSION; }
 const char *tessa_voro_last_error(void) { return last_error.c_str(); }
 
 int tessa_feret_full(int n, const double *xyz, const double *radii, const double *normals,
-                     double delta, int samples,
+                     double delta, int samples, int threads,
                      double *a, double *b, double *cell_volume, double *volume_function) {
     return guarded([&] {
         last_error.clear();
@@ -183,9 +250,12 @@ int tessa_feret_full(int n, const double *xyz, const double *radii, const double
         laguerre tess;
         if (int rc = tess.build(n, xyz, radii, delta)) return rc;
 
-        compute_line_segments(*tess.container, unit_normals, xyz, a, b, cell_volume);
         if (volume_function)
-            compute_volume_functions(*tess.container, unit_normals, a, b, samples, volume_function);
+            compute_cells_and_volume_functions(*tess.container, unit_normals, xyz, samples,
+                                               resolve_threads(threads), a, b, cell_volume,
+                                               volume_function);
+        else
+            compute_line_segments(*tess.container, unit_normals, xyz, a, b, cell_volume);
         return (int)TESSA_VORO_OK;
     });
 }

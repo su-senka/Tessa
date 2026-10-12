@@ -44,6 +44,23 @@ public class NativeFeretTests
         AssertRows(ReadExact(fixture, "volume_function.exact"), result.VolumeFunctions!, "volume_function");
     }
 
+    // The volume-function cuts run on several threads; every thread count must give the
+    // serial result exactly (all 125 medium grains span several batches with 3 threads).
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(16)]
+    public void ThreadCountDoesNotChangeTheResult(int threads)
+    {
+        var (generators, radii, normals) = ReadInputs("medium");
+        var result = FeretGeometry.Compute(generators, radii, normals, threads: threads);
+
+        AssertRows(ReadExact("medium", "volume_function.exact"), result.VolumeFunctions!, "volume_function");
+        AssertRows(ReadExact("medium", "feret.exact"),
+            result.A.Zip(result.B, (a, b) => new[] { a, b }).ToArray(), "feret");
+    }
+
     [Theory]
     [InlineData("tiny")]
     [InlineData("medium")]

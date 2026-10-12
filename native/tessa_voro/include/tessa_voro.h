@@ -24,7 +24,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a signature or the meaning of an argument changes. */
-#define TESSA_VORO_ABI_VERSION 1
+#define TESSA_VORO_ABI_VERSION 2
 
 enum {
     TESSA_VORO_OK = 0,
@@ -55,10 +55,13 @@ TESSA_VORO_API const char *tessa_voro_last_error(void);
  * xyz is n x 3, radii is n, normals is n x 3. Generator i has voro++ id i + 1; every
  * generator must lie inside the box. volume_function may be NULL to skip it.
  * Cells that voro++ cannot compute are reported with a = b = 0 and zero volumes.
+ *
+ * The volume functions are computed on `threads` threads (<= 0: one per hardware
+ * thread). The results are identical for every thread count.
  */
 TESSA_VORO_API int tessa_feret_full(
     int n, const double *xyz, const double *radii, const double *normals,
-    double delta, int samples,
+    double delta, int samples, int threads,
     double *a, double *b, double *cell_volume, double *volume_function);
 
 /*

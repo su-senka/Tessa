@@ -58,6 +58,9 @@ public sealed class ViewModelTests : IDisposable
         var editor = new ConfigEditorViewModel();
         editor.Load(TinyConfig);
         Field(editor, "model.canonical_normal_sign").IsChecked = true;
+        var streams = Field(editor, "model.random_streams");
+        Assert.Equal("shared", streams.SelectedChoice!.Value);
+        streams.SelectedChoice = streams.Choices.Single(c => c.Value == "per-grain");
 
         var copy = Path.Combine(Headless.RepoRoot, "examples", "tiny", $"edited-{Guid.NewGuid():N}.json");
         try
@@ -67,6 +70,7 @@ public sealed class ViewModelTests : IDisposable
             Assert.Equal("./inputs/tessellation", json["tessellation_path"]!.GetValue<string>());
             Assert.True(json["model"]!["canonical_normal_sign"]!.GetValue<bool>());
             Assert.True(ConfigLoader.LoadConfig(copy).Model.CanonicalNormalSign);
+            Assert.Equal(RandomStreams.PerGrain, ConfigLoader.LoadConfig(copy).Model.RandomStreams);
             Assert.False(editor.IsDirty);
         }
         finally

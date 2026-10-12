@@ -28,6 +28,31 @@ public class XoshiroReferenceTests
         Assert.Equal(expected, actual);
     }
 
+    // Reference: seed 42, three draws, jump(), three draws, jump(), three draws.
+    [Fact]
+    public void JumpMatchesReferenceImplementation()
+    {
+        var rng = new Xoshiro256StarStar(42);
+        ulong[] Draw() => [rng.NextUInt64(), rng.NextUInt64(), rng.NextUInt64()];
+
+        Assert.Equal([1546998764402558742UL, 6990951692964543102UL, 12544586762248559009UL], Draw());
+        rng.Jump();
+        Assert.Equal([262834286681399601UL, 8590228844810902155UL, 2210021617906878354UL], Draw());
+        rng.Jump();
+        Assert.Equal([13123924139551986018UL, 7992892484797610731UL, 6098355016714902936UL], Draw());
+    }
+
+    [Fact]
+    public void CloneContinuesTheSameStreamIndependently()
+    {
+        var rng = new Xoshiro256StarStar(7);
+        rng.NextUInt64();
+        var copy = rng.Clone();
+        Assert.Equal(rng.NextUInt64(), copy.NextUInt64());
+        copy.NextUInt64();
+        Assert.NotEqual(rng.NextUInt64(), copy.NextUInt64());
+    }
+
     [Fact]
     public void NextDoubleUsesTop53Bits()
     {

@@ -83,11 +83,20 @@ file checksums, solver outcome, stage timings and outputs. Its `config` section 
 config with the effective seed filled in — load it as a config file to repeat the run exactly,
 even when the original seed was random.
 
+## Performance
+
+The voro++ volume functions are computed on all cores, and the results are bit-identical for
+any thread count. On a synthetic 8 000-grain tessellation (Apple silicon, 10 cores, without the
+Neper run), a deterministic run takes about 1.8 s and an annealing run about 3.4 s. With
+`"model": { "random_streams": "per-grain" }`, lamella placement also runs in parallel (see
+below).
+
 ## Model options
 
 The optional `model` config section switches on corrections of the reference model (exact
-cell volumes, full-precision geometry, canonical normal signs) or restores the original
-code's lamella placement rules. Without it, results match the reference model pinned by the
+cell volumes, full-precision geometry, canonical normal signs), restores the original
+code's lamella placement rules, or gives each grain its own random stream so lamellae are
+placed in parallel. Without it, results match the reference model pinned by the
 regression tests. See [docs/model-options.md](docs/model-options.md).
 
 ## Repository layout

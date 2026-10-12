@@ -353,6 +353,7 @@ public static class ConfigLoader
             var known = new[]
             {
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "placement_rules",
+                "random_streams",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -381,12 +382,24 @@ public static class ConfigLoader
                 }
             }
 
+            var streams = RandomStreams.Shared;
+            if (el.TryGetProperty("random_streams", out var streamsEl))
+            {
+                switch (streamsEl.ValueKind == JsonValueKind.String ? streamsEl.GetString()!.Trim() : null)
+                {
+                    case "shared": streams = RandomStreams.Shared; break;
+                    case "per-grain": streams = RandomStreams.PerGrain; break;
+                    default: errors.Add("model.random_streams: expected one of shared, per-grain"); break;
+                }
+            }
+
             return new ModelOptions
             {
                 ExactCellVolume = Flag("exact_cell_volume"),
                 FullPrecisionGeometry = Flag("full_precision_geometry"),
                 CanonicalNormalSign = Flag("canonical_normal_sign"),
                 PlacementRules = rules,
+                RandomStreams = streams,
             };
         }
 
@@ -471,6 +484,13 @@ public static class ConfigLoader
         PlacementRules.Tessa => "tessa",
         PlacementRules.Lamella22 => "lamella-2.2",
         _ => throw new ArgumentOutOfRangeException(nameof(rules))
+    };
+
+    public static string RandomStreamsToString(RandomStreams streams) => streams switch
+    {
+        RandomStreams.Shared => "shared",
+        RandomStreams.PerGrain => "per-grain",
+        _ => throw new ArgumentOutOfRangeException(nameof(streams))
     };
 
     public static string SolverBackendToString(SolverBackend sb) => sb switch

@@ -289,6 +289,9 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             F("model.canonical_normal_sign", "Canonical normal sign", FieldKind.Toggle, "First non-zero component of each twinning normal positive."),
             F("model.placement_rules", "Placement rules", FieldKind.Choice, null,
                 [new("tessa", "Tessa (reference)"), new("lamella-2.2", "Original Lamella 2.2")]),
+            F("model.random_streams", "Random numbers", FieldKind.Choice,
+                "One stream per grain places grains in parallel; a seed then gives a different realisation.",
+                [new("shared", "One stream (reference)"), new("per-grain", "One stream per grain")]),
         ]));
         Sections.Add(new ConfigSection("Output", null,
         [

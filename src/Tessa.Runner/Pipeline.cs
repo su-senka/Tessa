@@ -100,7 +100,7 @@ public static class Pipeline
         var solverResult = SolverFactory.Build(config.SolverBackend).Solve(new SolverRequest
         {
             Cells = cells,
-            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules),
+            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams),
             Rng = new Xoshiro256StarStar(request.Seed),
             Progress = progress is null ? null : new SyncProgress<int>(done => progress.Report(
                 new PipelineProgress(PipelineStage.PlacingLamellae, "Placing lamellae", done, cells.Count))),

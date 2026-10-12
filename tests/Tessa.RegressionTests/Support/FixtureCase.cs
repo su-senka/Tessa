@@ -57,12 +57,13 @@ internal sealed class FixtureCase
         OrientationSamplePath = PathOf("orientations"),
     };
 
-    public static SolverResult Solve(AppConfig config, IReadOnlyList<Cell> cells, int seed) =>
+    public static SolverResult Solve(AppConfig config, IReadOnlyList<Cell> cells, int seed, int maxThreads = 0) =>
         SolverFactory.Build(config.SolverBackend).Solve(new SolverRequest
         {
             Cells = cells,
-            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules),
+            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams),
             Rng = new Xoshiro256StarStar(seed),
+            MaxThreads = maxThreads,
         });
 
     // Compact per-cell record of everything the model computes (the volume-function

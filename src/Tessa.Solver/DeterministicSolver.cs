@@ -101,7 +101,7 @@ internal static class DeterministicHelpers
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
             double candidate = lo + rng.NextDouble() * (hi - lo);
-            if (points.All(p => Math.Abs(candidate - p) > minGap))
+            if (IsFarFromAll(points, candidate, minGap))
                 points.Add(candidate);
             if (points.Count == m) break;
         }
@@ -114,6 +114,14 @@ internal static class DeterministicHelpers
 
         points.Sort();
         return points;
+    }
+
+    // points.All(p => |candidate − p| > minGap), without allocating per draw.
+    private static bool IsFarFromAll(List<double> points, double candidate, double minGap)
+    {
+        foreach (double p in points)
+            if (!(Math.Abs(candidate - p) > minGap)) return false;
+        return true;
     }
 
     // Mirrors _compute_max_width().
@@ -137,9 +145,11 @@ internal static class DeterministicHelpers
         var widths = Linspace(minWidth, maxWidth, SolverConstants.TargetVolumePartition);
         double bestError = double.MaxValue;
         double bestWidth = minWidth;
+        var scaledWidths = new double[cell.GrowthRates.Count];
         foreach (var w in widths)
         {
-            var scaledWidths = cell.GrowthRates.Select(theta => theta * w).ToArray();
+            for (int i = 0; i < scaledWidths.Length; i++)
+                scaledWidths[i] = cell.GrowthRates[i] * w;
             double volume = VolumeOfLamellae(cell, points, scaledWidths);
             double error = Math.Abs(volume - targetVolume);
             if (error < bestError)
@@ -309,23 +319,17 @@ public sealed class DeterministicSolver : Solver
             ? settings.MaxLamellaePerCell * 100
             : SolverConstants.Lamella22MaxIteration;
 
-        for (int i = 0; i < cells.Count; i++)
-        {
-            request.CancellationToken.ThrowIfCancellationRequested();
-            var cell = cells[i];
-            cell.Lamellae = !cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold
-                ? []
-                : DeterministicHelpers.Grow(
-                    cell,
-                    request.Rng,
-                    maxAttempts: maxAttempts,
-                    maxLamellae: settings.MaxLamellaePerCell,
-                    maxFeret: maxFeret,
-                    solutionTolerance: 0.05,
-                    fixedNumPoints: true,
-                    rules: settings.PlacementRules);
-            request.Progress?.Report(i + 1);
-        }
+        PlaceAll(request, (cell, rng) => cell.Lamellae = !cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold
+            ? []
+            : DeterministicHelpers.Grow(
+                cell,
+                rng,
+                maxAttempts: maxAttempts,
+                maxLamellae: settings.MaxLamellaePerCell,
+                maxFeret: maxFeret,
+                solutionTolerance: 0.05,
+                fixedNumPoints: true,
+                rules: settings.PlacementRules));
 
         int totalLamellae = cells.Sum(c => c.NumberOfLamellae());
         return new SolverResult(
