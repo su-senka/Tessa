@@ -71,6 +71,7 @@ internal static class RunCommand
         Console.WriteLine("Run completed.");
         Console.WriteLine($"  status:          {result["status"]}");
         Console.WriteLine($"  run_id:          {result["run_id"]}");
+        Console.WriteLine($"  seed:            {result["seed"]}");
         Console.WriteLine($"  solver_backend:  {result["solver_backend"]}");
         Console.WriteLine($"  solver_status:   {result["solver_status"]}");
         Console.WriteLine($"  target_root:     {result["target_root"]}");

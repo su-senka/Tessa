@@ -12,7 +12,8 @@ public static class SimulationRunner
         string projectRoot,
         string? runIdOverride = null)
     {
-        var rng = config.Seed.HasValue ? new Random(config.Seed.Value) : new Random();
+        var effectiveSeed = config.Seed ?? Random.Shared.Next();
+        var rng = new Random(effectiveSeed);
 
         var workspace = Filesystem.CreateRunWorkspace(
             projectRoot: projectRoot,
@@ -27,10 +28,11 @@ public static class SimulationRunner
 
         logger.LogInformation("Starting run_id={RunId}", workspace.RunId);
 
-        var result = Pipeline.RunPipeline(config, workspace, logger, projectRoot, rng);
+        var result = Pipeline.RunPipeline(config, workspace, logger, projectRoot, rng, effectiveSeed);
 
         result["log_file"] = Path.GetFullPath(Path.Combine(workspace.LogsDir, "run.log"));
         result["target_root"] = workspace.TargetRoot;
+        result["seed"] = effectiveSeed.ToString();
 
         return result;
     }

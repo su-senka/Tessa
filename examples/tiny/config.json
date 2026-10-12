@@ -16,6 +16,7 @@
     "us": [0, 0, 1],
     "vs": [1, 1, 1],
     "use_moving_average": false,
-    "solver_backend": "deterministic"
+    "solver_backend": "deterministic",
+    "seed": 42
 }
 

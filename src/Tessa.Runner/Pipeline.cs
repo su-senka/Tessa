@@ -22,6 +22,7 @@ public static class Pipeline
         ILogger logger,
         string projectRoot,
         Random rng,
+        int effectiveSeed,
         ITessellationProvider? tessellationProvider = null)
     {
         tessellationProvider ??= NeperTessellationProvider.Create();
@@ -136,7 +137,7 @@ public static class Pipeline
                 $"workspace_dir={workspace.WorkspaceDir}",
                 $"config_tessellation={config.TessellationPath}",
                 $"config_orientation={config.OrientationSamplePath}",
-                $"seed={config.Seed}",
+                $"seed={effectiveSeed}",
                 $"cells={cells.Count}",
                 $"solver_backend={backendLabel}",
                 $"solver_status={solverResult.Status}",
