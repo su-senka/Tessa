@@ -1,4 +1,5 @@
 using System.Globalization;
+using Tessa.Infra;
 using Tessa.Neper;
 using Tessa.Solver;
 

@@ -17,6 +17,7 @@ internal static class CliApp
             "run"             => RunCommand.Handle(args[1..]),
             "validate-config" => ValidateConfigCommand.Handle(args[1..]),
             "doctor"          => DoctorCommand.Handle(args[1..]),
+            "sample-orientations" => SampleOrientationsCommand.Handle(args[1..]),
             "--help" or "-h" or "help" => Help(),
             var cmd => Unknown(cmd),
         };
@@ -40,6 +41,7 @@ internal static class CliApp
         Console.WriteLine("  run              Validate config and execute the simulation pipeline.");
         Console.WriteLine("  validate-config  Validate config only; no I/O side effects.");
         Console.WriteLine("  doctor           Check environment and toolchain availability.");
+        Console.WriteLine("  sample-orientations  Generate grain orientations (textured / moving average).");
         Console.WriteLine();
         Console.WriteLine("Run 'tessa <command> --help' for command-specific options.");
     }

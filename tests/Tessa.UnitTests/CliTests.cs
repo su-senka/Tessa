@@ -164,6 +164,48 @@ public class CliTests
         Assert.Equal(0, code);
     }
 
+    // ── SampleOrientationsCommand ─────────────────────────────────────────
+
+    [Fact]
+    public void SampleOrientations_ParsesSeveralTextureComponents()
+    {
+        var components = SampleOrientationsCommand.ParseComponents("20, 10", "0 0 1;1 0 0", "1 1 1;1 1 0");
+        Assert.Equal(2, components.Count);
+        Assert.Equal(10, components[1].Kappa);
+        Assert.Equal([1.0, 0, 0], components[1].U);
+        Assert.Equal([1.0, 1, 0], components[1].V);
+    }
+
+    [Fact]
+    public void SampleOrientations_MismatchedComponentsThrow()
+    {
+        Assert.Throws<ArgumentException>(() => SampleOrientationsCommand.ParseComponents("20,10", "0 0 1", "1 1 1"));
+    }
+
+    [Fact]
+    public void SampleOrientations_MissingOutReturnsExitCode2()
+    {
+        Assert.Equal(2, SampleOrientationsCommand.Handle(["--neighbors", "M"]));
+    }
+
+    [Fact]
+    public void SampleOrientations_WritesOneOrientationPerGrain()
+    {
+        var dir = Directory.CreateTempSubdirectory("tessa-sample-").FullName;
+        try
+        {
+            var m = Path.Combine(dir, "M");
+            File.WriteAllText(m, "1 1 0\n1 1 1\n0 1 1\n");
+            var outPath = Path.Combine(dir, "ori");
+            Assert.Equal(0, SampleOrientationsCommand.Handle(["--neighbors", m, "--out", outPath, "--kappa", "5"]));
+            Assert.Equal(3, File.ReadAllLines(outPath).Length);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     // ── DoctorCommand ─────────────────────────────────────────────────────
 
     [Fact]

@@ -26,12 +26,19 @@ Outputs go to `examples/tiny/result/first-release/`; see `examples/tiny/README.m
 tessa run --config <path> [--seed <n>] [--run-id <id>] [--run-workdir-policy runs_subdir|target_subdir]
           [--solver-backend deterministic|annealing] [--no-neper]
 tessa validate-config --config <path>
+tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--kappa k1,k2 --u "x y z;…" --v "x y z;…"]
+                          [--moving-average] [--input <orientation file>] [--seed <n>]
 tessa doctor
 ```
 
 - `validate-config` checks config keys, types and paths without running anything.
 - `run` validates the config, applies the command-line overrides and runs the pipeline,
   printing each stage to stderr. Ctrl+C stops it cleanly between steps.
+- `sample-orientations` writes one orientation per grain (port of the original `osamp.py`):
+  uniformly random or textured (κ, u, v components), optionally averaged over each grain's
+  neighbours. With the default seed 42 it reproduces the original's output exactly
+  (moving average: to within 1e-14). Without options it uses the config's `kappa`, `us`, `vs`,
+  `use_moving_average` and `neighbor_matrix_path`.
 - `doctor` checks the .NET runtime, the native voro++ library, Neper and CMake.
 
 Each run creates a workspace under `target_path`:
@@ -63,6 +70,7 @@ regression tests. See [docs/model-options.md](docs/model-options.md).
 | `src/Tessa.Runner` | Pipeline orchestration and file formats |
 | `src/Tessa.Config` | JSON config loading and validation |
 | `src/Tessa.Voronoi` | Feret intervals and volume functions via the native voro++ library |
+| `src/Tessa.Texture` | Orientation sampling (textured, moving average) with NumPy's random stream |
 | `src/Tessa.Neper` | Two-scale Neper tessellation (grains split into twin lamellae) |
 | `src/Tessa.Infra` | Processes, logging, `.tess` I/O |
 | `src/Tessa.Cli` | The `tessa` command-line tool |

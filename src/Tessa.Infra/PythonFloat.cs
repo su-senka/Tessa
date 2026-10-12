@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Tessa.Neper;
+namespace Tessa.Infra;
 
 // Formats a double exactly like Python's repr()/str() (and NumPy's float64 str): the
 // shortest digits that round-trip, positional notation for 1e-4 <= |x| < 1e16 with at

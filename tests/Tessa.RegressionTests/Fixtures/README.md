@@ -32,6 +32,20 @@ solver, seed 42. They were written by the original Python functions (extracted v
 `recompute_lamellae`, `write_additional_files_for_neper`) from the same grains and lamellae;
 `TwoScaleExportTests` requires the C# export to reproduce every file byte for byte.
 
+## `texture/`
+
+`M60` is a synthetic 60-grain neighbour matrix (symmetric 0/1, ones on the diagonal). The
+`.ori` files were written by the original `Lamella-2.2_/utils/osamp.py` (`main()`, NumPy
+seeded with 42 on import), one fresh Python process per file:
+
+| File | Sampling |
+| --- | --- |
+| `uniform.ori` | κ = 0 |
+| `k20.ori` | κ = 20, u = [0 0 1], v = [1 1 1] |
+| `two.ori` | κ = 20 / 10, u = [0 0 1] / [1 0 0], v = [1 1 1] / [1 1 0] |
+| `ma_k10.ori` | κ = 10 sample, then moving average |
+| `ma_file.ori` | moving average of `uniform.ori` |
+
 ## `parity/`
 
 - `python_seed42_tiny.json` — the tiny example run through the original Python code
