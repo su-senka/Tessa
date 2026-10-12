@@ -1,0 +1,207 @@
+using Tessa.Config;
+using Xunit;
+
+namespace Tessa.UnitTests;
+
+public class ConfigTests
+{
+    // Walks up from the test binary to find the solution root (the directory
+    // containing Tessa.sln), mirroring the Python test's PROJECT_ROOT lookup.
+    private static string SolutionRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Tessa.sln")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Cannot locate solution root");
+    }
+
+    private static string TinyConfigPath() =>
+        Path.Combine(SolutionRoot(), "examples", "tiny", "config.json");
+
+    // Mirror of test_tiny_config_loads
+    [Fact]
+    public void TinyConfigLoads()
+    {
+        var cfg = ConfigLoader.LoadConfig(TinyConfigPath());
+        Assert.True(cfg.MaxLamellaePerCell > 0);
+        Assert.True(cfg.SolverBackend is SolverBackend.Deterministic or SolverBackend.Annealing);
+    }
+
+    // Mirror of test_invalid_solver_backend_fails
+    [Fact]
+    public void InvalidSolverBackendFails()
+    {
+        var json = """
+            {
+              "macroscopic_strain": 0.2,
+              "orientation_sample_path": "./x",
+              "tessellation_path": "./x",
+              "inner_cells_path": "./x",
+              "neighbor_matrix_path": "./x",
+              "max_lamellae_per_cell": 3,
+              "min_distance_from_endpoints": 0.025,
+              "min_distance_among_lamellae": 0.1,
+              "min_lamella_width": 0.05,
+              "max_lamella_width": 0.5,
+              "growth_rates": [1.0],
+              "kappa": 0,
+              "us": [0,0,1],
+              "vs": [1,1,1],
+              "use_moving_average": false,
+              "solver_backend": "invalid"
+            }
+            """;
+        using var tmp = new TempConfigFile(json);
+        Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig(tmp.Path));
+    }
+
+    [Fact]
+    public void MissingRequiredFieldFails()
+    {
+        var json = """{ "macroscopic_strain": 0.2 }""";
+        using var tmp = new TempConfigFile(json);
+        var ex = Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig(tmp.Path));
+        Assert.Contains("Missing required keys", ex.Message);
+    }
+
+    [Fact]
+    public void NonJsonExtensionRejected()
+    {
+        var ex = Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig("config.yaml"));
+        Assert.Contains(".yaml", ex.Message);
+    }
+
+    [Fact]
+    public void UnknownKeyFails()
+    {
+        var json = """
+            {
+              "macroscopic_strain": 0.2,
+              "unknown_key": "surprise"
+            }
+            """;
+        using var tmp = new TempConfigFile(json);
+        var ex = Assert.Throws<ConfigError>(() => ConfigLoader.LoadConfig(tmp.Path));
+        Assert.Contains("Unknown config keys", ex.Message);
+    }
+
+    [Fact]
+    public void UseSimulAnnealingDeprecationNoticePhaseN()
+    {
+        var json = ValidJsonWith(extras: """
+            , "use_simul_annealing": true
+            """);
+        using var tmp = new TempConfigFile(json);
+        var cfg = ConfigLoader.LoadConfig(tmp.Path, deprecationPhase: DeprecationPhase.N);
+        Assert.Single(cfg.DeprecationNotices);
+        Assert.Contains("use_simul_annealing", cfg.DeprecationNotices[0]);
+    }
+
+    [Fact]
+    public void UseSimulAnnealingFailsAtNPlusTwo()
+    {
+        var json = ValidJsonWith(extras: """
+            , "use_simul_annealing": true
+            """);
+        using var tmp = new TempConfigFile(json);
+        Assert.Throws<ConfigError>(
+            () => ConfigLoader.LoadConfig(tmp.Path, deprecationPhase: DeprecationPhase.NPlusTwo));
+    }
+
+    [Fact]
+    public void SolverBackendOverrideApplied()
+    {
+        var cfg = ConfigLoader.LoadConfig(TinyConfigPath(),
+            overrides: new ConfigOverrides { SolverBackend = SolverBackend.Annealing });
+        Assert.Equal(SolverBackend.Annealing, cfg.SolverBackend);
+    }
+
+    [Fact]
+    public void SeedOverrideApplied()
+    {
+        var cfg = ConfigLoader.LoadConfig(TinyConfigPath(),
+            overrides: new ConfigOverrides { Seed = 42 });
+        Assert.Equal(42, cfg.Seed);
+    }
+
+    [Fact]
+    public void NegativeSeedFails()
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["seed"] = System.Text.Json.JsonSerializer.SerializeToElement(-1);
+        var ex = Assert.Throws<ConfigValidationError>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot(), DeprecationPhase.N));
+        Assert.Contains("seed: must be >= 0", ex.Errors);
+    }
+
+    [Fact]
+    public void MaxLamellaWidthLessThanMinFails()
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["min_lamella_width"] = System.Text.Json.JsonSerializer.SerializeToElement(0.5);
+        cfg["max_lamella_width"] = System.Text.Json.JsonSerializer.SerializeToElement(0.1);
+        var ex = Assert.Throws<ConfigValidationError>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot(), DeprecationPhase.N));
+        Assert.Contains("max_lamella_width: must be >= min_lamella_width", ex.Errors);
+    }
+
+    [Fact]
+    public void BoolRejectedForIntField()
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["max_lamellae_per_cell"] = System.Text.Json.JsonSerializer.SerializeToElement(true);
+        var ex = Assert.Throws<ConfigValidationError>(
+            () => ConfigLoader.FromMapping(cfg, SolutionRoot(), DeprecationPhase.N));
+        Assert.Contains("max_lamellae_per_cell: expected integer, got bool", ex.Errors);
+    }
+
+    // ---- helpers ----
+
+    // Returns the tiny config's raw dictionary so individual tests can mutate it.
+    private static Dictionary<string, System.Text.Json.JsonElement> TinyConfigMinimal()
+    {
+        var json = File.ReadAllText(TinyConfigPath());
+        var doc = System.Text.Json.JsonDocument.Parse(json);
+        return doc.RootElement.EnumerateObject()
+            .ToDictionary(p => p.Name, p => p.Value.Clone());
+    }
+
+    private static string ValidJsonWith(string extras)
+    {
+        // Build a minimal valid JSON that has all required fields pointing to
+        // existing paths in the solution, plus any caller-supplied extra fields.
+        var root = SolutionRoot().Replace("\\", "/");
+        return $$"""
+            {
+              "macroscopic_strain": 0.2,
+              "orientation_sample_path": "{{root}}/examples/tiny/inputs/orientations",
+              "tessellation_path": "{{root}}/examples/tiny/inputs/tessellation",
+              "inner_cells_path": "{{root}}/examples/tiny/inputs/inner_cells",
+              "neighbor_matrix_path": "{{root}}/examples/tiny/inputs/M",
+              "max_lamellae_per_cell": 3,
+              "min_distance_from_endpoints": 0.025,
+              "min_distance_among_lamellae": 0.1,
+              "min_lamella_width": 0.05,
+              "max_lamella_width": 0.5,
+              "growth_rates": [1.0],
+              "kappa": 0,
+              "us": [0,0,1],
+              "vs": [1,1,1],
+              "use_moving_average": false,
+              "param_path": "{{root}}/assets/NiTi"
+              {{extras}}
+            }
+            """;
+    }
+
+    private sealed class TempConfigFile : IDisposable
+    {
+        public string Path { get; }
+        public TempConfigFile(string json)
+        {
+            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.IO.Path.GetRandomFileName() + ".json");
+            File.WriteAllText(Path, json, System.Text.Encoding.UTF8);
+        }
+        public void Dispose() => File.Delete(Path);
+    }
+}

@@ -1,0 +1,435 @@
+using MathNet.Numerics.LinearAlgebra;
+using Tessa.Crystallography;
+using Xunit;
+
+namespace Tessa.UnitTests;
+
+// Unit tests for Phase 6 (Crystallography) math primitives.
+// Numerical parity against Python golden values deferred to Phase 9.
+public class CrystallographyTests
+{
+    // ── MatrixHelper ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Cross3ReturnsCorrectVector()
+    {
+        var a = Vector<double>.Build.Dense([1, 0, 0]);
+        var b = Vector<double>.Build.Dense([0, 1, 0]);
+        var c = MatrixHelper.Cross3(a, b);
+        Assert.Equal([0, 0, 1], c.ToArray(), ArrayEqualWithTol(1e-12));
+    }
+
+    [Fact]
+    public void OuterProductMatchesNumpyOuter()
+    {
+        var a = Vector<double>.Build.Dense([1, 2, 3]);
+        var b = Vector<double>.Build.Dense([4, 5, 6]);
+        var m = MatrixHelper.Outer(a, b);
+        Assert.Equal(4,  m[0, 0], precision: 12);
+        Assert.Equal(10, m[1, 1], precision: 12);
+        Assert.Equal(18, m[2, 2], precision: 12);
+        Assert.Equal(5,  m[0, 1], precision: 12);
+        Assert.Equal(12, m[1, 2], precision: 12);
+    }
+
+    [Fact]
+    public void SqrtmOfIdentityIsIdentity()
+    {
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        var sq = MatrixHelper.Sqrtm(I);
+        AssertMatrixApprox(sq, I);
+    }
+
+    [Fact]
+    public void SqrtmOfDiagonalIsCorrect()
+    {
+        var d = Matrix<double>.Build.DenseOfDiagonalArray([4.0, 9.0, 16.0]);
+        var sq = MatrixHelper.Sqrtm(d);
+        var expected = Matrix<double>.Build.DenseOfDiagonalArray([2.0, 3.0, 4.0]);
+        AssertMatrixApprox(sq, expected);
+    }
+
+    [Fact]
+    public void ArgsortAscending()
+    {
+        var idx = MatrixHelper.Argsort([3.0, 1.0, 2.0]);
+        Assert.Equal([1, 2, 0], idx);
+    }
+
+    [Fact]
+    public void ArgsortDescending()
+    {
+        var idx = MatrixHelper.Argsort([3.0, 1.0, 2.0], descending: true);
+        Assert.Equal([0, 2, 1], idx);
+    }
+
+    // ── CrystalOrientation ───────────────────────────────────────────────────
+
+    [Fact]
+    public void Eu2MatOfZeroAnglesIsIdentity()
+    {
+        var m = CrystalOrientation.Eu2Mat(0, 0, 0);
+        AssertMatrixApprox(m, Matrix<double>.Build.DenseIdentity(3));
+    }
+
+    [Fact]
+    public void Eu2MatAndInverseRoundTrip()
+    {
+        double phi1 = 0.3, phi = 0.5, phi2 = 0.7;
+        var m = CrystalOrientation.Eu2Mat(phi1, phi, phi2);
+        var (p1, p, p2) = CrystalOrientation.EulerAnglesFromMatrix(m);
+        var m2 = CrystalOrientation.Eu2Mat(p1, p, p2);
+        AssertMatrixApprox(m, m2);
+    }
+
+    [Fact]
+    public void Eu2MatProducesOrthogonalMatrix()
+    {
+        var m = CrystalOrientation.Eu2Mat(1.0, 0.8, 0.5);
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        AssertMatrixApprox(m * m.Transpose(), I);
+    }
+
+    // ── LatticeVectors ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void CubicLatticeMatrixIsScaledIdentity()
+    {
+        var L = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        double a = 3.015;
+        Assert.Equal(a, L[0, 0], precision: 12);
+        Assert.Equal(a, L[1, 1], precision: 12);
+        Assert.Equal(a, L[2, 2], precision: 12);
+        Assert.Equal(0, L[0, 1], precision: 12);
+    }
+
+    [Fact]
+    public void MonoclinicLatticeColumnCHasExpectedZ()
+    {
+        double beta = 96.8 * Math.PI / 180.0;
+        var p = new LatticeParameters("monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: beta);
+        var L = LatticeVectors.AsMatrix(p);
+        Assert.Equal(4.622 * Math.Sin(beta), L[2, 2], precision: 10);
+    }
+
+    [Fact]
+    public void ReciprocalLatticeIsInverseTranspose()
+    {
+        var L = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var Lr = LatticeVectors.ReciprocalMatrix(L);
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        AssertMatrixApprox(Lr * L.Transpose(), I);
+    }
+
+    // ── VectorMiller ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void FlipVectorLeavesPositiveVectorUnchanged()
+    {
+        var v = Vector<double>.Build.Dense([1.0, 2.0, 3.0]);
+        var (vm, c) = VectorMiller.FlipVector(v);
+        Assert.Equal(1.0, c, precision: 12);
+        Assert.Equal(1.0, vm[0], precision: 9);
+    }
+
+    [Fact]
+    public void FlipVectorFlipsAllNegativeVector()
+    {
+        var v = Vector<double>.Build.Dense([-1.0, -2.0, -3.0]);
+        var (vm, c) = VectorMiller.FlipVector(v);
+        Assert.Equal(-1.0, c, precision: 12);
+        Assert.True(vm.All(x => x > 0));
+    }
+
+    [Fact]
+    public void Vector2MillerReducesSimpleRatios()
+    {
+        // [2, 2, 2] → [1, 1, 1]
+        var v = Vector<double>.Build.Dense([2.0, 2.0, 2.0]);
+        var m = VectorMiller.Vector2Miller(v);
+        Assert.Equal(1.0, Math.Abs(m[0]), precision: 3);
+        Assert.Equal(1.0, Math.Abs(m[1]), precision: 3);
+        Assert.Equal(1.0, Math.Abs(m[2]), precision: 3);
+    }
+
+    // ── NiTiSymmetry ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void B2Has48SymmetryOperations()
+    {
+        Assert.Equal(48, NiTiSymmetry.B2SymOps.Count);
+    }
+
+    [Fact]
+    public void B19pHas4SymmetryOperations()
+    {
+        Assert.Equal(4, NiTiSymmetry.B19pSymOps.Count);
+    }
+
+    [Fact]
+    public void B2LastOpIsIdentity()
+    {
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        AssertMatrixApprox(NiTiSymmetry.B2SymOps[47], I);
+    }
+
+    [Fact]
+    public void B2FirstOpMatchesCifEntry1()
+    {
+        // CIF op 1: 'z, y, -x' → [[0,0,1],[0,1,0],[-1,0,0]]
+        var expected = Matrix<double>.Build.DenseOfArray(new double[,]
+        {
+            {  0, 0, 1 },
+            {  0, 1, 0 },
+            { -1, 0, 0 },
+        });
+        AssertMatrixApprox(NiTiSymmetry.B2SymOps[0], expected);
+    }
+
+    [Fact]
+    public void AllB2OpsAreOrthogonal()
+    {
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        foreach (var op in NiTiSymmetry.B2SymOps)
+            AssertMatrixApprox(op * op.Transpose(), I, tol: 1e-10);
+    }
+
+    [Fact]
+    public void B19pOp2IsNegativeMirror()
+    {
+        // -x, y+1/2, -z → [[-1,0,0],[0,1,0],[0,0,-1]]
+        var expected = Matrix<double>.Build.DenseOfArray(new double[,]
+        {
+            { -1, 0, 0 },
+            {  0, 1, 0 },
+            {  0, 0,-1 },
+        });
+        AssertMatrixApprox(NiTiSymmetry.B19pSymOps[1], expected);
+    }
+
+    // ── LatticeCorrespondence ─────────────────────────────────────────────────
+
+    [Fact]
+    public void LatticeCorrespondenceReturns12Variants()
+    {
+        var (Cd, CiD, Cp, CiP) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        Assert.Equal(12, Cd.Length);
+        Assert.Equal(12, CiD.Length);
+        Assert.Equal(12, Cp.Length);
+        Assert.Equal(12, CiP.Length);
+    }
+
+    [Fact]
+    public void CdAndCiDAreInverse()
+    {
+        var (Cd, CiD, _, _) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        for (int v = 0; v < 12; v++)
+            AssertMatrixApprox(Cd[v] * CiD[v], I, tol: 1e-10);
+    }
+
+    // ── DefGradient ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void DefGradientReturns12Variants()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var (Cd, _, _, _) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var (F_AM, U_AM, Q_M, T_MA, T_AM) = DefGradient.Compute(Cd, L_A, L_M);
+        Assert.Equal(12, U_AM.Length);
+    }
+
+    [Fact]
+    public void StretchTensorsAreSymmetric()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var (Cd, _, _, _) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var (_, U_AM, _, _, _) = DefGradient.Compute(Cd, L_A, L_M);
+        foreach (var u in U_AM)
+            AssertMatrixApprox(u, u.Transpose(), tol: 1e-8);
+    }
+
+    [Fact]
+    public void RotationMatricesAreOrthogonal()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var (Cd, _, _, _) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var (_, _, Q_M, _, _) = DefGradient.Compute(Cd, L_A, L_M);
+        var I = Matrix<double>.Build.DenseIdentity(3);
+        foreach (var q in Q_M)
+            AssertMatrixApprox(q * q.Transpose(), I, tol: 1e-8);
+    }
+
+    // ── TwinEquationSolver ────────────────────────────────────────────────────
+
+    [Fact]
+    public void TwinEquationOnIdenticalStretchesReturnsEmpty()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var (Cd, CiD, Cp, CiP) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var Lr_A = LatticeVectors.ReciprocalMatrix(L_A);
+        var Lr_M = LatticeVectors.ReciprocalMatrix(L_M);
+        var (_, U_AM, _, _, T_AM) = DefGradient.Compute(Cd, L_A, L_M);
+
+        // Uj == Ui → eigenvalue 1 everywhere → no solution (Lambda[1] - 1 >= tol expected)
+        var result = TwinEquationSolver.Solve(
+            U_AM[0], U_AM[0], L_A, Lr_A, L_M, Lr_M,
+            T_AM[0], CiD[0], CiP[0], tol: 1e-10, min: false);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public void TwinEquationOnDifferentStretchesMayProduceSolutions()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var Lr_A = LatticeVectors.ReciprocalMatrix(L_A);
+        var Lr_M = LatticeVectors.ReciprocalMatrix(L_M);
+        var (Cd, CiD, Cp, CiP) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var (_, U_AM, _, _, T_AM) = DefGradient.Compute(Cd, L_A, L_M);
+
+        // Variant pair (4,5) used in Python as the seed pair
+        var result = TwinEquationSolver.Solve(
+            U_AM[4], U_AM[5], L_A, Lr_A, L_M, Lr_M,
+            T_AM[5], CiD[5], CiP[5], tol: 1e-10, min: false);
+
+        // Result count is 0 or 2 (even if no real twin, count must be even or zero)
+        Assert.True(result.Count == 0 || result.Count == 2);
+    }
+
+    // ── GetTwinningDislocation ────────────────────────────────────────────────
+
+    [Fact]
+    public void TwinningDislocationIsPositive()
+    {
+        var L = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var G = L.Transpose() * L;
+        var Gr = G.Inverse();
+        var K1   = Vector<double>.Build.Dense([-1, -1, 1]);
+        var eta1 = Vector<double>.Build.Dense([-1, -1, -2]);
+        var eta2 = Vector<double>.Build.Dense([-1, -1,  2]);
+
+        double dm = NiTiTwinningCalculator.GetTwinningDislocation(K1, eta1, eta2, L, G, Gr);
+        Assert.True(dm > 0, $"Expected positive dm but got {dm}");
+    }
+
+    // ── NiTiTwinning integration smoke test ───────────────────────────────────
+
+    [Fact]
+    public void NiTiTwinningProducesExpectedTwinTypes()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var Lr_A = LatticeVectors.ReciprocalMatrix(L_A);
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var Lr_M = LatticeVectors.ReciprocalMatrix(L_M);
+        var (Cd, CiD, Cp, CiP) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var (_, U_AM, _, _, T_AM) = DefGradient.Compute(Cd, L_A, L_M);
+
+        var systems = NiTiTwinningCalculator.Compute(
+            U_AM, L_A, Lr_A, L_M, Lr_M, CiD, CiP, T_AM,
+            NiTiSymmetry.B2SymOps, NiTiSymmetry.B2RecSymOps,
+            NiTiSymmetry.B19pSymOps, NiTiSymmetry.B19pRecSymOps);
+
+        foreach (string tt in new[] { "100", "001", "Type I", "Type II", "20-1", "114", "112", "115", "111" })
+            Assert.True(systems.ContainsKey(tt), $"Missing twin type '{tt}'");
+    }
+
+    [Fact]
+    public void TwinSystem114HasNonZeroS()
+    {
+        var L_A = LatticeVectors.AsMatrix(new LatticeParameters("cubic", A: 3.015));
+        var Lr_A = LatticeVectors.ReciprocalMatrix(L_A);
+        var L_M = LatticeVectors.AsMatrix(new LatticeParameters(
+            "monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0));
+        var Lr_M = LatticeVectors.ReciprocalMatrix(L_M);
+        var (Cd, CiD, Cp, CiP) = LatticeCorrespondence.B19pB2LatticeCorrespondence();
+        var (_, U_AM, _, _, T_AM) = DefGradient.Compute(Cd, L_A, L_M);
+
+        var systems = NiTiTwinningCalculator.Compute(
+            U_AM, L_A, Lr_A, L_M, Lr_M, CiD, CiP, T_AM,
+            NiTiSymmetry.B2SymOps, NiTiSymmetry.B2RecSymOps,
+            NiTiSymmetry.B19pSymOps, NiTiSymmetry.B19pRecSymOps);
+
+        var ts114 = systems["114"];
+        Assert.True(ts114.S.Count > 0);
+        Assert.True(ts114.S[0] > 0, $"s[0] = {ts114.S[0]}");
+        Assert.True(ts114.N1_a.Count > 0);
+        Assert.True(ts114.A1_a.Count > 0);
+        Assert.True(ts114.C_a.Count > 0);
+    }
+
+    // ── TwinningService smoke test ─────────────────────────────────────────────
+
+    [Fact]
+    public void GenerateTwinParametersReturnsSameLengthAsInput()
+    {
+        var orientations = new List<IReadOnlyList<double>>
+        {
+            new double[] { 0.1, 0.5, 0.2 },
+            new double[] { 0.3, 0.8, 0.4 },
+            new double[] { 1.2, 0.3, 0.7 },
+        };
+        var result = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
+        Assert.Equal(3, result.LamellaOrientations.Count);
+        Assert.Equal(3, result.Normals.Count);
+        Assert.Equal(3, result.Propensities.Count);
+        Assert.Equal(3, result.VolumeFractions.Count);
+        Assert.Equal(3, result.Strains.Count);
+    }
+
+    [Fact]
+    public void GenerateTwinParametersCacheReturnsSameObject()
+    {
+        var orientations = new List<IReadOnlyList<double>> { new double[] { 0.1, 0.5, 0.2 } };
+        var r1 = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
+        var r2 = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
+        Assert.Same(r1, r2);
+    }
+
+    [Fact]
+    public void StrainDictionaryHasExpectedKeys()
+    {
+        var orientations = new List<IReadOnlyList<double>> { new double[] { 0.0, 0.0, 0.0 } };
+        var result = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
+        var strain = result.Strains[0];
+        foreach (var key in new[] { "xx", "yy", "zz", "xy", "yz", "zx" })
+            Assert.True(strain.ContainsKey(key), $"Missing strain key: {key}");
+    }
+
+    [Fact]
+    public void VolumeFractionsClampedToUnitInterval()
+    {
+        var orientations = new List<IReadOnlyList<double>> { new double[] { 0.1, 0.5, 0.2 } };
+        var result = TwinningService.GenerateTwinParameters(0.03, orientations, "StrainSymGLTwin");
+        foreach (double vf in result.VolumeFractions)
+            Assert.InRange(vf, 0.0, 1.0);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static void AssertMatrixApprox(Matrix<double> actual, Matrix<double> expected,
+        double tol = 1e-12)
+    {
+        for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 3; c++)
+            Assert.True(Math.Abs(actual[r, c] - expected[r, c]) <= tol,
+                $"M[{r},{c}]: expected {expected[r, c]}, got {actual[r, c]}");
+    }
+
+    private static EqualityComparer<double[]> ArrayEqualWithTol(double tol) =>
+        EqualityComparer<double[]>.Create(
+            (a, b) => a != null && b != null && a.Length == b.Length &&
+                      a.Zip(b, (x, y) => Math.Abs(x - y) <= tol).All(ok => ok),
+            obj => obj?.GetHashCode() ?? 0);
+}

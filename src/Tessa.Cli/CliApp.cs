@@ -1,0 +1,46 @@
+using Tessa.Cli.Commands;
+
+namespace Tessa.Cli;
+
+internal static class CliApp
+{
+    internal static int Run(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            PrintUsage();
+            return 2;
+        }
+
+        return args[0] switch
+        {
+            "run"             => RunCommand.Handle(args[1..]),
+            "validate-config" => ValidateConfigCommand.Handle(args[1..]),
+            "doctor"          => DoctorCommand.Handle(args[1..]),
+            "--help" or "-h" or "help" => Help(),
+            var cmd => Unknown(cmd),
+        };
+    }
+
+    private static int Help()  { PrintUsage(); return 0; }
+
+    private static int Unknown(string cmd)
+    {
+        Console.Error.WriteLine($"Unknown command '{cmd}'. Run 'tessa --help' for usage.");
+        return 2;
+    }
+
+    internal static void PrintUsage()
+    {
+        Console.WriteLine("tessa — NiTi shape-memory alloy simulation CLI");
+        Console.WriteLine();
+        Console.WriteLine("Usage: tessa <command> [options]");
+        Console.WriteLine();
+        Console.WriteLine("Commands:");
+        Console.WriteLine("  run              Validate config and execute the simulation pipeline.");
+        Console.WriteLine("  validate-config  Validate config only; no I/O side effects.");
+        Console.WriteLine("  doctor           Check environment and toolchain availability.");
+        Console.WriteLine();
+        Console.WriteLine("Run 'tessa <command> --help' for command-specific options.");
+    }
+}
