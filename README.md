@@ -40,6 +40,9 @@ table, charts, files, log) and hosts the grain-structure (input generation),
 orientation-sampling and regression tools. See
 [docs/desktop.md](docs/desktop.md).
 
+To build `Tessa.app`, a disk image and a standalone `tessa` command-line tool:
+`packaging/macos/package.sh` (see [docs/packaging.md](docs/packaging.md)).
+
 ## Commands
 
 ```
@@ -132,6 +135,7 @@ regression tests. See [docs/model-options.md](docs/model-options.md).
 | `src/Tessa.Infra` | Processes, logging, `.tess` I/O |
 | `src/Tessa.Cli` | The `tessa` command-line tool |
 | `src/Tessa.Desktop` | Desktop app (Avalonia, macOS-first) |
+| `packaging/macos/` | `package.sh` (app bundle, disk image, CLI archive), Info.plist, entitlements, icon |
 | `native/` | `tessa_voro` C library (CMake) and the vendored voro++ sources |
 | `tests/Tessa.UnitTests` | Unit tests |
 | `tests/Tessa.Desktop.Tests` | Desktop view models and headless rendering of every page |

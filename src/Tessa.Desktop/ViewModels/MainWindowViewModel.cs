@@ -169,6 +169,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (RepoLocator.FindRepoRoot() is { } root)
             Shell.Open(Path.Combine(root, "README.md"));
+        else if (File.Exists(Path.Combine(RepoLocator.BundledDocs, "README.md")))
+            Shell.Open(Path.Combine(RepoLocator.BundledDocs, "README.md"));
     }
 
     // ── Config documents ────────────────────────────────────────────────────

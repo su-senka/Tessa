@@ -203,7 +203,7 @@ public static class Pipeline
         Filesystem.WriteText(Path.Combine(neperDir, "feret_small"), FeretText.FormatIntervals(clipped, format));
 
         var layout = TwoScaleExport.Layout(cells, clipped.A, clipped.B);
-        TwoScaleExport.WriteInputs(layout, neperDir);
+        TwoScaleExport.WriteInputs(layout, neperDir, config.Model.ConsistentNeperExport);
         return layout;
     }
 

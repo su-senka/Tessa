@@ -11,7 +11,7 @@
           <Border Classes="row">
             <Grid ColumnDefinitions="160,*,Auto">
               <TextBlock Text="Data" VerticalAlignment="Center" />
-              <TextBox Grid.Column="1" Text="{Binding DataPath}" Watermark="CSV file with a header row"
+              <TextBox Grid.Column="1" Text="{Binding DataPath}" PlaceholderText="CSV file with a header row"
                        AutomationProperties.Name="Data file" />
               <Button Grid.Column="2" Content="Choose…" Margin="6,0,0,0" Click="OnChooseData" />
             </Grid>
@@ -28,7 +28,7 @@
                 <TextBlock Text="Compare with" />
                 <TextBlock Classes="subheadline secondary" Text="Optional nested model (F-test)" />
               </StackPanel>
-              <TextBox Grid.Column="1" Classes="mono" Text="{Binding CompareFormula}" Watermark="e.g. TSED ~ 0 + epsilon + I(epsilon^2)"
+              <TextBox Grid.Column="1" Classes="mono" Text="{Binding CompareFormula}" PlaceholderText="e.g. TSED ~ 0 + epsilon + I(epsilon^2)"
                        AutomationProperties.Name="Reduced model" />
             </Grid>
           </Border>

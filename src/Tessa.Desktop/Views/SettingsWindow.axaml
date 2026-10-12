@@ -61,7 +61,7 @@
       </Border>
       <TextBlock Classes="headline" Text="Neper executable" Margin="0,10,0,0" />
       <Grid ColumnDefinitions="*,Auto">
-        <TextBox Text="{Binding NeperPath}" Watermark="Found automatically (PATH or TESSA_NEPER)"
+        <TextBox Text="{Binding NeperPath}" PlaceholderText="Found automatically (PATH or TESSA_NEPER)"
                  AutomationProperties.Name="Neper executable" />
         <Button Grid.Column="1" Content="Choose…" Command="{Binding BrowseNeperCommand}" Margin="6,0,0,0" />
       </Grid>

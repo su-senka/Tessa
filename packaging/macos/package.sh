@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Builds the macOS distribution of Tessa into artifacts/package/<rid>/:
+#
+#   Tessa.app                          the desktop app (self-contained, no .NET install needed)
+#   Tessa-<version>-<rid>.dmg          disk image with Tessa.app and an Applications link
+#   tessa-<version>-<rid>.tar.gz       the command-line tool (tessa + libtessa_voro.dylib)
+#
+# Usage: packaging/macos/package.sh [--sign <identity>] [--notarize <keychain profile>]
+#                                   [--bundle-id <id>] [--no-dmg]
+#
+# Without --sign the app is signed ad hoc: it runs on this Mac, and elsewhere after
+# right-click → Open. With a "Developer ID Application" identity it is signed with the
+# hardened runtime; --notarize then submits the disk image with notarytool and staples it
+# (create the profile once with `xcrun notarytool store-credentials`).
+#
+# The native library is built for this Mac's architecture, so the package is too.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+here="$root/packaging/macos"
+identity=""
+notary_profile=""
+bundle_id="org.tessa.desktop"
+make_dmg=1
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sign) identity="$2"; shift 2 ;;
+    --notarize) notary_profile="$2"; shift 2 ;;
+    --bundle-id) bundle_id="$2"; shift 2 ;;
+    --no-dmg) make_dmg=0; shift ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+if [[ -n "$notary_profile" && -z "$identity" ]]; then
+  echo "--notarize needs --sign with a Developer ID identity." >&2
+  exit 2
+fi
+
+case "$(uname -m)" in
+  arm64) rid="osx-arm64" ;;
+  x86_64) rid="osx-x64" ;;
+  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+
+version="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' "$root/Directory.Build.props")"
+build="$(git -C "$root" rev-list --count HEAD 2>/dev/null || echo 0)"
+commit="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+out="$root/artifacts/package/$rid"
+app="$out/Tessa.app"
+
+echo "==> Tessa $version ($commit), $rid"
+rm -rf "$out"
+mkdir -p "$out"
+
+echo "==> Publishing"
+dotnet publish "$root/src/Tessa.Desktop" -c Release -r "$rid" --self-contained -o "$out/desktop" -v quiet -nologo
+dotnet publish "$root/src/Tessa.Cli" -c Release -r "$rid" --self-contained -p:PublishSingleFile=true \
+  -o "$out/cli" -v quiet -nologo
+for dir in "$out/desktop" "$out/cli"; do
+  [[ -f "$dir/libtessa_voro.dylib" ]] || { echo "libtessa_voro.dylib missing from $dir" >&2; exit 1; }
+done
+
+echo "==> Assembling Tessa.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp -R "$out/desktop/." "$app/Contents/MacOS/"
+rm -f "$app/Contents/MacOS/"*.pdb
+sed -e "s/@VERSION@/$version/g" -e "s/@BUILD@/$build/g" -e "s/@COMMIT@/$commit/g" \
+    -e "s/@BUNDLE_ID@/$bundle_id/g" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+plutil -lint "$app/Contents/Info.plist" > /dev/null
+[[ -f "$here/Tessa.icns" ]] || "$here/make-icon.sh"
+cp "$here/Tessa.icns" "$app/Contents/Resources/Tessa.icns"
+
+# The example run (copied to Application Support on first launch) and the documentation.
+example="$app/Contents/Resources/Example"
+mkdir -p "$example/examples" "$example/assets" "$app/Contents/Resources/Docs"
+rsync -a --exclude result --exclude .DS_Store "$root/examples/tiny" "$example/examples/"
+rsync -a --exclude .DS_Store "$root/assets/NiTi" "$example/assets/"
+cp "$root/README.md" "$app/Contents/Resources/Docs/"
+rsync -a --exclude .DS_Store "$root/docs" "$app/Contents/Resources/Docs/"
+
+echo "==> Signing"
+sign() {
+  if [[ -n "$identity" ]]; then
+    codesign --force --timestamp --options runtime --entitlements "$here/Tessa.entitlements" \
+      --sign "$identity" "$@"
+  else
+    codesign --force --sign - "$@"
+  fi
+}
+# Signatures can't cover extended attributes (Finder info, provenance), so drop them first.
+xattr -cr "$app"
+# Inside out: every file in Contents/MacOS (.NET keeps its managed assemblies next to the
+# executable, and codesign only seals the bundle when they are signed too), then the app.
+while IFS= read -r -d '' file; do
+  sign "$file"
+done < <(find "$app/Contents/MacOS" -type f ! -name Tessa -print0)
+sign "$app/Contents/MacOS/Tessa"
+sign "$app"
+codesign --verify --strict --deep "$app"
+
+cli="$out/tessa-$version-$rid"
+mkdir -p "$cli"
+cp "$out/cli/tessa" "$out/cli/libtessa_voro.dylib" "$cli/"
+for file in "$cli/tessa" "$cli/libtessa_voro.dylib"; do sign "$file"; done
+tar -czf "$cli.tar.gz" -C "$out" "$(basename "$cli")"
+
+if [[ $make_dmg -eq 1 ]]; then
+  echo "==> Disk image"
+  dmg="$out/Tessa-$version-$rid.dmg"
+  staging="$out/dmg"
+  mkdir -p "$staging"
+  cp -R "$app" "$staging/"
+  ln -s /Applications "$staging/Applications"
+  hdiutil create -quiet -volname "Tessa $version" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$dmg"
+  rm -rf "$staging"
+  if [[ -n "$identity" ]]; then codesign --force --timestamp --sign "$identity" "$dmg"; fi
+
+  if [[ -n "$notary_profile" ]]; then
+    echo "==> Notarizing"
+    xcrun notarytool submit "$dmg" --keychain-profile "$notary_profile" --wait
+    xcrun stapler staple "$dmg"
+  fi
+fi
+
+rm -rf "$out/desktop" "$out/cli" "$cli"
+echo "==> Done: $out"
+ls -1 "$out"

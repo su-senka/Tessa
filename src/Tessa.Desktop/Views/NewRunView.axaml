@@ -67,7 +67,7 @@
                             <!-- Editor by kind. -->
                             <Panel Grid.Column="1" VerticalAlignment="Center">
                               <TextBox Classes="number" Classes.invalid="{Binding HasError}" Text="{Binding Text}"
-                                       Watermark="{Binding Placeholder}" IsVisible="{Binding IsNumeric}"
+                                       PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsNumeric}"
                                        AutomationProperties.Name="{Binding Label}" />
                               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsPath}">
                                 <TextBox Width="300" Classes.invalid="{Binding HasError}" Text="{Binding Text}"
@@ -77,13 +77,13 @@
                                         CommandParameter="{Binding}" />
                               </StackPanel>
                               <TextBox Width="220" Classes.invalid="{Binding HasError}" Text="{Binding Text}"
-                                       Watermark="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
+                                       PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
                                        IsVisible="{Binding Kind, Converter={StaticResource EnumEquals}, ConverterParameter=NumberList}" />
                               <TextBox Width="120" Classes.invalid="{Binding HasError}" Text="{Binding Text}"
-                                       Watermark="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
+                                       PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
                                        IsVisible="{Binding Kind, Converter={StaticResource EnumEquals}, ConverterParameter=Vector}" />
                               <TextBox Width="220" Classes.invalid="{Binding HasError}" Text="{Binding Text}"
-                                       Watermark="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
+                                       PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}"
                                        IsVisible="{Binding Kind, Converter={StaticResource EnumEquals}, ConverterParameter=OptionalText}" />
                               <ToggleSwitch IsChecked="{Binding IsChecked}" OnContent="" OffContent=""
                                             AutomationProperties.Name="{Binding Label}"

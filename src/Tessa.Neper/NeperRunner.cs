@@ -16,16 +16,23 @@ public sealed class NeperProcessRunner(string executable, double? timeoutSeconds
         ProcessRunner.RunCommand([Executable, .. arguments], workingDirectory, timeoutSeconds, check: true);
 
     // Discovers Neper (TESSA_NEPER, then PATH) or throws with a clear message.
-    public static NeperProcessRunner Create(IReadOnlyDictionary<string, string>? env = null) =>
-        new(NeperExecutable.Discover(env)
+    public static NeperProcessRunner Create(
+        IReadOnlyDictionary<string, string>? env = null, IReadOnlyList<string>? wellKnownDirectories = null) =>
+        new(NeperExecutable.Discover(env, wellKnownDirectories)
             ?? throw new FileNotFoundException(
                 "Neper was not found. Install it (https://neper.info), put it on PATH or set TESSA_NEPER."));
 }
 
 public static class NeperExecutable
 {
-    // Discovery order: TESSA_NEPER env var → PATH.
-    public static string? Discover(IReadOnlyDictionary<string, string>? env = null)
+    // Where Homebrew installs Neper. Apps started from Finder don't inherit the shell's PATH,
+    // so these are tried after it.
+    public static IReadOnlyList<string> WellKnownDirectories { get; } =
+        OperatingSystem.IsMacOS() ? ["/opt/homebrew/bin", "/usr/local/bin"] : [];
+
+    // Discovery order: TESSA_NEPER env var → PATH → WellKnownDirectories.
+    public static string? Discover(
+        IReadOnlyDictionary<string, string>? env = null, IReadOnlyList<string>? wellKnownDirectories = null)
     {
         string? Get(string name) => env is null
             ? Environment.GetEnvironmentVariable(name)
@@ -35,7 +42,8 @@ public static class NeperExecutable
         if (!string.IsNullOrEmpty(explicitPath) && File.Exists(explicitPath))
             return explicitPath;
 
-        foreach (var dir in (Get("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        var path = (Get("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var dir in path.Concat(wellKnownDirectories ?? WellKnownDirectories))
         {
             var candidate = Path.Combine(dir, "neper");
             if (File.Exists(candidate))

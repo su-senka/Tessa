@@ -19,7 +19,7 @@ public sealed partial class NewRunViewModel : ObservableObject, IPage
         _settings = settings;
         Editor.Validated += (_, _) => UpdateInspector();
 
-        var initial = settings.Current.LastConfigPath is { } last && File.Exists(last) ? last : RepoLocator.ExampleConfig;
+        var initial = settings.Current.LastConfigPath is { } last && File.Exists(last) ? last : RepoLocator.ExampleConfig(settings.DataDirectory);
         if (initial is not null)
         {
             try { Editor.Load(initial); }
@@ -71,7 +71,7 @@ public sealed partial class NewRunViewModel : ObservableObject, IPage
             rows.Add(new InfoRow("Status", "Ready to run"));
             rows.Add(new InfoRow("Results", c.TargetPath));
             rows.Add(new InfoRow("Seed", c.Seed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Random (recorded in run.json)"));
-            rows.Add(new InfoRow("Model", c.Model.IsDefault ? "Reference model" : "Modified — see Model section"));
+            rows.Add(new InfoRow("Model", c.Model.IsReferenceModel ? "Reference model" : "Modified — see Model section"));
         }
         else
         {

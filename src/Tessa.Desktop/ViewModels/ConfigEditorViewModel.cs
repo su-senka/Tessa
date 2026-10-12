@@ -294,6 +294,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             F("model.random_streams", "Random numbers", FieldKind.Choice,
                 "One stream per grain places grains in parallel; a seed then gives a different realisation.",
                 [new("shared", "One stream (reference)"), new("per-grain", "One stream per grain")]),
+            F("model.consistent_neper_export", "Consistent Neper input", FieldKind.Toggle,
+                "Drop very narrow segments from both Neper files. The original export makes Neper crash on some grains."),
         ]));
         Sections.Add(new ConfigSection("Output", null,
         [

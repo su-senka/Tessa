@@ -12,7 +12,8 @@ results so far. Every run records its options in `run.json` (`model`, with
   "full_precision_geometry": false,
   "canonical_normal_sign": false,
   "placement_rules": "tessa",
-  "random_streams": "shared"
+  "random_streams": "shared",
+  "consistent_neper_export": false
 }
 ```
 
@@ -22,6 +23,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `full_precision_geometry` | `false` | Use full-precision Feret geometry instead of 6 significant digits. |
 | `canonical_normal_sign` | `false` | Give each grain's twinning normal a canonical sign. |
 | `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
+| `consistent_neper_export` | `false` | Keep the two Neper segment files consistent; the original export can crash Neper. |
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
 
 ## `exact_cell_volume` (S1)
@@ -93,6 +95,20 @@ This changes no physics, but a seed gives a different realisation than with `"sh
 the run is marked `is_reference_model: false`. It pays off mainly with the annealing solver:
 on a synthetic 8 000-grain tessellation (10 cores), placement takes 1.9 s with `"shared"` and
 0.3 s with `"per-grain"`; the deterministic solver needs well under 0.1 s either way.
+
+## `consistent_neper_export`
+
+The two-scale export writes, per grain, the widths of its gap and lamella segments
+(`lam_wid`) and one orientation per segment (`cell<i>`). The original code skips segments
+narrower than 0.001 in `lam_wid` but keeps their orientation in `cell<i>`. When the skipped
+segment is the last one, it also leaves a trailing `:`. Neper 4.10 crashes on such grains
+("You have discovered a bug in Neper!"). That happens regularly with realistic tessellations:
+3 of 218 grains in an 842-grain generated structure, but never in the 5-grain example.
+
+With `true`, a skipped segment is dropped from both files (a grain whose segments are all
+narrower keeps all of them). Only the Neper input files and `2scale.tess` change, not
+`results.json`, so the run still counts as the reference model (`is_reference_model`). The
+default reproduces the original files byte for byte (`TwoScaleExportTests`).
 
 ## Not available as options
 

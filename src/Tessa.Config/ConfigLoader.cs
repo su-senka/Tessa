@@ -356,7 +356,7 @@ public static class ConfigLoader
             var known = new[]
             {
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "placement_rules",
-                "random_streams",
+                "random_streams", "consistent_neper_export",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -403,6 +403,7 @@ public static class ConfigLoader
                 CanonicalNormalSign = Flag("canonical_normal_sign"),
                 PlacementRules = rules,
                 RandomStreams = streams,
+                ConsistentNeperExport = Flag("consistent_neper_export"),
             };
         }
 

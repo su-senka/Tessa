@@ -36,6 +36,9 @@ public sealed class SettingsStore
 
     public AppSettings Current { get; private set; }
 
+    // The folder holding the settings file; the app keeps its own data next to it.
+    public string DataDirectory => Path.GetDirectoryName(Path.GetFullPath(_path))!;
+
     public event EventHandler? Changed;
 
     public void Update(Func<AppSettings, AppSettings> change)

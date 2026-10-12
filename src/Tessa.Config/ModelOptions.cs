@@ -38,7 +38,15 @@ public sealed record ModelOptions
     // valid) realisation than with Shared.
     public RandomStreams RandomStreams { get; init; } = RandomStreams.Shared;
 
-    public bool IsDefault => this == Default;
+    // Neper export. The original code skips segments narrower than 0.001 in lam_wid but keeps
+    // their orientation in cell<i> (and a trailing ':' when the last segment is skipped);
+    // Neper 4.10 crashes on such grains. When set, a skipped segment is dropped from both
+    // files. Only the Neper input files change, not the simulation results.
+    public bool ConsistentNeperExport { get; init; }
+
+    // True when the options give the reference simulation results (results.json); the
+    // Neper export option doesn't affect them.
+    public bool IsReferenceModel => this with { ConsistentNeperExport = false } == Default;
 }
 
 public enum RandomStreams

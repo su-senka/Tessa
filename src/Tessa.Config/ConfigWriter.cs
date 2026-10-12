@@ -46,6 +46,7 @@ public static class ConfigWriter
         ["canonical_normal_sign"] = model.CanonicalNormalSign,
         ["placement_rules"] = ConfigLoader.PlacementRulesToString(model.PlacementRules),
         ["random_streams"] = ConfigLoader.RandomStreamsToString(model.RandomStreams),
+        ["consistent_neper_export"] = model.ConsistentNeperExport,
     };
 
     private static JsonArray Numbers(IEnumerable<double> values) =>

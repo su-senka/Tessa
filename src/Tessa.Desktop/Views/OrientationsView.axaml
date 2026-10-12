@@ -44,7 +44,7 @@
                 <TextBlock Classes="subheadline secondary" Text="Optional: average this orientation file instead of sampling." />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <TextBox Width="300" Text="{Binding InputPath}" Watermark="None" AutomationProperties.Name="Existing sample" />
+                <TextBox Width="300" Text="{Binding InputPath}" PlaceholderText="None" AutomationProperties.Name="Existing sample" />
                 <Button Content="Choose…" Click="OnChooseInput" />
               </StackPanel>
             </Grid>

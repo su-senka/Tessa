@@ -109,7 +109,7 @@ internal sealed class RunManifest
     private static JsonObject ModelJson(ModelOptions model)
     {
         var json = ConfigWriter.ModelToJson(model);
-        json["is_reference_model"] = model.IsDefault;
+        json["is_reference_model"] = model.IsReferenceModel;
         return json;
     }
 

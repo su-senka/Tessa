@@ -143,7 +143,24 @@ public class NeperTests : IDisposable
     public void DiscoverNeperSkipsEnvVarWhenFileAbsent()
     {
         var env = new Dictionary<string, string> { ["TESSA_NEPER"] = "/nonexistent/neper", ["PATH"] = "" };
-        Assert.Null(NeperExecutable.Discover(env));
+        Assert.Null(NeperExecutable.Discover(env, wellKnownDirectories: []));
+    }
+
+    [Fact]
+    public void DiscoverNeperFallsBackToWellKnownDirectories()
+    {
+        var dir = Directory.CreateTempSubdirectory("tessa-neper-").FullName;
+        try
+        {
+            var neper = Path.Combine(dir, "neper");
+            File.WriteAllText(neper, "");
+            var env = new Dictionary<string, string> { ["PATH"] = "/nonexistent" };
+            Assert.Equal(neper, NeperExecutable.Discover(env, wellKnownDirectories: [dir]));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
@@ -160,7 +177,7 @@ public class NeperTests : IDisposable
     public void CreateThrowsWhenNeperNotAvailable()
     {
         var env = new Dictionary<string, string> { ["PATH"] = "" };
-        Assert.Throws<FileNotFoundException>(() => NeperProcessRunner.Create(env));
+        Assert.Throws<FileNotFoundException>(() => NeperProcessRunner.Create(env, wellKnownDirectories: []));
     }
 
     // ---- helpers ----

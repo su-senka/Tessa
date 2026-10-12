@@ -179,7 +179,7 @@ public class ConfigTests
     public void ModelDefaultsToReferenceModel()
     {
         var cfg = ConfigLoader.LoadConfig(TinyConfigPath());
-        Assert.True(cfg.Model.IsDefault);
+        Assert.True(cfg.Model.IsReferenceModel);
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class ConfigTests
         cfg["model"] = System.Text.Json.JsonDocument.Parse("""
             { "exact_cell_volume": true, "full_precision_geometry": true,
               "canonical_normal_sign": true, "placement_rules": "lamella-2.2",
-              "random_streams": "per-grain" }
+              "random_streams": "per-grain", "consistent_neper_export": true }
             """).RootElement.Clone();
         var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
         Assert.True(model.ExactCellVolume);
@@ -197,7 +197,16 @@ public class ConfigTests
         Assert.True(model.CanonicalNormalSign);
         Assert.Equal(PlacementRules.Lamella22, model.PlacementRules);
         Assert.Equal(RandomStreams.PerGrain, model.RandomStreams);
-        Assert.False(model.IsDefault);
+        Assert.True(model.ConsistentNeperExport);
+        Assert.False(model.IsReferenceModel);
+    }
+
+    // The Neper export option doesn't change the simulation results.
+    [Fact]
+    public void ConsistentNeperExportKeepsTheReferenceModel()
+    {
+        Assert.True(new ModelOptions { ConsistentNeperExport = true }.IsReferenceModel);
+        Assert.False(new ModelOptions { ConsistentNeperExport = true, CanonicalNormalSign = true }.IsReferenceModel);
     }
 
     [Theory]

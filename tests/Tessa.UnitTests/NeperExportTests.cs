@@ -66,6 +66,39 @@ public class NeperExportTests
         Assert.Equal([1], layout.Cells.Select(c => c.Cid));
     }
 
+    // A grain whose last segment is narrower than 0.001: the original writes "w1:w2:" to
+    // lam_wid but three orientations to cell1 (Neper 4.10 crashes on it); the consistent
+    // export drops the narrow segment from both.
+    [Theory]
+    [InlineData(false, true, 3)]
+    [InlineData(true, false, 2)]
+    public void NarrowSegmentsAreSkipped(bool consistent, bool trailingColon, int orientations)
+    {
+        var cell = new Cell(
+            cid: 1, generator: [0.5, 0.5, 0.5], radius: 0, a: 0.25, b: 1.25, volumeFraction: 0,
+            twinningNormal: [0, 0, 1], twinningPropensity: 0, volumeFunction: [0.0, 1.0])
+        {
+            Orientation = [0.1, 0.2, 0.3],
+            LamellaOrientation = [1.1, 1.2, 1.3],
+            // Segments 0.4 (gap), 0.5995 (lamella), 0.0005 (gap).
+            Lamellae = [new Lamella(Center: 0.94975, Width: 0.29975, Volume: 0)],
+        };
+        var layout = TwoScaleExport.Layout([cell], [0.25], [1.25]);
+        var dir = Directory.CreateTempSubdirectory("tessa-neper-export-").FullName;
+        try
+        {
+            TwoScaleExport.WriteInputs(layout, dir, consistent);
+            var lamWid = File.ReadAllText(Path.Combine(dir, "lam_wid"));
+            Assert.Equal(trailingColon, lamWid.EndsWith(":\n", StringComparison.Ordinal));
+            Assert.Equal(2, lamWid.Trim().Split(' ')[1].Split(':', StringSplitOptions.RemoveEmptyEntries).Length);
+            Assert.Equal(orientations, File.ReadAllLines(Path.Combine(dir, "cell1")).Length);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     private sealed class ToleranceComparer(double tolerance) : IEqualityComparer<double>
     {
         public bool Equals(double x, double y) => Math.Abs(x - y) <= tolerance;

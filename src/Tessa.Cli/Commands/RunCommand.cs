@@ -71,7 +71,7 @@ internal static class RunCommand
                 Console.WriteLine($"  - {notice}");
         }
 
-        if (!config.Model.IsDefault)
+        if (!config.Model.IsReferenceModel)
             Console.WriteLine("Model options differ from the reference model; see run.json.");
 
         // Ctrl+C stops the run between steps instead of killing the process.

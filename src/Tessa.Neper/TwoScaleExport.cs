@@ -71,7 +71,11 @@ public static class TwoScaleExport
     // Writes the Neper input files into `directory` (write_auxiliary_files and
     // write_additional_files_for_neper): seed, weight, ori, ori2, lam_pos, small_normals,
     // cell<i> and lam_wid.
-    public static void WriteInputs(TwoScaleLayout layout, string directory)
+    //
+    // consistentSegments (ModelOptions.ConsistentNeperExport): drop a skipped narrow segment
+    // from cell<i> as well, so both files list the same segments. Otherwise the files match
+    // the original code byte for byte.
+    public static void WriteInputs(TwoScaleLayout layout, string directory, bool consistentSegments = false)
     {
         Directory.CreateDirectory(directory);
         var cells = layout.Cells;
@@ -90,7 +94,8 @@ public static class TwoScaleExport
         Parallel.For(0, cells.Count, i =>
         {
             var cell = cells[i];
-            Write(directory, $"cell{i + 1}", layout.Segments[i].Select(s =>
+            var segments = consistentSegments ? KeptSegments(layout.Segments[i]) : layout.Segments[i];
+            Write(directory, $"cell{i + 1}", segments.Select(s =>
             {
                 var o = s.IsLamella ? cell.LamellaOrientation : cell.Orientation;
                 return $"{R(o[0])} {R(o[1])} {R(o[2])}\n";
@@ -102,8 +107,16 @@ public static class TwoScaleExport
         // leaves a trailing ':' and cell<i> keeps a line for every segment.)
         Write(directory, "lam_wid", cells.Select((_, i) =>
         {
-            var segments = layout.Segments[i];
             var sb = new StringBuilder().Append(i + 1).Append(' ');
+            if (consistentSegments)
+            {
+                var kept = KeptSegments(layout.Segments[i]);
+                sb.AppendJoin(':', kept.Select(s => R(s.Length)));
+                if (kept.Count == 1) sb.Append(":0");
+                return sb.Append('\n').ToString();
+            }
+
+            var segments = layout.Segments[i];
             if (segments.Count == 1)
             {
                 sb.Append(R(segments[0].Length)).Append(":0");
@@ -119,6 +132,15 @@ public static class TwoScaleExport
             }
             return sb.Append('\n').ToString();
         }));
+    }
+
+    // The segments written with consistentSegments: all of a single-segment grain; otherwise
+    // those at least MinimumSegmentWidth wide (all of them if none is).
+    private static IReadOnlyList<Segment> KeptSegments(IReadOnlyList<Segment> segments)
+    {
+        if (segments.Count == 1) return segments;
+        var kept = segments.Where(s => s.Length >= MinimumSegmentWidth).ToList();
+        return kept.Count > 0 ? kept : segments;
     }
 
     // create_first_tessellation(): the grain tessellation, from the grains' generators,
