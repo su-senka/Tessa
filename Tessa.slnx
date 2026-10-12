@@ -8,7 +8,7 @@
   <Folder Name="/src/">
     <Project Path="src/Tessa.Cli/Tessa.Cli.csproj" />
     <Project Path="src/Tessa.Config/Tessa.Config.csproj" />
-    <Project Path="src/Tessa.CppIntegration/Tessa.CppIntegration.csproj" />
+    <Project Path="src/Tessa.Voronoi/Tessa.Voronoi.csproj" />
     <Project Path="src/Tessa.Crystallography/Tessa.Crystallography.csproj" />
     <Project Path="src/Tessa.Desktop/Tessa.Desktop.csproj" />
     <Project Path="src/Tessa.Infra/Tessa.Infra.csproj" />

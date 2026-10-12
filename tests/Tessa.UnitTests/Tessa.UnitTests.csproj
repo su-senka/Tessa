@@ -3,7 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tessa.Config\Tessa.Config.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Infra\Tessa.Infra.csproj" />
-    <ProjectReference Include="..\..\src\Tessa.CppIntegration\Tessa.CppIntegration.csproj" />
+    <ProjectReference Include="..\..\src\Tessa.Voronoi\Tessa.Voronoi.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Solver\Tessa.Solver.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Crystallography\Tessa.Crystallography.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Runner\Tessa.Runner.csproj" />

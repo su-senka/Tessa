@@ -1,5 +1,5 @@
-using Tessa.CppIntegration;
 using Tessa.Infra;
+using Tessa.Voronoi;
 
 namespace Tessa.Cli.Commands;
 
@@ -15,44 +15,13 @@ internal static class DoctorCommand
             return 0;
         }
 
-        var projectRoot = ArgParser.GetString(flags, "--project-root")
-            ?? Environment.CurrentDirectory;
-        bool build = ArgParser.HasFlag(flags, "--build");
-
-        var checks = RunChecks(projectRoot);
-        bool feretMissing = false;
-
         int errorCount = 0;
-        int warnCount  = 0;
-        foreach (var check in checks)
+        int warnCount = 0;
+        foreach (var check in RunChecks())
         {
             Console.WriteLine($"[{check.Status.ToUpperInvariant(),-5}] {check.Name}: {check.Detail}");
             if (check.Status == "error") errorCount++;
             else if (check.Status == "warn") warnCount++;
-
-            if (check.Name.StartsWith("cpp:binary:") && check.Status == "warn")
-                feretMissing = true;
-        }
-
-        if (feretMissing && build)
-        {
-            Console.WriteLine();
-            Console.WriteLine("Feret binaries not found — attempting build...");
-            try
-            {
-                FeretBuilder.BuildFeretTools(projectRoot);
-                Console.WriteLine("[OK   ] cpp:build: Feret binaries built successfully.");
-            }
-            catch (CppBuildException ex)
-            {
-                Console.Error.WriteLine($"[ERROR] cpp:build: {ex.Message}");
-                errorCount++;
-            }
-        }
-        else if (feretMissing)
-        {
-            Console.WriteLine();
-            Console.WriteLine("Feret binaries not found. Run 'tessa doctor --build' to build them.");
         }
 
         Console.WriteLine();
@@ -61,43 +30,43 @@ internal static class DoctorCommand
         return errorCount > 0 ? 1 : 0;
     }
 
-    // Returns all environment and toolchain checks. Exposed internally for testing.
-    internal static IReadOnlyList<DoctorCheck> RunChecks(string projectRoot)
+    // Returns all environment checks. Exposed internally for testing.
+    internal static IReadOnlyList<DoctorCheck> RunChecks()
     {
         var checks = new List<DoctorCheck>();
 
-        // .NET runtime version (replaces Python version check from Python source).
         var dotnetVersion = Environment.Version;
         checks.Add(new("dotnet", "ok", $"{dotnetVersion.Major}.{dotnetVersion.Minor}.{dotnetVersion.Build}"));
+        checks.Add(dotnetVersion.Major < 10
+            ? new("dotnet-compat", "error", "requires .NET >= 10")
+            : new("dotnet-compat", "ok", "meets minimum version >= 10"));
 
-        if (dotnetVersion.Major < 10)
-            checks.Add(new("dotnet-compat", "error", "requires .NET >= 10"));
-        else
-            checks.Add(new("dotnet-compat", "ok", "meets minimum version >= 10"));
+        checks.Add(NativeLibraryCheck());
 
-        // Neper.
         var neperPath = NeperTessellationProvider.DiscoverNeperExecutable();
         checks.Add(neperPath is not null
-            ? new("tool:neper", "ok",   $"found at {neperPath}")
+            ? new("tool:neper", "ok", $"found at {neperPath}")
             : new("tool:neper", "warn", "not found in PATH or TESSA_NEPER"));
 
-        // Compilers (voro++ itself is vendored and compiled into the Feret tools).
-        foreach (var tool in new[] { "clang++", "g++" })
-            checks.Add(ToolCheck(tool));
-
-        // Feret build readiness (CMakeLists, sources, binaries, cmake, compiler).
-        foreach (var c in FeretBuilder.CheckFeretBuildReadiness(projectRoot))
-            checks.Add(new(c.Name, c.Status, c.Detail));
+        var cmake = Which("cmake");
+        checks.Add(cmake is not null
+            ? new("tool:cmake", "ok", $"found at {cmake}")
+            : new("tool:cmake", "warn", "not found in PATH; needed to build the native library from source"));
 
         return checks;
     }
 
-    private static DoctorCheck ToolCheck(string name)
+    private static DoctorCheck NativeLibraryCheck()
     {
-        var path = Which(name);
-        return path is not null
-            ? new($"tool:{name}", "ok",   $"found at {path}")
-            : new($"tool:{name}", "warn", "not found in PATH");
+        try
+        {
+            int version = FeretGeometry.EnsureNativeLibrary();
+            return new("native:tessa_voro", "ok", $"loaded (ABI version {version})");
+        }
+        catch (GeometryException ex)
+        {
+            return new("native:tessa_voro", "error", ex.Message);
+        }
     }
 
     private static string? Which(string name)
@@ -114,11 +83,9 @@ internal static class DoctorCommand
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Usage: tessa doctor [options]");
+        Console.WriteLine("Usage: tessa doctor");
         Console.WriteLine();
-        Console.WriteLine("Options:");
-        Console.WriteLine("  --project-root <path>  Root of the Tessa project (default: current directory).");
-        Console.WriteLine("  --build                Attempt to build missing Feret binaries via CMake.");
+        Console.WriteLine("Checks the .NET runtime, the Tessa native library (voro++), Neper and CMake.");
     }
 }
 

@@ -13,10 +13,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+#include <stdexcept>
 
 #include "config.hh"
 
 namespace voro {
+
+#ifdef VOROPP_THROW_ON_FATAL
+/** \brief Exception raised instead of exiting when VOROPP_THROW_ON_FATAL is set (Tessa patch). */
+class voro_fatal : public std::runtime_error {
+	public:
+		const int status;
+		voro_fatal(const char *p,int status_) : std::runtime_error(p), status(status_) {}
+};
+#endif
 
 /** \brief Function for printing fatal error messages and exiting.
  *
@@ -24,8 +34,14 @@ namespace voro {
  * \param[in] p a pointer to the message to print.
  * \param[in] status the status code to return with. */
 inline void voro_fatal_error(const char *p,int status) {
+#ifdef VOROPP_THROW_ON_FATAL
+	// Tessa patch: when voro++ is embedded in a library, report fatal errors as
+	// exceptions instead of terminating the host process.
+	throw voro_fatal(p,status);
+#else
 	fprintf(stderr,"voro++: %s\n",p);
 	exit(status);
+#endif
 }
 
 /** \brief Prints a vector of positions.

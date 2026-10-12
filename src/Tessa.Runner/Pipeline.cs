@@ -3,17 +3,19 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Tessa.Config;
-using Tessa.CppIntegration;
 using Tessa.Crystallography;
 using Tessa.Infra;
 using Tessa.Solver;
+using Tessa.Voronoi;
 
 namespace Tessa.Runner;
 
 public static class Pipeline
 {
-    // Number of sample points per cell in the volume-function file produced by Feret.
-    // Mirrors FERET_PARTITION_NUMBER in the Python source.
+    // Number of volume-function samples per cell the model uses. voro++ produces
+    // FeretGeometry.DefaultSamples + 1 = 101 values (k = 0..100); like the original code
+    // (FERET_PARTITION_NUMBER), the model keeps the first 100, so a cell's "volume" is the
+    // sample at k = 99.
     private const int FeretPartitionNumber = 100;
 
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
@@ -48,7 +50,7 @@ public static class Pipeline
             config.Strain,
             msg => RunnerLog.Stage(logger, msg));
 
-        var normalsPath = WriteIndexedRows(
+        WriteIndexedRows(
             Path.Combine(dataDir, "normals"),
             twinning.Normals);
         WriteIndexedRows(
@@ -58,18 +60,20 @@ public static class Pipeline
             Path.Combine(dataDir, "propensities"),
             twinning.Propensities.Select(v => (IReadOnlyList<double>)new[] { v }).ToList());
 
-        var feretPath = Path.Combine(dataDir, "feret");
-        var volumeFunctionPath = Path.Combine(dataDir, "volume_function");
+        // Feret intervals and volume functions along each grain's twinning normal (voro++).
+        // The model has always used these values rounded to 6 significant digits, as written
+        // by the former Feret tool; the files below are byte-identical to its output.
+        var feret = FeretGeometry
+            .Compute(generators, radii, twinning.Normals)
+            .RoundedToLegacyPrecision();
+        Filesystem.WriteText(Path.Combine(dataDir, "feret"), LegacyText.FormatIntervals(feret));
+        Filesystem.WriteText(Path.Combine(dataDir, "volume_function"), LegacyText.FormatVolumeFunctions(feret));
 
-        // Decision #5: Feret failures surface as exceptions — no silent fallback.
-        FeretRunner.RunFeret(
-            binary: "Feret",
-            args: [config.TessellationPath, normalsPath, volumeFunctionPath, feretPath],
-            workingDirectory: workspace.WorkspaceDir,
-            projectRoot: projectRoot);
-
-        var (aValues, bValues) = ReadFeret(feretPath);
-        var volumeFunctions = ReadVolumeFunction(volumeFunctionPath, generators.Count);
+        var aValues = feret.A;
+        var bValues = feret.B;
+        var volumeFunctions = feret.VolumeFunctions!
+            .Select(row => row[..FeretPartitionNumber])
+            .ToList();
 
         var cells = BuildCells(
             config, generators, radii, innerCells, orientations, twinning,
@@ -119,7 +123,7 @@ public static class Pipeline
                 $"solver_backend={backendLabel}",
                 $"solver_status={solverResult.Status}",
                 $"solver_details={solverResult.Details}",
-                $"feret_source=cpp",
+                $"feret_source=libtessa_voro",
                 $"neper_source=neper",
                 $"results_file={resultsPath}",
                 $"dotnet_version={Environment.Version}",

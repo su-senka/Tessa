@@ -9,7 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Tessa.Config\Tessa.Config.csproj" />
     <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
-    <ProjectReference Include="..\Tessa.CppIntegration\Tessa.CppIntegration.csproj" />
+    <ProjectReference Include="..\Tessa.Voronoi\Tessa.Voronoi.csproj" />
     <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />
   </ItemGroup>
 

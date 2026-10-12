@@ -6,7 +6,7 @@ orientation, predicts the twinned volume fraction for a given macroscopic strain
 twin lamellae inside the grain to match that fraction.
 
 It is written in C# (.NET 10). Grain geometry is computed with [voro++](https://math.lbl.gov/voro++/)
-through small native tools in `native/cpp`.
+through a small native library (`native/`, called via P/Invoke) that `dotnet build` compiles with CMake.
 
 ## Quick start
 
@@ -26,14 +26,13 @@ Outputs go to `examples/tiny/result/first-release/`; see `examples/tiny/README.m
 tessa run --config <path> [--seed <n>] [--run-id <id>] [--run-workdir-policy runs_subdir|target_subdir]
           [--solver-backend deterministic|annealing]
 tessa validate-config --config <path>
-tessa doctor [--build] [--project-root <path>]
+tessa doctor
 ```
 
 - `validate-config` checks config keys, types and paths without running anything.
 - `run` validates the config, applies the command-line overrides and runs the pipeline.
   Runs are reproducible: the same config and `--seed` give bit-identical results.
-- `doctor` reports whether Neper, a C++ toolchain and the Feret tools are available.
-  `--build` compiles the Feret tools from source with CMake.
+- `doctor` checks the .NET runtime, the native voro++ library, Neper and CMake.
 
 Each run creates a workspace under `target_path`:
 
@@ -48,10 +47,11 @@ Each run creates a workspace under `target_path`:
 | `src/Tessa.Solver` | Lamella placement: deterministic (Matérn hard-core + width search) and simulated annealing |
 | `src/Tessa.Runner` | Pipeline orchestration and file formats |
 | `src/Tessa.Config` | JSON config loading and validation |
-| `src/Tessa.CppIntegration`, `src/Tessa.Infra` | Native tool discovery and build, processes, logging, `.tess` I/O |
+| `src/Tessa.Voronoi` | Feret intervals and volume functions via the native voro++ library |
+| `src/Tessa.Infra` | Processes, logging, `.tess` I/O |
 | `src/Tessa.Cli` | The `tessa` command-line tool |
 | `src/Tessa.Desktop` | Avalonia desktop app (early) |
-| `native/cpp` | Feret tools (C++, voro++) and the vendored voro++ sources |
+| `native/` | `tessa_voro` C library (CMake) and the vendored voro++ sources |
 | `tests/Tessa.UnitTests` | Unit tests |
 | `tests/Tessa.RegressionTests` | Approved-output snapshots, end-to-end and native-tool checks, legacy parity |
 
@@ -67,8 +67,9 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
 
 ## External dependencies
 
-- **Feret tools** — pre-built macOS arm64 binaries are in `native/cpp/bin/`. On other platforms,
-  build them with `tessa doctor --build` (needs CMake ≥ 3.14 and a C++17 compiler).
+- **CMake ≥ 3.16 and a C++17 compiler** — `dotnet build` uses them to build `libtessa_voro`
+  into `artifacts/native/` and copies it next to each app. Set `TESSA_NATIVE_LIB` to load a
+  library from elsewhere.
 - **[Neper](https://neper.info/)** — must be on `PATH` (or set `TESSA_NEPER`); the run fails if
   it is missing.
 
@@ -79,9 +80,10 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
 
 ## Third-party components
 
-`native/cpp/third_party/voro` (voro++) is vendored. Upstream attribution: Chris H. Rycroft /
+`native/third_party/voro` (voro++) is vendored, with one guarded patch in `common.hh`
+(`VOROPP_THROW_ON_FATAL`: fatal errors throw instead of exiting the host process). Upstream attribution: Chris H. Rycroft /
 Lawrence Berkeley National Laboratory. Its BSD-3-Clause-style license is preserved at
-`native/cpp/third_party/voro/src/README`.
+`native/third_party/voro/src/README`.
 
 ## Prior version
 

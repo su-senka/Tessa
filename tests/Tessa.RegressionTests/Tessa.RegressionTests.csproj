@@ -1,15 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="Xunit.SkippableFact" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\src\Tessa.Config\Tessa.Config.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Infra\Tessa.Infra.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Solver\Tessa.Solver.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Crystallography\Tessa.Crystallography.csproj" />
     <ProjectReference Include="..\..\src\Tessa.Runner\Tessa.Runner.csproj" />
+    <ProjectReference Include="..\..\src\Tessa.Voronoi\Tessa.Voronoi.csproj" />
   </ItemGroup>
 
 </Project>

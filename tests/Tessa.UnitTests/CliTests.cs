@@ -167,29 +167,24 @@ public class CliTests
     // ── DoctorCommand ─────────────────────────────────────────────────────
 
     [Fact]
-    public void DoctorCommand_MissingProjectRoot_EmitsChecks()
+    public void DoctorCommand_EmitsAllChecks()
     {
-        // Use a temp dir so Feret binary checks produce warn rather than erroring.
-        var tmp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tmp);
-        try
-        {
-            var checks = DoctorCommand.RunChecks(tmp);
-            Assert.NotEmpty(checks);
-            Assert.Contains(checks, c => c.Name == "dotnet");
-            Assert.Contains(checks, c => c.Name == "dotnet-compat");
-            Assert.Contains(checks, c => c.Name == "tool:neper");
-        }
-        finally
-        {
-            Directory.Delete(tmp, recursive: true);
-        }
+        var checks = DoctorCommand.RunChecks();
+        foreach (var name in new[] { "dotnet", "dotnet-compat", "native:tessa_voro", "tool:neper", "tool:cmake" })
+            Assert.Contains(checks, c => c.Name == name);
+    }
+
+    [Fact]
+    public void DoctorCommand_NativeLibraryIsLoaded()
+    {
+        var check = DoctorCommand.RunChecks().First(c => c.Name == "native:tessa_voro");
+        Assert.Equal("ok", check.Status);
     }
 
     [Fact]
     public void DoctorCommand_DotNetVersionCheck_IsOk()
     {
-        var checks = DoctorCommand.RunChecks(Environment.CurrentDirectory);
+        var checks = DoctorCommand.RunChecks();
 
         var dotnetCheck = checks.First(c => c.Name == "dotnet");
         Assert.Equal("ok", dotnetCheck.Status);

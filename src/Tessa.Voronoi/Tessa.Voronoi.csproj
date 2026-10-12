@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!--
+    Native library: native/ is built with CMake into artifacts/native/ and copied next to
+    every app and test that references this project. It is always built in Release with
+    pinned flags (see native/CMakeLists.txt), independent of the .NET configuration,
+    because the regression tests pin its numerical output.
+
+    Properties:
+      TessaCMake             path to cmake (default: cmake on PATH)
+      TessaSkipNativeBuild   true to skip CMake, e.g. when the library is provided elsewhere
+                             (point TESSA_NATIVE_LIB at it at run time)
+  -->
+  <PropertyGroup>
+    <TessaRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</TessaRepoRoot>
+    <TessaNativeSourceDir>$(TessaRepoRoot)native</TessaNativeSourceDir>
+    <TessaNativeBuildDir>$(TessaRepoRoot)artifacts/native</TessaNativeBuildDir>
+    <TessaCMake Condition="'$(TessaCMake)' == ''">cmake</TessaCMake>
+    <TessaNativeLibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libtessa_voro.dylib</TessaNativeLibName>
+    <TessaNativeLibName Condition="$([MSBuild]::IsOSPlatform('Linux'))">libtessa_voro.so</TessaNativeLibName>
+    <TessaNativeLibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">tessa_voro.dll</TessaNativeLibName>
+    <TessaNativeLibPath>$(TessaNativeBuildDir)/$(TessaNativeLibName)</TessaNativeLibPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TessaNativeSource Include="$(TessaNativeSourceDir)/CMakeLists.txt" />
+    <TessaNativeSource Include="$(TessaNativeSourceDir)/tessa_voro/**/*.h;$(TessaNativeSourceDir)/tessa_voro/**/*.cpp" />
+    <TessaNativeSource Include="$(TessaNativeSourceDir)/third_party/voro/src/*.cc;$(TessaNativeSourceDir)/third_party/voro/src/*.hh" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TessaSkipNativeBuild)' != 'true'">
+    <None Include="$(TessaNativeLibPath)" Link="$(TessaNativeLibName)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="BuildTessaNative"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(TessaSkipNativeBuild)' != 'true'"
+          Inputs="@(TessaNativeSource)"
+          Outputs="$(TessaNativeLibPath)">
+    <Exec Command="&quot;$(TessaCMake)&quot; --version" StandardOutputImportance="low" ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="_TessaCMakeExit" />
+    </Exec>
+    <Error Condition="'$(_TessaCMakeExit)' != '0'"
+           Text="CMake (3.16 or newer) is required to build the Tessa native library (native/). Install it, put it on PATH or pass -p:TessaCMake=/path/to/cmake." />
+
+    <Exec Command="&quot;$(TessaCMake)&quot; -S &quot;$(TessaNativeSourceDir)&quot; -B &quot;$(TessaNativeBuildDir)&quot; -DCMAKE_BUILD_TYPE=Release" StandardOutputImportance="low" />
+    <Exec Command="&quot;$(TessaCMake)&quot; --build &quot;$(TessaNativeBuildDir)&quot; --config Release --parallel" StandardOutputImportance="low" />
+    <!-- CMake may skip relinking; keep MSBuild's incremental check satisfied. -->
+    <Touch Files="$(TessaNativeLibPath)" />
+  </Target>
+
+</Project>

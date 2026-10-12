@@ -8,17 +8,15 @@ using Tessa.Solver;
 
 namespace Tessa.RegressionTests;
 
-// Runs the real pipeline (twinning → native Feret → solver → results.json) on the tiny
+// Runs the real pipeline (twinning → voro++ Feret geometry → solver → results.json) on the tiny
 // example and compares results.json with the output recorded when the C# port was
 // validated against the legacy Python code (Fixtures/parity/csharp_seed42_tiny.json).
 // Neper is replaced by a stub: its current output does not depend on the simulation.
 public class EndToEndTests
 {
-    [SkippableFact]
+    [Fact]
     public void TinyExampleSeed42ReproducesRecordedResults()
     {
-        NativeTools.RequireFeret();
-
         var config = ConfigLoader.LoadConfig(Path.Combine(RepoPaths.Root, "examples", "tiny", "config.json"));
         var target = Directory.CreateTempSubdirectory("tessa-e2e-").FullName;
         try

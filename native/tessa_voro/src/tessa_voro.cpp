@@ -1,0 +1,220 @@
+// tessa_voro — voro++ computations behind the C interface in tessa_voro.h.
+//
+// The numerics are carried over unchanged from the former Feret / Feret_tiny command-line
+// tools (feret_full.cpp, feret_bounded.cpp, feret_common.hpp), so the doubles produced here
+// are bit-identical to what those tools computed before printing them.
+
+#include "tessa_voro.h"
+
+#include "voro++.hh"
+
+#include <cmath>
+#include <exception>
+#include <string>
+#include <vector>
+
+namespace {
+
+struct point { double x, y, z; };
+
+thread_local std::string last_error;
+
+int fail(int code, std::string message) {
+    last_error = std::move(message);
+    return code;
+}
+
+// Parameter t such that a + t*b is the point on the line { a + t*b } closest to p.
+inline double closest_point_on_line(point a, point b, point p) {
+    double apx = p.x - a.x;
+    double apy = p.y - a.y;
+    double apz = p.z - a.z;
+
+    double s2 = b.x * b.x + b.y * b.y + b.z * b.z;
+    double s1 = apx * b.x + apy * b.y + apz * b.z;
+
+    return s1 / s2;
+}
+
+int validate(int n, const double *xyz, const double *radii, const double *normals,
+             double delta, const double *a, const double *b, const double *cell_volume) {
+    if (n <= 0) return fail(TESSA_VORO_INVALID_ARGUMENT, "n must be positive");
+    if (!xyz || !radii || !normals || !a || !b || !cell_volume)
+        return fail(TESSA_VORO_INVALID_ARGUMENT, "required array argument is null");
+    if (!(delta >= 0.0)) return fail(TESSA_VORO_INVALID_ARGUMENT, "delta must be >= 0");
+    return TESSA_VORO_OK;
+}
+
+int load_normals(int n, const double *raw, std::vector<point> &normals) {
+    normals.resize(n);
+    for (int i = 0; i < n; i++) {
+        double xx = raw[3 * i], yy = raw[3 * i + 1], zz = raw[3 * i + 2];
+        double rr = std::sqrt(xx * xx + yy * yy + zz * zz);
+        if (!(rr > 0.0))
+            return fail(TESSA_VORO_INVALID_ARGUMENT,
+                        "zero-length normal for generator " + std::to_string(i + 1));
+        normals[i] = {xx / rr, yy / rr, zz / rr};
+    }
+    return TESSA_VORO_OK;
+}
+
+// Builds the Laguerre container exactly like the former tools did with
+// pre_container_poly::import, with generator i inserted as particle i + 1.
+struct laguerre {
+    voro::container_poly *container = nullptr;
+    ~laguerre() { delete container; }
+
+    int build(int n, const double *xyz, const double *radii, double delta) {
+        const bool periodic = false;
+        voro::pre_container_poly pre(-delta, 1 + delta, -delta, 1 + delta, -delta, 1 + delta,
+                                     periodic, periodic, periodic);
+        for (int i = 0; i < n; i++)
+            pre.put(i + 1, xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2], radii[i]);
+
+        int nx, ny, nz;
+        pre.guess_optimal(nx, ny, nz);
+        container = new voro::container_poly(-delta, 1 + delta, -delta, 1 + delta, -delta, 1 + delta,
+                                             nx, ny, nz, periodic, periodic, periodic, 8);
+        pre.setup(*container);
+
+        int stored = container->total_particles();
+        if (stored != n)
+            return fail(TESSA_VORO_GENERATOR_MISMATCH,
+                        std::to_string(n - stored) + " of " + std::to_string(n) +
+                        " generators lie outside the box [-delta, 1 + delta]^3");
+        return TESSA_VORO_OK;
+    }
+};
+
+// Feret interval [a, b] and exact volume of every computable cell.
+void compute_line_segments(voro::container_poly &con, const std::vector<point> &normals,
+                           const double *xyz, double *a, double *b, double *cell_volume) {
+    voro::voronoicell_neighbor c;
+    std::vector<double> v;
+
+    for (int j = 0; j < con.nxyz; j++) {
+        for (int i = 0; i < con.co[j]; i++) {
+            if (!con.compute_cell(c, j, i)) continue;
+
+            int idx = con.id[j][i] - 1;
+            cell_volume[idx] = c.volume();
+            point gen = {xyz[3 * idx], xyz[3 * idx + 1], xyz[3 * idx + 2]};
+
+            c.vertices(gen.x, gen.y, gen.z, v);
+
+            double ml = closest_point_on_line(gen, normals[idx], {v[0], v[1], v[2]});
+            a[idx] = ml;
+            b[idx] = ml;
+
+            for (int k = 3; k < (int)v.size(); k += 3) {
+                ml = closest_point_on_line(gen, normals[idx], {v[k], v[k + 1], v[k + 2]});
+                if (ml < a[idx]) a[idx] = ml;
+                if (ml > b[idx]) b[idx] = ml;
+            }
+        }
+    }
+}
+
+// Volume of each cell below `samples` equally spaced cuts along its normal. The cell is
+// computed once and copied for each cut (the former tool recomputed it every time; the
+// result is identical).
+void compute_volume_functions(voro::container_poly &con, const std::vector<point> &normals,
+                              const double *a, const double *b, int samples,
+                              double *volume_function) {
+    voro::voronoicell_neighbor cell, cut;
+    const int stride = samples + 1;
+
+    for (int j = 0; j < con.nxyz; j++) {
+        for (int i = 0; i < con.co[j]; i++) {
+            if (!con.compute_cell(cell, j, i)) continue;
+
+            int idx = con.id[j][i] - 1;
+            double *row = volume_function + (size_t)idx * stride;
+            row[0] = 0.0;
+            for (int k = 1; k <= samples; k++) {
+                cut = cell;
+                double cut_pos = a[idx] + (b[idx] - a[idx]) * double(k) / samples;
+                cut.plane(normals[idx].x, normals[idx].y, normals[idx].z, 2.0 * cut_pos);
+                row[k] = cut.volume();
+            }
+        }
+    }
+}
+
+template <typename F>
+int guarded(F &&body) {
+    try {
+        return body();
+    } catch (const voro::voro_fatal &e) {
+        return fail(TESSA_VORO_VORO_ERROR, std::string("voro++: ") + e.what());
+    } catch (const std::exception &e) {
+        return fail(TESSA_VORO_INTERNAL_ERROR, e.what());
+    } catch (...) {
+        return fail(TESSA_VORO_INTERNAL_ERROR, "unknown error");
+    }
+}
+
+void zero(double *p, size_t count) {
+    for (size_t i = 0; i < count; i++) p[i] = 0.0;
+}
+
+} // namespace
+
+extern "C" {
+
+int tessa_voro_abi_version(void) { return TESSA_VORO_ABI_VERSION; }
+
+const char *tessa_voro_last_error(void) { return last_error.c_str(); }
+
+int tessa_feret_full(int n, const double *xyz, const double *radii, const double *normals,
+                     double delta, int samples,
+                     double *a, double *b, double *cell_volume, double *volume_function) {
+    return guarded([&] {
+        last_error.clear();
+        if (int rc = validate(n, xyz, radii, normals, delta, a, b, cell_volume)) return rc;
+        if (samples < 1) return fail(TESSA_VORO_INVALID_ARGUMENT, "samples must be >= 1");
+
+        std::vector<point> unit_normals;
+        if (int rc = load_normals(n, normals, unit_normals)) return rc;
+
+        zero(a, n); zero(b, n); zero(cell_volume, n);
+        if (volume_function) zero(volume_function, (size_t)n * (samples + 1));
+
+        laguerre tess;
+        if (int rc = tess.build(n, xyz, radii, delta)) return rc;
+
+        compute_line_segments(*tess.container, unit_normals, xyz, a, b, cell_volume);
+        if (volume_function)
+            compute_volume_functions(*tess.container, unit_normals, a, b, samples, volume_function);
+        return (int)TESSA_VORO_OK;
+    });
+}
+
+int tessa_feret_bounded(int n, const double *xyz, const double *radii, const double *normals,
+                        double delta, double *a, double *b, double *cell_volume) {
+    return guarded([&] {
+        last_error.clear();
+        if (int rc = validate(n, xyz, radii, normals, delta, a, b, cell_volume)) return rc;
+
+        std::vector<point> unit_normals;
+        if (int rc = load_normals(n, normals, unit_normals)) return rc;
+
+        zero(a, n); zero(b, n); zero(cell_volume, n);
+
+        laguerre tess;
+        if (int rc = tess.build(n, xyz, radii, delta)) return rc;
+
+        // Unit-cube walls that clip the tessellation to [0, 1]^3.
+        voro::wall_plane wp1( 1, 0, 0, 1); tess.container->add_wall(wp1);
+        voro::wall_plane wp2( 0, 1, 0, 1); tess.container->add_wall(wp2);
+        voro::wall_plane wp3( 0, 0, 1, 1); tess.container->add_wall(wp3);
+        voro::wall_plane wp4(-1, 0, 0, 0); tess.container->add_wall(wp4);
+        voro::wall_plane wp5( 0,-1, 0, 0); tess.container->add_wall(wp5);
+        voro::wall_plane wp6( 0, 0,-1, 0); tess.container->add_wall(wp6);
+
+        compute_line_segments(*tess.container, unit_normals, xyz, a, b, cell_volume);
+        return (int)TESSA_VORO_OK;
+    });
+}
+
+} // extern "C"

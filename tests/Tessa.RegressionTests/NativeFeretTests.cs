@@ -1,41 +1,101 @@
-using Tessa.Infra;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Tessa.RegressionTests.Support;
+using Tessa.Runner;
+using Tessa.Voronoi;
 
 namespace Tessa.RegressionTests;
 
-// Pins the voro++-based Feret tool byte-for-byte against the captured fixture output, so
-// any change to the native layer (rebuild, refactor, replacement by a library) that
-// alters a single digit of the Feret intervals or volume functions is caught.
+// Pins the voro++ layer (libtessa_voro) against output recorded from the former Feret and
+// Feret_tiny command-line tools on the same inputs:
+//   feret, volume_function      — the tools' own files (6 significant digits), which is
+//                                 what the model consumes; must match byte for byte.
+//   *.exact                     — the same computation printed with 17 significant digits
+//                                 (round-trip exact), pinning the full-precision doubles.
 public class NativeFeretTests
 {
-    [SkippableTheory]
+    // The reference data was produced by Clang on Apple silicon. Other compilers or
+    // architectures may round differently in the last bit (see native/CMakeLists.txt).
+    private static readonly bool IsReferencePlatform =
+        OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+
+    private static readonly double FullPrecisionTolerance = IsReferencePlatform ? 0.0 : 1e-12;
+
+    [Theory]
     [InlineData("tiny")]
     [InlineData("medium")]
-    public void FeretOutputMatchesFixture(string fixture)
+    public void LegacyTextOutputMatchesFormerToolByteForByte(string fixture)
     {
-        var feret = NativeTools.RequireFeret();
-        var dir = RepoPaths.Fixture(fixture);
-        var outDir = Directory.CreateTempSubdirectory("tessa-feret-").FullName;
-        try
-        {
-            var volumeFunction = Path.Combine(outDir, "volume_function");
-            var intervals = Path.Combine(outDir, "feret");
+        var result = Compute(fixture).RoundedToLegacyPrecision();
 
-            ProcessRunner.RunCommand(
-            [
-                feret,
-                Path.Combine(dir, "tessellation"),
-                Path.Combine(dir, "normals"),
-                volumeFunction,
-                intervals,
-            ]);
+        Assert.Equal(ReadFixtureText(fixture, "feret"), LegacyText.FormatIntervals(result));
+        Assert.Equal(ReadFixtureText(fixture, "volume_function"), LegacyText.FormatVolumeFunctions(result));
+    }
 
-            Assert.Equal(File.ReadAllBytes(Path.Combine(dir, "feret")), File.ReadAllBytes(intervals));
-            Assert.Equal(File.ReadAllBytes(Path.Combine(dir, "volume_function")), File.ReadAllBytes(volumeFunction));
-        }
-        finally
+    [Theory]
+    [InlineData("tiny")]
+    [InlineData("medium")]
+    public void FullPrecisionMatchesFormerTool(string fixture)
+    {
+        var result = Compute(fixture);
+
+        AssertRows(ReadExact(fixture, "feret.exact"),
+            result.A.Zip(result.B, (a, b) => new[] { a, b }).ToArray(), "feret");
+        AssertRows(ReadExact(fixture, "volume_function.exact"), result.VolumeFunctions!, "volume_function");
+    }
+
+    [Theory]
+    [InlineData("tiny")]
+    [InlineData("medium")]
+    public void UnitCubeClippingMatchesFormerFeretTiny(string fixture)
+    {
+        var (generators, radii, normals) = ReadInputs(fixture);
+        var result = FeretGeometry.ComputeClippedToUnitCube(generators, radii, normals);
+
+        AssertRows(ReadExact(fixture, "feret_unit_cube.exact"),
+            result.A.Zip(result.B, (a, b) => new[] { a, b }).ToArray(), "feret_unit_cube");
+    }
+
+    private static FeretResult Compute(string fixture)
+    {
+        var (generators, radii, normals) = ReadInputs(fixture);
+        return FeretGeometry.Compute(generators, radii, normals);
+    }
+
+    private static (List<double[]> Generators, List<double> Radii, List<double[]> Normals) ReadInputs(string fixture)
+    {
+        var (generators, radii) = Pipeline.ReadTessellation(RepoPaths.Fixture(fixture, "tessellation"));
+        // normals: "id nx ny nz" per line, as written by the pipeline.
+        var normals = ReadNumbers(RepoPaths.Fixture(fixture, "normals")).Select(row => row[1..]).ToList();
+        return (generators, radii, normals);
+    }
+
+    private static string ReadFixtureText(string fixture, string file) =>
+        File.ReadAllText(RepoPaths.Fixture(fixture, file));
+
+    private static List<double[]> ReadExact(string fixture, string file) =>
+        ReadNumbers(RepoPaths.Fixture(fixture, file));
+
+    private static List<double[]> ReadNumbers(string path) =>
+        File.ReadLines(path)
+            .Where(line => line.Trim().Length > 0)
+            .Select(line => line
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(v => double.Parse(v, CultureInfo.InvariantCulture))
+                .ToArray())
+            .ToList();
+
+    private static void AssertRows(IReadOnlyList<double[]> expected, IReadOnlyList<double[]> actual, string what)
+    {
+        Assert.Equal(expected.Count, actual.Count);
+        for (int i = 0; i < expected.Count; i++)
         {
-            Directory.Delete(outDir, recursive: true);
+            Assert.Equal(expected[i].Length, actual[i].Length);
+            for (int k = 0; k < expected[i].Length; k++)
+            {
+                Assert.True(Snapshot.NumbersMatch(expected[i][k], actual[i][k], FullPrecisionTolerance),
+                    $"{what}[{i}][{k}]: expected {expected[i][k]:R}, actual {actual[i][k]:R}");
+            }
         }
     }
 }
