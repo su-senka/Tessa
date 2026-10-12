@@ -1,3 +1,4 @@
+using Tessa.Infra;
 using Tessa.Config;
 
 namespace Tessa.Solver;

@@ -148,6 +148,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
 
     public event EventHandler? Validated;
 
+    public ConfigField? Field(string key) => _byKey.GetValueOrDefault(key);
+
     public void Load(string path)
     {
         var json = JsonNode.Parse(File.ReadAllText(path)) as JsonObject

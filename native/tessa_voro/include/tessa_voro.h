@@ -24,14 +24,15 @@ extern "C" {
 #endif
 
 /* Bumped whenever a signature or the meaning of an argument changes. */
-#define TESSA_VORO_ABI_VERSION 2
+#define TESSA_VORO_ABI_VERSION 3
 
 enum {
     TESSA_VORO_OK = 0,
     TESSA_VORO_INVALID_ARGUMENT = 1,
     TESSA_VORO_GENERATOR_MISMATCH = 2,
     TESSA_VORO_VORO_ERROR = 3,
-    TESSA_VORO_INTERNAL_ERROR = 4
+    TESSA_VORO_INTERNAL_ERROR = 4,
+    TESSA_VORO_BUFFER_TOO_SMALL = 5
 };
 
 TESSA_VORO_API int tessa_voro_abi_version(void);
@@ -73,6 +74,24 @@ TESSA_VORO_API int tessa_feret_bounded(
     int n, const double *xyz, const double *radii, const double *normals,
     double delta,
     double *a, double *b, double *cell_volume);
+
+/*
+ * Cells of the Laguerre tessellation of the box [-delta, 1 + delta]^3 (built as in
+ * tessa_feret_full) with their neighbours.
+ *
+ *   volume[i]                      volume of cell i (0 if the cell is empty),
+ *   offsets[i] .. offsets[i+1]-1   the faces of cell i in neighbors/areas,
+ *   neighbors[k]                   0-based index of the cell across face k, or -1 if the
+ *                                  face lies on the box boundary,
+ *   areas[k]                       area of face k.
+ *
+ * offsets has n + 1 entries; neighbors and areas have `capacity` entries. If the faces do
+ * not fit, nothing is written to them, *needed is set to the number of faces and
+ * TESSA_VORO_BUFFER_TOO_SMALL is returned. *needed is also set on success.
+ */
+TESSA_VORO_API int tessa_laguerre_cells(
+    int n, const double *xyz, const double *radii, double delta,
+    double *volume, int *offsets, int capacity, int *neighbors, double *areas, int *needed);
 
 #ifdef __cplusplus
 }

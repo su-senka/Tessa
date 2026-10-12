@@ -97,15 +97,15 @@ public static class FeretGeometry
         return version;
     }
 
-    private static void Check(int status)
+    internal static void Check(int status)
     {
         if (status != NativeMethods.Ok)
             throw new GeometryException($"voro++ geometry failed: {NativeMethods.LastError()}", status);
     }
 
-    private sealed record PackedInput(double[] Xyz, double[] Radii, double[] Directions);
+    internal sealed record PackedInput(double[] Xyz, double[] Radii, double[] Directions);
 
-    private static PackedInput Pack(
+    internal static PackedInput Pack(
         IReadOnlyList<IReadOnlyList<double>> generators,
         IReadOnlyList<double> radii,
         IReadOnlyList<IReadOnlyList<double>> directions)

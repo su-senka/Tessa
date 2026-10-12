@@ -11,7 +11,9 @@ public static class ConfigLoader
             ["use_simul_annealing"] = "solver_backend",
         };
 
-    public static AppConfig LoadConfig(string configPath, ConfigOverrides? overrides = null)
+    // inputsMustExist: false accepts input paths (tessellation, inner cells, orientations,
+    // neighbour matrix) that don't exist yet, e.g. for `tessa generate-inputs`.
+    public static AppConfig LoadConfig(string configPath, ConfigOverrides? overrides = null, bool inputsMustExist = true)
     {
         var path = Path.GetFullPath(configPath);
         var data = ReadRawConfig(path);
@@ -20,7 +22,7 @@ public static class ConfigLoader
 
         try
         {
-            return FromMapping(data, Path.GetDirectoryName(path)!);
+            return FromMapping(data, Path.GetDirectoryName(path)!, inputsMustExist);
         }
         catch (ConfigValidationException ex)
         {
@@ -33,7 +35,8 @@ public static class ConfigLoader
     // Relative paths resolve against baseDirectory. Throws ConfigException whose inner
     // ConfigValidationException lists every problem.
     public static AppConfig LoadFromJson(
-        System.Text.Json.Nodes.JsonObject json, string baseDirectory, ConfigOverrides? overrides = null)
+        System.Text.Json.Nodes.JsonObject json, string baseDirectory, ConfigOverrides? overrides = null,
+        bool inputsMustExist = true)
     {
         var data = json.ToDictionary(
             kv => kv.Key,
@@ -41,7 +44,7 @@ public static class ConfigLoader
         ApplyOverrides(data, overrides);
         try
         {
-            return FromMapping(data, Path.GetFullPath(baseDirectory));
+            return FromMapping(data, Path.GetFullPath(baseDirectory), inputsMustExist);
         }
         catch (ConfigValidationException ex)
         {
@@ -95,7 +98,7 @@ public static class ConfigLoader
             data["solver_backend"] = JsonSerializer.SerializeToElement(SolverBackendToString(sb));
     }
 
-    internal static AppConfig FromMapping(Dictionary<string, JsonElement> data, string baseDir)
+    internal static AppConfig FromMapping(Dictionary<string, JsonElement> data, string baseDir, bool inputsMustExist = true)
     {
         var errors = new List<string>();
         var deprecationNotices = new List<string>();
@@ -447,12 +450,12 @@ public static class ConfigLoader
         var config = new AppConfig
         {
             MacroscopicStrain = macroscopicStrain,
-            OrientationSamplePath = AsPath("orientation_sample_path"),
-            TessellationPath = AsPath("tessellation_path"),
-            InnerCellsPath = AsPath("inner_cells_path"),
+            OrientationSamplePath = AsPath("orientation_sample_path", mustExist: inputsMustExist),
+            TessellationPath = AsPath("tessellation_path", mustExist: inputsMustExist),
+            InnerCellsPath = AsPath("inner_cells_path", mustExist: inputsMustExist),
             TargetPath = AsPath("target_path", defaultValue: "./result", mustExist: false),
             ParamPath = AsPath("param_path", defaultValue: "./params"),
-            NeighborMatrixPath = AsPath("neighbor_matrix_path"),
+            NeighborMatrixPath = AsPath("neighbor_matrix_path", mustExist: inputsMustExist),
             MaxLamellaePerCell = maxLamellaePerCell,
             MinDistanceFromEndpoints = minDistanceFromEndpoints,
             MinDistanceAmongLamellae = minDistanceAmongLamellae,

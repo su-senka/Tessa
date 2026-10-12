@@ -1,3 +1,4 @@
+using Tessa.Infra;
 using System.Text.Json.Nodes;
 using Tessa.Config;
 using Tessa.Runner;

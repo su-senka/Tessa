@@ -132,4 +132,36 @@ public sealed class ViewModelTests : IDisposable
         Assert.Equal(result.Seed, shell.NewRun.Editor.Config!.Seed);
         Assert.False(shell.NewRun.Editor.HasFile);
     }
+
+    [Fact]
+    public async Task GeneratedGrainStructureFeedsTheNewRun()
+    {
+        var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        using var shell = new MainWindowViewModel(settings);
+        shell.NewRun.Open(TinyConfig);
+        var tool = shell.GrainStructure;
+        tool.Intensity = "20";
+        tool.Seed = "3";
+        tool.OutputFolder = Path.Combine(_dir, "inputs");
+
+        await tool.GenerateCommand.ExecuteAsync(null);
+
+        Assert.Null(tool.Error);
+        var grains = Assert.IsType<Tessa.Microstructure.GrainStructure>(tool.Result);
+        Assert.Equal(grains.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), tool.Tiles[0].Value);
+        Assert.True(File.Exists(tool.Written!.Manifest));
+
+        // Generating again into the same folder asks before replacing the inputs.
+        await tool.GenerateCommand.ExecuteAsync(null);
+        Assert.True(tool.ConfirmReplace);
+        await tool.ReplaceCommand.ExecuteAsync(null);
+        Assert.False(tool.ConfirmReplace);
+        Assert.Null(tool.Error);
+
+        shell.UseGeneratedInputsCommand.Execute(null);
+        Assert.Same(shell.NewRun, shell.CurrentPage);
+        Assert.Equal(tool.Written.Tessellation, Field(shell.NewRun.Editor, "tessellation_path").Text);
+        Assert.True(shell.NewRun.Editor.IsValid);
+        Assert.Equal(tool.Written.Orientations, shell.NewRun.Editor.Config!.OrientationSamplePath);
+    }
 }

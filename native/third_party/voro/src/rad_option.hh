@@ -79,6 +79,10 @@ class radius_mono {
  * The container_poly and container_periodic_poly classes are derived from this
  * class, and during the Voronoi cell computation, these routines are used to
  * create the radical Voronoi tessellation. */
+// Tessa: r_init, r_ctest and r_scale_check are backported from upstream voro++
+// (github.com/chr1shr/voro, master). The 0.4.6 versions take square roots of negative values
+// (NaN compares false), so some cutting planes were skipped and cells came out too large,
+// overlapping their neighbours, e.g. for equal non-zero radii.
 class radius_poly {
 	public:
 		/** A two-dimensional array holding particle positions and radii. */			
@@ -96,8 +100,9 @@ class radius_poly {
 		 * \param[in] ijk the block that the particle is within.
 		 * \param[in] s the index of the particle within the block. */
 		inline void r_init(int ijk,int s) {
-			r_rad=ppr[ijk][4*s+3]*ppr[ijk][4*s+3];
-			r_mul=r_rad-max_radius*max_radius;
+			double &r=ppr[ijk][4*s+3];
+			r_rad=r*r;
+			r_mul=(r-max_radius)*(r+max_radius);
 		}
 		/** Sets a required constant to be used when carrying out a
 		 * plane bounds check. */
@@ -108,7 +113,10 @@ class radius_poly {
 		 *                vertex multiplied by two.
 		 * \return True if particles at this radius could not possibly
 		 * cut the cell, false otherwise. */		
-		inline bool r_ctest(double crs,double mrs) {return crs+r_mul>sqrt(mrs*crs);}
+		inline bool r_ctest(double crs,double mrs) {
+			double cc=crs+r_mul;
+			return cc>0&&cc*cc>mrs*crs;
+		}
 		/** Scales a plane displacement during a plane bounds check.
 		 * \param[in] lrs the plane displacement.
 		 * \return The scaled value. */		
@@ -148,7 +156,7 @@ class radius_poly {
 		inline bool r_scale_check(double &rs,double mrs,int ijk,int q) {
 			double trs=rs;
 			rs+=r_rad-ppr[ijk][4*q+3]*ppr[ijk][4*q+3];
-			return rs<sqrt(mrs*trs);
+			return rs<=0||rs*rs<mrs*trs;
 		}
 	private:
 		double r_rad,r_mul,r_val;

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
+    <ProjectReference Include="..\Tessa.Voronoi\Tessa.Voronoi.csproj" />
+    <ProjectReference Include="..\Tessa.Texture\Tessa.Texture.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MathNet.Numerics" />
+  </ItemGroup>
+
+</Project>

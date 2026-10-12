@@ -48,6 +48,7 @@
           <NativeMenuItem Header="Stop" Gesture="Cmd+OemPeriod" Command="{Binding StopCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Run Again with These Settings" Gesture="Alt+Cmd+R" Command="{Binding RerunCurrentCommand}" />
+          <NativeMenuItem Header="Generate Grain Structure…" Command="{Binding UseConfigForGrainStructureCommand}" />
           <NativeMenuItem Header="Sample Orientations from Configuration" Command="{Binding UseConfigForSamplingCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Refresh Runs" Gesture="Cmd+Shift+L" Command="{Binding RefreshRunsCommand}" />
@@ -175,6 +176,7 @@
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:NewRunViewModel"><views:NewRunView /></DataTemplate>
           <DataTemplate DataType="vm:RunDetailViewModel"><views:RunDetailView /></DataTemplate>
+          <DataTemplate DataType="vm:GrainStructureViewModel"><views:GrainStructureView /></DataTemplate>
           <DataTemplate DataType="vm:OrientationsViewModel"><views:OrientationsView /></DataTemplate>
           <DataTemplate DataType="vm:RegressionViewModel"><views:RegressionView /></DataTemplate>
         </ContentControl.DataTemplates>

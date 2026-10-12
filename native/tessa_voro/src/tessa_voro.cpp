@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <mutex>
 #include <thread>
 #include <exception>
@@ -283,6 +284,60 @@ int tessa_feret_bounded(int n, const double *xyz, const double *radii, const dou
         voro::wall_plane wp6( 0, 0,-1, 0); tess.container->add_wall(wp6);
 
         compute_line_segments(*tess.container, unit_normals, xyz, a, b, cell_volume);
+        return (int)TESSA_VORO_OK;
+    });
+}
+
+int tessa_laguerre_cells(int n, const double *xyz, const double *radii, double delta,
+                         double *volume, int *offsets, int capacity, int *neighbors,
+                         double *areas, int *needed) {
+    return guarded([&] {
+        last_error.clear();
+        if (n <= 0) return fail(TESSA_VORO_INVALID_ARGUMENT, "n must be positive");
+        if (!xyz || !radii || !volume || !offsets || !needed || (capacity > 0 && (!neighbors || !areas)))
+            return fail(TESSA_VORO_INVALID_ARGUMENT, "required array argument is null");
+        if (!(delta >= 0.0)) return fail(TESSA_VORO_INVALID_ARGUMENT, "delta must be >= 0");
+
+        laguerre tess;
+        if (int rc = tess.build(n, xyz, radii, delta)) return rc;
+        voro::container_poly &con = *tess.container;
+
+        // Faces per cell, in generator order, collected before anything is written.
+        std::vector<std::vector<int>> cell_neighbors(n);
+        std::vector<std::vector<double>> cell_areas(n);
+        zero(volume, n);
+        voro::voronoicell_neighbor c;
+        for (int j = 0; j < con.nxyz; j++) {
+            for (int i = 0; i < con.co[j]; i++) {
+                if (!con.compute_cell(c, j, i)) continue;
+                int idx = con.id[j][i] - 1;
+                volume[idx] = c.volume();
+                c.neighbors(cell_neighbors[idx]);
+                c.face_areas(cell_areas[idx]);
+                // Particle ids are 1-based; walls of the box have negative ids.
+                for (int &k : cell_neighbors[idx]) k = k > 0 ? k - 1 : -1;
+            }
+        }
+
+        size_t total = 0;
+        for (auto &faces : cell_neighbors) total += faces.size();
+        if (total > (size_t)INT32_MAX)
+            return fail(TESSA_VORO_INTERNAL_ERROR, "too many faces");
+        *needed = (int)total;
+        if ((int)total > capacity)
+            return fail(TESSA_VORO_BUFFER_TOO_SMALL,
+                        "face buffer holds " + std::to_string(capacity) + " faces, " +
+                        std::to_string(total) + " needed");
+
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            offsets[i] = k;
+            for (size_t f = 0; f < cell_neighbors[i].size(); f++, k++) {
+                neighbors[k] = cell_neighbors[i][f];
+                areas[k] = cell_areas[i][f];
+            }
+        }
+        offsets[n] = k;
         return (int)TESSA_VORO_OK;
     });
 }

@@ -17,7 +17,12 @@ internal sealed class RunManifest
 {
     public const int SchemaVersion = 1;
 
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Indented = new()
+    {
+        WriteIndented = true,
+        // Files for people to read: keep "+" in versions and non-ASCII text unescaped.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     private readonly List<(PipelineStage Stage, TimeSpan Elapsed)> _stages = [];
 

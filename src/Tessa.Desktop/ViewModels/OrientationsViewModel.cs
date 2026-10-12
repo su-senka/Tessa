@@ -99,7 +99,7 @@ public sealed partial class OrientationsViewModel : ObservableObject, IPage
             if (!uint.TryParse(Seed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed))
                 throw new ArgumentException("The seed must be a non-negative integer.");
 
-            var components = Cli.ParseComponents(Components);
+            var components = TextureComponents.Parse(Components);
             var request = new SamplingRequest
             {
                 Components = components,
@@ -126,24 +126,4 @@ public sealed partial class OrientationsViewModel : ObservableObject, IPage
     }
 
     private static string Quote(string path) => path.Length == 0 ? "<path>" : path.Contains(' ') ? $"\"{path}\"" : path;
-
-    private static class Cli
-    {
-        public static List<TextureComponent> ParseComponents(IEnumerable<TextureComponentRow> rows) =>
-            rows.Select((r, i) => new TextureComponent(
-                Parse(r.Kappa, $"κ of component {i + 1}"),
-                Vector(r.U, $"u of component {i + 1}"),
-                Vector(r.V, $"v of component {i + 1}"))).ToList();
-
-        private static double Parse(string text, string what) =>
-            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v
-                : throw new FormatException($"{what} must be a number.");
-
-        private static double[] Vector(string text, string what)
-        {
-            var parts = text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
-            return parts.Length == 3 ? parts.Select(p => Parse(p, what)).ToArray()
-                : throw new FormatException($"{what} needs three numbers, e.g. “0 0 1”.");
-        }
-    }
 }

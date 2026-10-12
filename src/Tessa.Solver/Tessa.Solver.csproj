@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tessa.Config\Tessa.Config.csproj" />
+    <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
   </ItemGroup>
 
 </Project>

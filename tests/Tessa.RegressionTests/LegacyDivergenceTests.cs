@@ -1,3 +1,4 @@
+using Tessa.Infra;
 using Tessa.Solver;
 
 namespace Tessa.RegressionTests;

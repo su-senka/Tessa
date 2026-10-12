@@ -34,6 +34,9 @@ public sealed class RenderingTests : IDisposable
         };
         SimulationRunner.RunSimulation(config, runIdOverride: "medium-42", runNeper: false);
 
+        // A grain structure to show (generated off the UI thread, before the window exists).
+        var grains = Tessa.Microstructure.PglTessellation.Generate(new Tessa.Microstructure.PglParameters(), seed: 1);
+
         var screenshots = Environment.GetEnvironmentVariable("TESSA_SCREENSHOTS");
         int frames = 0;
 
@@ -76,6 +79,11 @@ public sealed class RenderingTests : IDisposable
                     Capture($"run-{tab.ToString().ToLowerInvariant()}");
                 }
 
+                vm.GrainStructure.OutputFolder = Path.Combine(_dir, "inputs");
+                vm.GrainStructure.Result = grains;
+                vm.SelectedItem = vm.GrainStructureItem;
+                Capture("grain-structure");
+
                 vm.SelectedItem = vm.OrientationsItem;
                 Capture("orientations");
                 vm.Regression.DataPath = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "stats", "synthetic.csv");
@@ -101,7 +109,7 @@ public sealed class RenderingTests : IDisposable
             window.Close();
         });
 
-        Assert.Equal(2 * 9, frames);
+        Assert.Equal(2 * 10, frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

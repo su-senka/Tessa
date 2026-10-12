@@ -20,6 +20,15 @@ dotnet run --project src/Tessa.Cli -- doctor
 
 Outputs go to `examples/tiny/result/first-release/`; see `examples/tiny/README.md`.
 
+To simulate a new grain structure from the thesis model instead of the example's five grains:
+
+```bash
+dotnet run --project src/Tessa.Cli -- generate-inputs --out ./my-inputs --seed 1
+```
+
+and point a config's `tessellation_path`, `inner_cells_path`, `neighbor_matrix_path` and
+`orientation_sample_path` at the files it writes.
+
 ## Desktop app
 
 ```bash
@@ -27,7 +36,8 @@ dotnet run --project src/Tessa.Desktop
 ```
 
 Runs simulations from an editable configuration, lists and inspects runs (overview, grains
-table, charts, files, log) and hosts the orientation-sampling and regression tools. See
+table, charts, files, log) and hosts the grain-structure (input generation),
+orientation-sampling and regression tools. See
 [docs/desktop.md](docs/desktop.md).
 
 ## Commands
@@ -36,6 +46,8 @@ table, charts, files, log) and hosts the orientation-sampling and regression too
 tessa run --config <path> [--seed <n>] [--run-id <id>] [--run-workdir-policy runs_subdir|target_subdir]
           [--solver-backend deterministic|annealing] [--no-neper]
 tessa validate-config --config <path>
+tessa generate-inputs (--config <path> | --out <dir>) [--seed <n>] [--intensity <λ0>] [--mu <µ0>] [--sigma <σ0>]
+                      [--tolerance <t>] [--kappa … --u … --v …] [--moving-average] [--force]
 tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--kappa k1,k2 --u "x y z;…" --v "x y z;…"]
                           [--moving-average] [--input <orientation file>] [--seed <n>]
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
@@ -50,6 +62,10 @@ tessa doctor
 - `validate-config` checks config keys, types and paths without running anything.
 - `run` validates the config, applies the command-line overrides and runs the pipeline,
   printing each stage to stderr. Ctrl+C stops it cleanly between steps.
+- `generate-inputs` generates a simulation's four inputs (tessellation, inner cells,
+  neighbour matrix, orientations) from the thesis model: a Poisson–Gaussian Laguerre
+  tessellation whose radii are fitted to truncated-Gaussian grain volumes. See
+  [docs/generating-inputs.md](docs/generating-inputs.md).
 - `sample-orientations` writes one orientation per grain (port of the original `osamp.py`):
   uniformly random or textured (κ, u, v components), optionally averaged over each grain's
   neighbours. With the default seed 42 it reproduces the original's output exactly
@@ -107,6 +123,7 @@ regression tests. See [docs/model-options.md](docs/model-options.md).
 | `src/Tessa.Solver` | Lamella placement: deterministic (Matérn hard-core + width search) and simulated annealing |
 | `src/Tessa.Runner` | Pipeline orchestration and file formats |
 | `src/Tessa.Config` | JSON config loading and validation |
+| `src/Tessa.Microstructure` | Input generation: Poisson–Gaussian Laguerre tessellations, inner cells, neighbour matrix |
 | `src/Tessa.Voronoi` | Feret intervals and volume functions via the native voro++ library |
 | `src/Tessa.Analysis` | Results tables, histograms, 2D KDE, linear regression |
 | `src/Tessa.Plotting` | Thesis figures (ScottPlot) |
@@ -142,7 +159,9 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
 ## Third-party components
 
 `native/third_party/voro` (voro++) is vendored, with one guarded patch in `common.hh`
-(`VOROPP_THROW_ON_FATAL`: fatal errors throw instead of exiting the host process). Upstream attribution: Chris H. Rycroft /
+(`VOROPP_THROW_ON_FATAL`: fatal errors throw instead of exiting the host process) and the
+upstream fix of the radical (Laguerre) cell checks in `rad_option.hh`, which voro++ 0.4.6
+got wrong for some radii (overlapping cells). Upstream attribution: Chris H. Rycroft /
 Lawrence Berkeley National Laboratory. Its BSD-3-Clause-style license is preserved at
 `native/third_party/voro/src/README`.
 

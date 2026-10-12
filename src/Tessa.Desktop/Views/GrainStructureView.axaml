@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             x:Class="Tessa.Desktop.Views.GrainStructureView"
+             x:DataType="vm:GrainStructureViewModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="24,8,24,32" Spacing="6">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="callout secondary" TextWrapping="Wrap" VerticalAlignment="Center"
+                   Text="Generates the inputs of a simulation from the thesis model: a tessellation, its inner cells, the neighbour matrix and an orientation per grain. The defaults are the parameters of the thesis (Section 2.2.1)." />
+        <Button Grid.Column="1" Content="Use New Run Texture" Margin="12,0,0,0"
+                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UseConfigForGrainStructureCommand}" />
+      </Grid>
+
+      <TextBlock Classes="headline" Text="Tessellation" Margin="4,12,4,0" />
+      <Border Classes="group">
+        <StackPanel>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Intensity λ0" />
+                <TextBlock Classes="subheadline secondary" Text="Expected grains per unit volume; the box holds 8 units, so 100 gives about 800 grains." />
+              </StackPanel>
+              <TextBox Grid.Column="1" Classes="number" Text="{Binding Intensity}" AutomationProperties.Name="Intensity" />
+            </Grid>
+          </Border>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Grain size µ0" />
+                <TextBlock Classes="subheadline secondary" Text="Mean of the truncated Gaussian whose cubes set the relative grain volumes." />
+              </StackPanel>
+              <TextBox Grid.Column="1" Classes="number" Text="{Binding Mu}" AutomationProperties.Name="Mu" />
+            </Grid>
+          </Border>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Grain size spread σ0" />
+                <TextBlock Classes="subheadline secondary" Text="Standard deviation of the truncated Gaussian." />
+              </StackPanel>
+              <TextBox Grid.Column="1" Classes="number" Text="{Binding Sigma}" AutomationProperties.Name="Sigma" />
+            </Grid>
+          </Border>
+          <Border Classes="row last">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Volume tolerance" />
+                <TextBlock Classes="subheadline secondary" Text="Largest relative difference between a grain's volume and its prescribed volume." />
+              </StackPanel>
+              <TextBox Grid.Column="1" Classes="number" Text="{Binding Tolerance}" AutomationProperties.Name="Volume tolerance" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="*,Auto" Margin="4,12,4,0">
+        <TextBlock Classes="headline" Text="Orientations" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Add Component" Command="{Binding AddComponentCommand}" />
+      </Grid>
+      <Border Classes="group">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Components}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:TextureComponentRow">
+                <Border Classes="row">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="κ" VerticalAlignment="Center" />
+                    <TextBox Width="70" Text="{Binding Kappa}" AutomationProperties.Name="Kappa" />
+                    <TextBlock Text="u" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBox Width="100" Text="{Binding U}" AutomationProperties.Name="Crystal direction u" />
+                    <TextBlock Text="v" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBox Width="100" Text="{Binding V}" AutomationProperties.Name="Sample direction v" />
+                    <Button Classes="link" Content="Remove" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding $parent[UserControl].((vm:GrainStructureViewModel)DataContext).RemoveComponentCommand}"
+                            CommandParameter="{Binding}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Classes="row last">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Average over neighbours" />
+                <TextBlock Classes="subheadline secondary" Text="Smooths orientations between neighbouring grains (moving average)." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovingAverage}" OnContent="" OffContent=""
+                            AutomationProperties.Name="Average over neighbours" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="headline" Text="Output" Margin="4,12,4,0" />
+      <Border Classes="group">
+        <StackPanel>
+          <Border Classes="row">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Folder" />
+                <TextBlock Classes="subheadline secondary" Text="Receives the four input files and a record." />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                <TextBox Width="300" Text="{Binding OutputFolder}" AutomationProperties.Name="Output folder" />
+                <Button Content="Choose…" Click="OnChooseFolder" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Classes="row last">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="Seed" />
+                <TextBlock Classes="subheadline secondary" Text="The same seed and settings give the same grains and orientations." />
+              </StackPanel>
+              <TextBox Grid.Column="1" Classes="number" Text="{Binding Seed}" AutomationProperties.Name="Seed" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
+        <Button Classes="primary" Content="Generate" Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}" />
+        <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+        <TextBlock Classes="secondary" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+      </StackPanel>
+      <Border Classes="message warning" IsVisible="{Binding ConfirmReplace}">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Text="The folder already contains simulation inputs. Replace them?" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Cancel" Margin="12,0,0,0" Command="{Binding CancelReplaceCommand}" />
+          <Button Grid.Column="2" Content="Replace" Margin="8,0,0,0" Command="{Binding ReplaceCommand}" />
+        </Grid>
+      </Border>
+      <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+      </Border>
+
+      <StackPanel IsVisible="{Binding HasResult}" Spacing="6" Margin="0,12,0,0">
+        <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+          <TextBlock Classes="headline" Text="Generated" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Content="Show in Finder" Click="OnReveal" />
+            <Button Classes="primary" Content="Use in New Run"
+                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UseGeneratedInputsCommand}" />
+          </StackPanel>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:StatTile">
+              <Border Classes="group" Padding="14,12" Margin="0,0,10,0">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="callout secondary" Text="{Binding Label}" />
+                  <TextBlock Classes="statValue" Text="{Binding Value}" />
+                  <TextBlock Classes="subheadline secondary" Text="{Binding Caption}" TextWrapping="Wrap"
+                             IsVisible="{Binding Caption, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Panel Name="PreviewHost" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

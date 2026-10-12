@@ -1,4 +1,4 @@
-namespace Tessa.Solver;
+namespace Tessa.Infra;
 
 /// <summary>
 /// xoshiro256** RNG — identical algorithm to core/rng.py in Lamella-2.2_.

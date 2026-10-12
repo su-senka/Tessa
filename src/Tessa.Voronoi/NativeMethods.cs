@@ -7,12 +7,13 @@ namespace Tessa.Voronoi;
 internal static unsafe partial class NativeMethods
 {
     public const string LibraryName = "tessa_voro";
-    public const int ExpectedAbiVersion = 2;
+    public const int ExpectedAbiVersion = 3;
 
     // Lets a run point at a specific build of the library (e.g. a debug build).
     public const string OverrideVariable = "TESSA_NATIVE_LIB";
 
     public const int Ok = 0;
+    public const int BufferTooSmall = 5;
 
     // An explicit static constructor runs before the first P/Invoke call below.
     static NativeMethods()
@@ -49,6 +50,11 @@ internal static unsafe partial class NativeMethods
         int n, double* xyz, double* radii, double* normals,
         double delta,
         double* a, double* b, double* cellVolume);
+
+    [LibraryImport(LibraryName)]
+    public static partial int tessa_laguerre_cells(
+        int n, double* xyz, double* radii, double delta,
+        double* volume, int* offsets, int capacity, int* neighbors, double* areas, int* needed);
 
     public static string LastError() =>
         Marshal.PtrToStringUTF8(tessa_voro_last_error()) ?? "unknown error";

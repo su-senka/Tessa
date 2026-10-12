@@ -42,6 +42,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _inspectorVisible = settings.Current.InspectorVisible;
 
         NewRunItem = new SidebarItem("New Run", null, "IconNew", () => NewRun);
+        GrainStructureItem = new SidebarItem("Grain Structure", null, "IconGrains", () => GrainStructure);
         OrientationsItem = new SidebarItem("Orientation Sampling", null, "IconOrientation", () => Orientations);
         RegressionItem = new SidebarItem("Regression", null, "IconRegression", () => Regression);
 
@@ -52,10 +53,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public IDialogs? Dialogs { get; set; }
 
     public NewRunViewModel NewRun { get; }
+    public GrainStructureViewModel GrainStructure { get; } = new();
     public OrientationsViewModel Orientations { get; } = new();
     public RegressionViewModel Regression { get; } = new();
 
     public SidebarItem NewRunItem { get; }
+    public SidebarItem GrainStructureItem { get; }
     public SidebarItem OrientationsItem { get; }
     public SidebarItem RegressionItem { get; }
 
@@ -136,6 +139,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var run in runs)
             SidebarItems.Add(new SidebarItem(run.Name, run.Subtitle, "IconRun", () => new RunDetailViewModel(run), run));
         SidebarItems.Add(new SidebarHeader("Tools"));
+        SidebarItems.Add(GrainStructureItem);
         SidebarItems.Add(OrientationsItem);
         SidebarItems.Add(RegressionItem);
         OnPropertyChanged(nameof(HasRuns));
@@ -342,5 +346,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (NewRun.Editor.Config is { } config) Orientations.UseConfig(config);
         SelectedItem = OrientationsItem;
+    }
+
+    [RelayCommand]
+    private void UseConfigForGrainStructure()
+    {
+        if (NewRun.Editor.Config is { } config) GrainStructure.UseConfig(config);
+        SelectedItem = GrainStructureItem;
+    }
+
+    // Points the New Run configuration at the inputs the Grain Structure tool just wrote.
+    [RelayCommand]
+    private void UseGeneratedInputs()
+    {
+        if (GrainStructure.Written is not { } paths) return;
+        foreach (var (key, path) in new[]
+                 {
+                     ("tessellation_path", paths.Tessellation),
+                     ("inner_cells_path", paths.InnerCells),
+                     ("neighbor_matrix_path", paths.NeighborMatrix),
+                     ("orientation_sample_path", paths.Orientations),
+                 })
+        {
+            if (NewRun.Editor.Field(key) is { } field) field.Text = path;
+        }
+        SelectedItem = NewRunItem;
     }
 }

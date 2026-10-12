@@ -13,7 +13,7 @@ dotnet run --project src/Tessa.Desktop
 
 - **Sidebar** — *Simulation*: New Run · *Runs*: every run found in your results folders,
   newest first (a "Modified" badge marks runs that used non-reference model options) ·
-  *Tools*: Orientation Sampling, Regression.
+  *Tools*: Grain Structure, Orientation Sampling, Regression.
 - **Toolbar** — the page title, run progress (stage and grain count; visible on every page
   while a run is going), Run / Stop, Show in Finder, inspector toggle.
 - **Inspector** — details of the current page: a run's manifest (version, seed, parameters,
@@ -29,6 +29,10 @@ dotnet run --project src/Tessa.Desktop
   stage), *Grains* (sortable table — the accessible view of everything charted), *Charts*
   (propensity and volume-fraction distributions, propensity against threshold, lamella
   position and width density; hover for values), *Files* (open or show outputs), *Log*.
+- **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
+  neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
+  and **Use in New Run** points the configuration at the new files. Replacing existing inputs
+  asks first.
 - **Orientation Sampling** — `tessa sample-orientations` with a preview of the sample.
 - **Regression** — `tessa fit`: R-style formulas, the summary and F-test, and diagnostics.
 
