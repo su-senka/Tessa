@@ -1,0 +1,44 @@
+# Regression fixtures
+
+Inputs and reference outputs for `Tessa.RegressionTests`. Treat every file here as frozen:
+the tests exist to prove that refactoring leaves simulation output unchanged.
+
+## `tiny/`
+
+The 5-grain `examples/tiny` inputs (`tessellation`, `inner_cells`, `orientations`) plus the
+Feret tool's output for them (`normals`, `feret`, `volume_function`), captured from
+`tessa run` with the native binaries at commit `8bbce13`.
+
+## `medium/`
+
+A synthetic 125-grain Laguerre tessellation, generated once for these tests (not research
+data):
+
+- generators on a 5×5×5 lattice in [0, 1]³, each jittered by U(−0.06, 0.06) per axis;
+- Laguerre radii U(0.04, 0.12);
+- the 27 grains of the central 3×3×3 block are listed in `inner_cells`;
+- orientations are uniformly random Bunge Euler angles
+  (φ₁ ~ U(0, 2π), Φ = arccos(2U − 1), φ₂ ~ U(0, 2π)).
+
+`normals`, `feret` and `volume_function` were captured from `tessa run` like `tiny/`.
+A fresh CMake build of `native/cpp` reproduces both Feret outputs byte for byte.
+
+## `parity/`
+
+- `python_seed42_tiny.json` — the tiny example run through the original Python code
+  (`Lamella-2.2_`, sharing the xoshiro256** RNG), seed 42.
+- `csharp_seed42_tiny.json` — `results.json` from the C# pipeline for the same run.
+
+`LegacyParityTests` documents the known differences between them; `EndToEndTests` requires
+the current pipeline to keep reproducing the C# file.
+
+## Snapshots
+
+`../Snapshots/*.json` are approved outputs written by `SimulationSnapshotTests`. To
+regenerate them after an intentional, reviewed change in simulation output:
+
+```bash
+TESSA_UPDATE_SNAPSHOTS=1 dotnet test tests/Tessa.RegressionTests
+```
+
+then review the diff before committing.

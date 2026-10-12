@@ -69,34 +69,9 @@ public static class Pipeline
         var (aValues, bValues) = ReadFeret(feretPath);
         var volumeFunctions = ReadVolumeFunction(volumeFunctionPath, generators.Count);
 
-        var cells = new List<Cell>(generators.Count);
-        for (int index = 0; index < generators.Count; index++)
-        {
-            var cell = new Cell(
-                cid: index + 1,
-                generator: generators[index],
-                radius: radii[index],
-                a: aValues[index],
-                b: bValues[index],
-                volumeFraction: twinning.VolumeFractions[index],
-                twinningNormal: twinning.Normals[index],
-                twinningPropensity: twinning.Propensities[index],
-                volumeFunction: volumeFunctions[index],
-                twinningStrain: twinning.Strains[index].ToDictionary(kv => kv.Key, kv => kv.Value));
-
-            double scale = Math.Abs(cell.B - cell.A);
-            cell.MinDistanceFromEndpoints = scale * config.MinDistanceFromEndpoints;
-            cell.MinDistanceAmongLamellae = scale * config.MinDistanceAmongLamellae;
-            cell.MinLamellaWidth = scale * config.MinLamellaWidth;
-            cell.MaxLamellaWidth = scale * config.MaxLamellaWidth;
-            cell.GrowthRates = config.GrowthRates.ToList();
-            cell.Orientation = orientations[index];
-            cell.LamellaOrientation = twinning.LamellaOrientations[index];
-            cell.IsInner = innerCells.Contains(index);
-            cells.Add(cell);
-        }
-
-        ComputeTwinningThresholds(cells);
+        var cells = BuildCells(
+            config, generators, radii, innerCells, orientations, twinning,
+            aValues, bValues, volumeFunctions);
 
         var solver = SolverFactory.Build(config.SolverBackend);
         // Decision #3: always pass real cells to both backends (fixes Python annealing no-op bug).
@@ -166,6 +141,51 @@ public static class Pipeline
             ["small_tess"] = Path.GetFullPath(resultTess),
             ["twoscale_tess"] = Path.GetFullPath(auxiliaryTess),
         };
+    }
+
+    // Mirrors initialize_cells() + twinning_threshold(): assembles cells from the
+    // twinning parameters and Feret output, scaling the geometric constraints by
+    // each cell's Feret interval length.
+    internal static List<Cell> BuildCells(
+        AppConfig config,
+        IReadOnlyList<double[]> generators,
+        IReadOnlyList<double> radii,
+        IReadOnlySet<int> innerCells,
+        IReadOnlyList<IReadOnlyList<double>> orientations,
+        TwinningParameters twinning,
+        IReadOnlyList<double> aValues,
+        IReadOnlyList<double> bValues,
+        IReadOnlyList<double[]> volumeFunctions)
+    {
+        var cells = new List<Cell>(generators.Count);
+        for (int index = 0; index < generators.Count; index++)
+        {
+            var cell = new Cell(
+                cid: index + 1,
+                generator: generators[index],
+                radius: radii[index],
+                a: aValues[index],
+                b: bValues[index],
+                volumeFraction: twinning.VolumeFractions[index],
+                twinningNormal: twinning.Normals[index],
+                twinningPropensity: twinning.Propensities[index],
+                volumeFunction: volumeFunctions[index],
+                twinningStrain: twinning.Strains[index].ToDictionary(kv => kv.Key, kv => kv.Value));
+
+            double scale = Math.Abs(cell.B - cell.A);
+            cell.MinDistanceFromEndpoints = scale * config.MinDistanceFromEndpoints;
+            cell.MinDistanceAmongLamellae = scale * config.MinDistanceAmongLamellae;
+            cell.MinLamellaWidth = scale * config.MinLamellaWidth;
+            cell.MaxLamellaWidth = scale * config.MaxLamellaWidth;
+            cell.GrowthRates = config.GrowthRates.ToList();
+            cell.Orientation = orientations[index];
+            cell.LamellaOrientation = twinning.LamellaOrientations[index];
+            cell.IsInner = innerCells.Contains(index);
+            cells.Add(cell);
+        }
+
+        ComputeTwinningThresholds(cells);
+        return cells;
     }
 
     // ── File-format helpers ──────────────────────────────────────────────────
