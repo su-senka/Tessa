@@ -41,7 +41,7 @@ public sealed class RunManifestTests : IDisposable
         Assert.False(manifest["seed_was_random"]!.GetValue<bool>());
         Assert.Contains("+", manifest["tessa_version"]!.GetValue<string>()); // version + commit
         Assert.True(manifest["model"]!["is_reference_model"]!.GetValue<bool>());
-        Assert.Equal(3, manifest["platform"]!["native_abi"]!.GetValue<int>());
+        Assert.Equal(4, manifest["platform"]!["native_abi"]!.GetValue<int>());
 
         Assert.Equal("deterministic", manifest["solver"]!["backend"]!.GetValue<string>());
         Assert.Equal(5, manifest["counts"]!["cells"]!.GetValue<int>());

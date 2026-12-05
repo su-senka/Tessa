@@ -102,6 +102,11 @@ file checksums, solver outcome, stage timings and outputs. Its `config` section 
 config with the effective seed filled in — load it as a config file to repeat the run exactly,
 even when the original seed was random.
 
+Each run also writes `fraction_check.csv`: per grain, the target twin volume fraction next
+to the fraction the solver placed, the exact fraction of those lamellae (voro++), the exact
+fraction inside the unit cube, and whether the Neper input lost any segments. See
+[docs/model-options.md](docs/model-options.md#twin-volume-fraction-check).
+
 ## Performance
 
 The voro++ volume functions are computed on all cores, and the results are bit-identical for
@@ -114,9 +119,18 @@ below).
 
 The optional `model` config section switches on corrections of the reference model (exact
 cell volumes, full-precision geometry, canonical normal signs), restores the original
-code's lamella placement rules, or gives each grain its own random stream so lamellae are
-placed in parallel. Without it, results match the reference model pinned by the
+code's lamella placement rules, gives each grain its own random stream so lamellae are
+placed in parallel, or restores the original Neper export (`consistent_neper_export`,
+`neper_regularization`). Without it, results match the reference model pinned by the
 regression tests. See [docs/model-options.md](docs/model-options.md).
+
+## Twinning thresholds
+
+A grain twins when its twinning propensity exceeds a critical value that depends on its
+volume V through the Hall–Petch function h(V) = (6V/π)^(−1/6), interpolated linearly in h
+between the smallest and the largest grain. The two end values are the optional config keys
+`critical_propensity_smallest_cell` (default 0.4) and `critical_propensity_largest_cell`
+(default 0.2), the values of the original code.
 
 ## Repository layout
 

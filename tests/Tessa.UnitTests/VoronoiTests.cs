@@ -93,7 +93,7 @@ public class VoronoiTests
     [Fact]
     public void NativeLibraryReportsExpectedAbiVersion()
     {
-        Assert.Equal(3, FeretGeometry.EnsureNativeLibrary());
+        Assert.Equal(4, FeretGeometry.EnsureNativeLibrary());
     }
 
     // C++ ostream defaults (%g, 6 significant digits), as written by the former Feret tool.

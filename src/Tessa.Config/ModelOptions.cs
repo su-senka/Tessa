@@ -44,9 +44,17 @@ public sealed record ModelOptions
     // files. Only the Neper input files change, not the simulation results.
     public bool ConsistentNeperExport { get; init; }
 
+    // Neper export. The original code ran the lamellar Neper pass with "-regularization 1",
+    // which removes small edges by merging vertices. That distorts or removes thin lamellar
+    // cells, so the lamella volume fraction of 2scale.tess differs from the one placed. Set it
+    // to reproduce older runs (a run.json without a neper_regularization entry used it).
+    // Only 2scale.tess changes, not the simulation results.
+    public bool NeperRegularization { get; init; }
+
     // True when the options give the reference simulation results (results.json); the
-    // Neper export option doesn't affect them.
-    public bool IsReferenceModel => this with { ConsistentNeperExport = false } == Default;
+    // Neper export options don't affect them.
+    public bool IsReferenceModel =>
+        this with { ConsistentNeperExport = false, NeperRegularization = false } == Default;
 }
 
 public enum RandomStreams

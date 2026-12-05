@@ -226,6 +226,28 @@ void zero(double *p, size_t count) {
     for (size_t i = 0; i < count; i++) p[i] = 0.0;
 }
 
+// The six walls that clip a container to the unit cube [0, 1]^3. voro++ keeps pointers to
+// the walls, so they must outlive every compute_cell call on the container.
+struct unit_cube_walls {
+    voro::wall_plane w1{ 1, 0, 0, 1}, w2{ 0, 1, 0, 1}, w3{ 0, 0, 1, 1};
+    voro::wall_plane w4{-1, 0, 0, 0}, w5{ 0,-1, 0, 0}, w6{ 0, 0,-1, 0};
+    void add_to(voro::container_poly &con) {
+        con.add_wall(w1); con.add_wall(w2); con.add_wall(w3);
+        con.add_wall(w4); con.add_wall(w5); con.add_wall(w6);
+    }
+};
+
+// Volume of the part of `cell` (relative coordinates) with lower <= r . u <= upper, for a
+// unit vector u. voro++'s plane(x, y, z, rsq) keeps r . (x, y, z) <= rsq / 2 and returns
+// false when nothing is left.
+double slab_volume_of(voro::voronoicell_neighbor &cell, point u, double lower, double upper) {
+    voro::voronoicell_neighbor cut;
+    cut = cell;
+    if (!cut.plane(u.x, u.y, u.z, 2.0 * upper)) return 0.0;
+    if (!cut.plane(-u.x, -u.y, -u.z, -2.0 * lower)) return 0.0;
+    return cut.volume();
+}
+
 } // namespace
 
 extern "C" {
@@ -338,6 +360,55 @@ int tessa_laguerre_cells(int n, const double *xyz, const double *radii, double d
             }
         }
         offsets[n] = k;
+        return (int)TESSA_VORO_OK;
+    });
+}
+
+int tessa_slab_volumes(int n, const double *xyz, const double *radii, const double *normals,
+                       double delta, int clip_to_unit_cube,
+                       const int *slab_offsets, const double *slabs,
+                       double *cell_volume, double *slab_volume) {
+    return guarded([&] {
+        last_error.clear();
+        if (n <= 0) return fail(TESSA_VORO_INVALID_ARGUMENT, "n must be positive");
+        if (!xyz || !radii || !normals || !slab_offsets || !cell_volume)
+            return fail(TESSA_VORO_INVALID_ARGUMENT, "required array argument is null");
+        if (!(delta >= 0.0)) return fail(TESSA_VORO_INVALID_ARGUMENT, "delta must be >= 0");
+        if (slab_offsets[0] != 0)
+            return fail(TESSA_VORO_INVALID_ARGUMENT, "slab_offsets[0] must be 0");
+        for (int i = 0; i < n; i++)
+            if (slab_offsets[i + 1] < slab_offsets[i])
+                return fail(TESSA_VORO_INVALID_ARGUMENT, "slab_offsets must be non-decreasing");
+        const int m = slab_offsets[n];
+        if (m > 0 && (!slabs || !slab_volume))
+            return fail(TESSA_VORO_INVALID_ARGUMENT, "required array argument is null");
+        for (int j = 0; j < m; j++)
+            if (!(slabs[2 * j] <= slabs[2 * j + 1]))
+                return fail(TESSA_VORO_INVALID_ARGUMENT,
+                            "slab " + std::to_string(j) + ": lower bound is not <= upper bound");
+
+        std::vector<point> unit_normals;
+        if (int rc = load_normals(n, normals, unit_normals)) return rc;
+
+        zero(cell_volume, n);
+        if (m > 0) zero(slab_volume, m);
+
+        laguerre tess;
+        if (int rc = tess.build(n, xyz, radii, delta)) return rc;
+        unit_cube_walls walls;
+        if (clip_to_unit_cube) walls.add_to(*tess.container);
+
+        voro::container_poly &con = *tess.container;
+        voro::voronoicell_neighbor c;
+        for (int jb = 0; jb < con.nxyz; jb++) {
+            for (int ib = 0; ib < con.co[jb]; ib++) {
+                if (!con.compute_cell(c, jb, ib)) continue;
+                const int idx = con.id[jb][ib] - 1;
+                cell_volume[idx] = c.volume();
+                for (int j = slab_offsets[idx]; j < slab_offsets[idx + 1]; j++)
+                    slab_volume[j] = slab_volume_of(c, unit_normals[idx], slabs[2 * j], slabs[2 * j + 1]);
+            }
+        }
         return (int)TESSA_VORO_OK;
     });
 }

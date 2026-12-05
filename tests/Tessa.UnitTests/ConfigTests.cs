@@ -183,14 +183,56 @@ public class ConfigTests
     }
 
     [Fact]
+    public void CriticalPropensitiesDefaultToTheOriginalCode()
+    {
+        var cfg = ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir());
+        Assert.Equal(0.4, cfg.CriticalPropensitySmallestCell);
+        Assert.Equal(0.2, cfg.CriticalPropensityLargestCell);
+    }
+
+    [Fact]
+    public void CriticalPropensitiesAreParsedAndWritten()
+    {
+        var cfg = TinyConfigMinimal();
+        cfg["critical_propensity_smallest_cell"] = System.Text.Json.JsonSerializer.SerializeToElement(0.2);
+        cfg["critical_propensity_largest_cell"] = System.Text.Json.JsonSerializer.SerializeToElement(0.4);
+        var config = ConfigLoader.FromMapping(cfg, TinyDir());
+        Assert.Equal(0.2, config.CriticalPropensitySmallestCell);
+        Assert.Equal(0.4, config.CriticalPropensityLargestCell);
+
+        var json = ConfigWriter.ToJson(config);
+        Assert.Equal(0.2, json["critical_propensity_smallest_cell"]!.GetValue<double>());
+        Assert.Equal(0.4, json["critical_propensity_largest_cell"]!.GetValue<double>());
+    }
+
+    [Theory]
+    [InlineData("critical_propensity_smallest_cell", 0.0)]
+    [InlineData("critical_propensity_largest_cell", 1.0)]
+    public void CriticalPropensityOutsideZeroOneFails(string key, double value)
+    {
+        var cfg = TinyConfigMinimal();
+        cfg[key] = System.Text.Json.JsonSerializer.SerializeToElement(value);
+        var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+        Assert.Contains($"{key}: must be > 0 and < 1", ex.Errors);
+    }
+
+    [Fact]
+    public void NeperRegularizationIsOffByDefault()
+    {
+        Assert.False(ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir()).Model.NeperRegularization);
+        Assert.False(ModelOptions.Default.NeperRegularization);
+    }
+
+    [Fact]
     public void ModelOptionsAreParsed()
     {
         var cfg = TinyConfigMinimal();
-        cfg["model"] = System.Text.Json.JsonDocument.Parse("""
+        cfg["model"] = System.Text.Json.JsonElement.Parse("""
             { "exact_cell_volume": true, "full_precision_geometry": true,
               "canonical_normal_sign": true, "placement_rules": "lamella-2.2",
-              "random_streams": "per-grain", "consistent_neper_export": true }
-            """).RootElement.Clone();
+              "random_streams": "per-grain", "consistent_neper_export": true,
+              "neper_regularization": true }
+            """);
         var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
         Assert.True(model.ExactCellVolume);
         Assert.True(model.FullPrecisionGeometry);
@@ -198,6 +240,7 @@ public class ConfigTests
         Assert.Equal(PlacementRules.Lamella22, model.PlacementRules);
         Assert.Equal(RandomStreams.PerGrain, model.RandomStreams);
         Assert.True(model.ConsistentNeperExport);
+        Assert.True(model.NeperRegularization);
         Assert.False(model.IsReferenceModel);
     }
 
@@ -206,6 +249,7 @@ public class ConfigTests
     public void ConsistentNeperExportKeepsTheReferenceModel()
     {
         Assert.True(new ModelOptions { ConsistentNeperExport = true }.IsReferenceModel);
+        Assert.True(new ModelOptions { NeperRegularization = true }.IsReferenceModel);
         Assert.False(new ModelOptions { ConsistentNeperExport = true, CanonicalNormalSign = true }.IsReferenceModel);
     }
 
@@ -218,7 +262,7 @@ public class ConfigTests
     public void InvalidModelOptionsFail(string modelJson, string expectedError)
     {
         var cfg = TinyConfigMinimal();
-        cfg["model"] = System.Text.Json.JsonDocument.Parse(modelJson).RootElement.Clone();
+        cfg["model"] = System.Text.Json.JsonElement.Parse(modelJson);
         var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
         Assert.Contains(expectedError, ex.Errors);
     }

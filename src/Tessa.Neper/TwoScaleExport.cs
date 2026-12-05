@@ -134,6 +134,30 @@ public static class TwoScaleExport
         }));
     }
 
+    // What WriteInputs gives Neper for one grain: the segments whose widths are written to
+    // lam_wid, the number of orientation lines in cell<i>, and the segments left out.
+    // The export means layer k to take its width from entry k of lam_wid and its orientation
+    // from line k of cell<i>, so when the counts differ every layer after a skipped segment
+    // gets the orientation meant for its neighbour; when they agree but segments were
+    // skipped, the later layers move by the skipped width.
+    public static ExportedGrain Exported(IReadOnlyList<Segment> segments, bool consistentSegments)
+    {
+        if (consistentSegments)
+        {
+            var kept = KeptSegments(segments);
+            var dropped = ReferenceEquals(kept, segments)
+                ? []
+                : segments.Where(s => s.Length < MinimumSegmentWidth).ToList();
+            return new ExportedGrain(kept, kept.Count, dropped);
+        }
+        if (segments.Count == 1)
+            return new ExportedGrain(segments, 1, []);
+        return new ExportedGrain(
+            segments.Where(s => s.Length >= MinimumSegmentWidth).ToList(),
+            segments.Count,
+            segments.Where(s => s.Length < MinimumSegmentWidth).ToList());
+    }
+
     // The segments written with consistentSegments: all of a single-segment grain; otherwise
     // those at least MinimumSegmentWidth wide (all of them if none is).
     private static IReadOnlyList<Segment> KeptSegments(IReadOnlyList<Segment> segments)
@@ -158,9 +182,12 @@ public static class TwoScaleExport
 
     // create_second_tessellation(): splits every grain of small.tess into lamellae of the
     // widths in lam_wid, perpendicular to small_normals, with per-layer orientations.
-    public static IReadOnlyList<string> SecondTessellationArguments(int grains) =>
+    // regularization (ModelOptions.NeperRegularization) adds the original "-regularization 1",
+    // which merges small edges and so can merge or remove thin lamellae.
+    public static IReadOnlyList<string> SecondTessellationArguments(int grains, bool regularization = false) =>
     [
-        "-T", "-regularization", "1",
+        "-T",
+        .. regularization ? new[] { "-regularization", "1" } : [],
         "-n", $"{grains}::from_morpho",
         "-morphooptiini", $"file({SmallTess})",
         "-morpho", "voronoi::lamellar(w=msfile(lam_wid),v=msfile(small_normals),pos=msfile(lam_pos))",
@@ -172,14 +199,14 @@ public static class TwoScaleExport
     // Runs both Neper passes in `directory` and checks the outputs. Returns the paths of
     // small.tess and 2scale.tess.
     public static (string SmallTess, string TwoScaleTess) RunNeper(
-        INeperRunner neper, TwoScaleLayout layout, string directory)
+        INeperRunner neper, TwoScaleLayout layout, string directory, bool regularization = false)
     {
         int grains = layout.Cells.Count;
         neper.Run(FirstTessellationArguments(grains), directory);
         var small = Path.Combine(directory, SmallTess);
         TessellationIo.AssertValid(small, minCells: grains);
 
-        neper.Run(SecondTessellationArguments(grains), directory);
+        neper.Run(SecondTessellationArguments(grains, regularization), directory);
         var twoScale = Path.Combine(directory, TwoScaleTess);
         TessellationIo.AssertValid(twoScale, minCells: grains);
         return (small, twoScale);
@@ -187,4 +214,13 @@ public static class TwoScaleExport
 
     private static void Write(string directory, string name, IEnumerable<string> lines) =>
         Filesystem.WriteText(Path.Combine(directory, name), string.Concat(lines));
+}
+
+// One grain of the Neper export: the segments written to lam_wid (in order), the number of
+// orientation lines written to cell<i>, and the segments that were left out.
+public sealed record ExportedGrain(
+    IReadOnlyList<Segment> Widths, int Orientations, IReadOnlyList<Segment> Skipped)
+{
+    // Every layer gets the orientation meant for it.
+    public bool OrientationsMatch => Orientations == Widths.Count;
 }

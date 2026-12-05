@@ -13,7 +13,8 @@ results so far. Every run records its options in `run.json` (`model`, with
   "canonical_normal_sign": false,
   "placement_rules": "tessa",
   "random_streams": "shared",
-  "consistent_neper_export": false
+  "consistent_neper_export": false,
+  "neper_regularization": false
 }
 ```
 
@@ -25,6 +26,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
 | `consistent_neper_export` | `false` | Keep the two Neper segment files consistent; the original export can crash Neper. |
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
+| `neper_regularization` | `false` | Run Neper's lamellar pass with `-regularization 1`, as the original code did. |
 
 ## `exact_cell_volume` (S1)
 
@@ -109,6 +111,45 @@ With `true`, a skipped segment is dropped from both files (a grain whose segment
 narrower keeps all of them). Only the Neper input files and `2scale.tess` change, not
 `results.json`, so the run still counts as the reference model (`is_reference_model`). The
 default reproduces the original files byte for byte (`TwoScaleExportTests`).
+
+## `neper_regularization`
+
+The original code built `2scale.tess` with `-regularization 1`. Neper's regularization
+removes small edges by merging vertices. In a lamellar tessellation that distorts or removes
+thin lamellar cells, so the lamella volume fraction of `2scale.tess` differs from the one the
+solver placed, unpredictably from grain to grain. The default leaves it out. Set `true` only
+to reproduce older runs: a `run.json` without a `neper_regularization` entry was made with
+regularization.
+
+Like `consistent_neper_export`, it changes only `2scale.tess`, not `results.json`, so the run
+still counts as the reference model. Without regularization a mesher may meet very short
+edges; meshing the exact geometry instead of Neper's is planned.
+
+## Twin volume fraction check
+
+Every run writes `fraction_check.csv` and a summary under `fraction_check` in `run.json`.
+For each grain it compares the target twin volume fraction with what each step delivers:
+
+| Column | Meaning |
+| --- | --- |
+| `target_fraction` | The solver's target: the grain's volume fraction if it twins (inner grain, propensity above its threshold), else 0. |
+| `solver_fraction` | Σ lamella volume / grain volume as the solver measures it (interpolated volume function). |
+| `exact_fraction` | The same lamellae measured exactly by voro++ in the whole grain. |
+| `cube_fraction` | The lamellae measured exactly in the part of the grain inside the unit cube: what an exact two-scale mesh holds. |
+| `cube_volume` | The grain's volume inside the unit cube. |
+| `neper_id` | The grain's number in the Neper export (`small.tess`, `cell<neper_id>`, line of `lam_wid`); empty outside the cube. |
+| `segments`, `widths_written`, `orientations_written` | Gap and lamella segments in the cube, entries written to `lam_wid`, lines written to `cell<neper_id>`. |
+| `skipped_lamella_width`, `skipped_gap_width` | Total width of the segments left out of `lam_wid` (narrower than 0.001). |
+
+The summary gives the largest solver and exact errors over twinning grains, the twin
+fraction of the whole cube (target and exact), and how many grains lost segments in the Neper
+input. With the original export a skipped segment keeps its orientation line, so every later
+layer of that grain gets its neighbour's orientation (`grains_with_misassigned_orientations`);
+`consistent_neper_export` avoids that but still moves the later layers by the skipped width.
+The fraction actually in `2scale.tess` is not measured yet.
+
+The difference between `exact_fraction` and `solver_fraction` is the error of the sampled
+volume function (up to about 0.01 on the medium test fixture); `exact_cell_volume` reduces it.
 
 ## Not available as options
 

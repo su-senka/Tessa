@@ -159,6 +159,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
             // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
             new("Random numbers", model["random_streams"]?.GetValue<string>() == "per-grain" ? "One stream per grain" : "One stream"),
             new("Neper input", model["consistent_neper_export"]?.GetValue<bool>() == true ? "Consistent" : "As the original code"),
+            // Older runs have no neper_regularization entry: they used it.
+            new("Neper regularization", model["neper_regularization"]?.GetValue<bool>() ?? true ? "On (original)" : "Off"),
         };
         foreach (var (key, label) in new[] { ("exact_cell_volume", "Exact grain volumes"), ("full_precision_geometry", "Full-precision geometry"), ("canonical_normal_sign", "Canonical normal sign") })
             modelRows.Add(new InfoRow(label, model[key]!.GetValue<bool>() ? "On" : "Off"));
@@ -179,6 +181,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
                 new InfoRow("Max lamellae / grain", config["max_lamellae_per_cell"]!.ToJsonString()),
                 new InfoRow("Half-width", $"{Num(config["min_lamella_width"])} – {Num(config["max_lamella_width"])}"),
                 new InfoRow("Growth rates", string.Join(", ", config["growth_rates"]!.AsArray().Select(Num))),
+                // Older runs have no entry: they used 0.4 (smallest) and 0.2 (largest).
+                new InfoRow("Twinning threshold", $"{Num(config["critical_propensity_smallest_cell"] ?? 0.4)} (smallest grain) – {Num(config["critical_propensity_largest_cell"] ?? 0.2)} (largest)"),
             ]),
             new("Model", modelRows),
             new("Inputs", m["inputs"]!.AsArray().Select(i => new InfoRow(

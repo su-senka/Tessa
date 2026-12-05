@@ -24,6 +24,8 @@ public static class ConfigWriter
             ["min_lamella_width"] = config.MinLamellaWidth,
             ["max_lamella_width"] = config.MaxLamellaWidth,
             ["growth_rates"] = Numbers(config.GrowthRates),
+            ["critical_propensity_smallest_cell"] = config.CriticalPropensitySmallestCell,
+            ["critical_propensity_largest_cell"] = config.CriticalPropensityLargestCell,
             ["kappa"] = config.Kappa,
             ["us"] = Numbers(config.Us),
             ["vs"] = Numbers(config.Vs),
@@ -47,6 +49,7 @@ public static class ConfigWriter
         ["placement_rules"] = ConfigLoader.PlacementRulesToString(model.PlacementRules),
         ["random_streams"] = ConfigLoader.RandomStreamsToString(model.RandomStreams),
         ["consistent_neper_export"] = model.ConsistentNeperExport,
+        ["neper_regularization"] = model.NeperRegularization,
     };
 
     private static JsonArray Numbers(IEnumerable<double> values) =>

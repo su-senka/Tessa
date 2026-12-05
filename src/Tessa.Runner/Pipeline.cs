@@ -117,12 +117,15 @@ public static class Pipeline
         BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
         var neperDir = Path.Combine(workspace.ArtifactsDir, "neper");
         var layout = ExportTwoScale(config, inputs, twinning, cells, neperDir, format);
+        var fractionRows = FractionCheck.Compute(inputs, twinning, cells, layout, config.Model.ConsistentNeperExport);
+        var fractionPath = FractionCheck.Write(Path.Combine(workspace.ArtifactsDir, FractionCheck.FileName), fractionRows);
+        manifest.FractionCheck = FractionCheck.Summary(fractionRows);
         string? smallTess = null, twoScaleTess = null;
         if (request.RunNeper)
         {
             // Neper failures surface as exceptions — no silent fallback.
             var neper = request.Neper ?? NeperProcessRunner.Create();
-            var (small, twoScale) = TwoScaleExport.RunNeper(neper, layout, neperDir);
+            var (small, twoScale) = TwoScaleExport.RunNeper(neper, layout, neperDir, config.Model.NeperRegularization);
             smallTess = TessellationIo.CopyArtifact(small, Path.Combine(workspace.ArtifactsDir, TwoScaleExport.SmallTess));
             twoScaleTess = TessellationIo.CopyArtifact(twoScale, Path.Combine(workspace.ArtifactsDir, TwoScaleExport.TwoScaleTess));
         }
@@ -132,6 +135,7 @@ public static class Pipeline
         var manifestPath = manifest.Write(solverResult, cells, new Dictionary<string, string>
         {
             ["results"] = resultsPath,
+            ["fraction_check"] = fractionPath,
             ["small_tess"] = smallTess ?? "",
             ["two_scale_tess"] = twoScaleTess ?? "",
             ["neper_inputs"] = neperDir,
@@ -250,7 +254,7 @@ public static class Pipeline
             cells.Add(cell);
         }
 
-        ComputeTwinningThresholds(cells);
+        ComputeTwinningThresholds(cells, config.CriticalPropensitySmallestCell, config.CriticalPropensityLargestCell);
         return cells;
     }
 
@@ -335,7 +339,8 @@ public static class Pipeline
     }
 
     // Mirrors _compute_twinning_thresholds(): Hall-Petch relation, linear interpolation.
-    // minLoc is the threshold for the smallest cell; maxLoc for the largest.
+    // minLoc is the threshold for the smallest cell; maxLoc for the largest (config
+    // critical_propensity_smallest_cell / _largest_cell).
     internal static void ComputeTwinningThresholds(
         IReadOnlyList<Cell> cells,
         double minLoc = 0.4,
