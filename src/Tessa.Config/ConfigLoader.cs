@@ -113,7 +113,8 @@ public static class ConfigLoader
         var optional = new HashSet<string>
         {
             "target_path", "param_path", "strain", "seed", "run_workdir_policy",
-            "run_id", "solver_backend", "use_simul_annealing", "model"
+            "run_id", "solver_backend", "use_simul_annealing", "model",
+            "critical_propensity_smallest_cell", "critical_propensity_largest_cell",
         };
 
         var unknown = data.Keys
@@ -356,7 +357,7 @@ public static class ConfigLoader
             var known = new[]
             {
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "placement_rules",
-                "random_streams", "consistent_neper_export",
+                "random_streams", "consistent_neper_export", "neper_regularization",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -404,6 +405,7 @@ public static class ConfigLoader
                 PlacementRules = rules,
                 RandomStreams = streams,
                 ConsistentNeperExport = Flag("consistent_neper_export"),
+                NeperRegularization = Flag("neper_regularization"),
             };
         }
 
@@ -431,6 +433,19 @@ public static class ConfigLoader
 
         if (maxLamellaWidth < minLamellaWidth)
             errors.Add("max_lamella_width: must be >= min_lamella_width");
+
+        var criticalSmallest = AsFloat("critical_propensity_smallest_cell",
+            defaultValue: AppConfig.DefaultCriticalPropensitySmallestCell);
+        var criticalLargest = AsFloat("critical_propensity_largest_cell",
+            defaultValue: AppConfig.DefaultCriticalPropensityLargestCell);
+        foreach (var (fieldName, value) in new[]
+        {
+            ("critical_propensity_smallest_cell", criticalSmallest),
+            ("critical_propensity_largest_cell", criticalLargest),
+        })
+        {
+            if (!(value > 0 && value < 1)) errors.Add($"{fieldName}: must be > 0 and < 1");
+        }
 
         // Lamella j uses growth_rates[j], so every possible lamella needs a rate.
         var growthRates = AsRates("growth_rates");
@@ -463,6 +478,8 @@ public static class ConfigLoader
             MinLamellaWidth = minLamellaWidth,
             MaxLamellaWidth = maxLamellaWidth,
             GrowthRates = growthRates,
+            CriticalPropensitySmallestCell = criticalSmallest,
+            CriticalPropensityLargestCell = criticalLargest,
             Kappa = AsFloat("kappa", defaultValue: 0.0),
             Us = AsVec3("us", defaultValue: [0.0, 0.0, 1.0]),
             Vs = AsVec3("vs", defaultValue: [1.0, 1.0, 1.0]),

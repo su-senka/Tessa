@@ -31,6 +31,9 @@ internal sealed class RunManifest
     public required int Seed { get; init; }
     public required DateTimeOffset StartedUtc { get; init; }
 
+    // Summary of fraction_check.csv (FractionCheck.Summary), written as "fraction_check".
+    public JsonObject? FractionCheck { get; set; }
+
     public void RecordStage(PipelineStage stage, TimeSpan elapsed) => _stages.Add((stage, elapsed));
 
     public string Write(
@@ -73,6 +76,7 @@ internal sealed class RunManifest
                 ["twinned_cells"] = cells.Count(c => c.Lamellae.Count > 0),
                 ["lamellae"] = cells.Sum(c => c.Lamellae.Count),
             },
+            ["fraction_check"] = FractionCheck,
             ["stages"] = new JsonArray(_stages
                 .Select(s => (JsonNode)new JsonObject
                 {

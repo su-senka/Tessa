@@ -24,7 +24,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a signature or the meaning of an argument changes. */
-#define TESSA_VORO_ABI_VERSION 3
+#define TESSA_VORO_ABI_VERSION 4
 
 enum {
     TESSA_VORO_OK = 0,
@@ -74,6 +74,29 @@ TESSA_VORO_API int tessa_feret_bounded(
     int n, const double *xyz, const double *radii, const double *normals,
     double delta,
     double *a, double *b, double *cell_volume);
+
+/*
+ * Exact volumes of slabs of the cells (ABI 4).
+ *
+ * The tessellation is built as in tessa_feret_full; with clip_to_unit_cube != 0 it is
+ * clipped to [0, 1]^3 as in tessa_feret_bounded. Slab j of cell i is the part of the cell
+ * with  lower <= (p - g_i) . u_i <= upper,  where (lower, upper) = (slabs[2j], slabs[2j+1])
+ * and t = (p - g_i) . u_i is measured exactly as for a and b (u_i is normals[i] normalised).
+ * The slabs of cell i are j = slab_offsets[i] .. slab_offsets[i+1] - 1; slab_offsets has
+ * n + 1 non-decreasing entries starting at 0.
+ *
+ *   cell_volume[i]   exact volume of cell i (of its part inside the cube when clipping),
+ *   slab_volume[j]   exact volume of the part of the cell inside slab j.
+ *
+ * Slabs may overlap and need not lie inside the cell; an empty intersection has volume 0.
+ * Cells that voro++ cannot compute, or that lie outside the cube, report zero volumes.
+ * slabs and slab_volume may be NULL when there are no slabs.
+ */
+TESSA_VORO_API int tessa_slab_volumes(
+    int n, const double *xyz, const double *radii, const double *normals,
+    double delta, int clip_to_unit_cube,
+    const int *slab_offsets, const double *slabs,
+    double *cell_volume, double *slab_volume);
 
 /*
  * Cells of the Laguerre tessellation of the box [-delta, 1 + delta]^3 (built as in

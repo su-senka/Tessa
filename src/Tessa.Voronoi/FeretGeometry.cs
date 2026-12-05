@@ -74,6 +74,54 @@ public static class FeretGeometry
         return new FeretResult(a, b, volumes, VolumeFunctions: null);
     }
 
+    // Exact volumes of slabs of the cells: slabs[i][k] is the part of cell i with
+    // Lower <= (p - g_i) . u_i <= Upper, t measured along directions[i] exactly as the Feret
+    // interval [a, b] is. With clipToUnitCube the cells are first clipped to [0, 1]^3 (as in
+    // ComputeClippedToUnitCube). Returns each cell's exact (clipped) volume and the volume of
+    // each of its slabs; slabs outside the cell have volume 0.
+    public static SlabVolumes ComputeSlabVolumes(
+        IReadOnlyList<IReadOnlyList<double>> generators,
+        IReadOnlyList<double> radii,
+        IReadOnlyList<IReadOnlyList<double>> directions,
+        IReadOnlyList<IReadOnlyList<Slab>> slabs,
+        bool clipToUnitCube,
+        double domainPadding = DefaultDomainPadding)
+    {
+        var input = Pack(generators, radii, directions);
+        int n = radii.Count;
+        if (slabs.Count != n)
+            throw new ArgumentException($"{slabs.Count} slab lists for {n} generators.", nameof(slabs));
+
+        var offsets = new int[n + 1];
+        for (int i = 0; i < n; i++)
+            offsets[i + 1] = offsets[i] + slabs[i].Count;
+        var bounds = new double[2 * offsets[n]];
+        for (int i = 0, j = 0; i < n; i++)
+            foreach (var slab in slabs[i])
+            {
+                bounds[j++] = slab.Lower;
+                bounds[j++] = slab.Upper;
+            }
+
+        var cellVolumes = new double[n];
+        var slabVolumes = new double[offsets[n]];
+        unsafe
+        {
+            fixed (double* xyz = input.Xyz, r = input.Radii, dirs = input.Directions,
+                   pb = bounds, pc = cellVolumes, ps = slabVolumes)
+            fixed (int* po = offsets)
+            {
+                Check(NativeMethods.tessa_slab_volumes(
+                    n, xyz, r, dirs, domainPadding, clipToUnitCube ? 1 : 0, po, pb, pc, ps));
+            }
+        }
+
+        var perCell = new double[n][];
+        for (int i = 0; i < n; i++)
+            perCell[i] = slabVolumes[offsets[i]..offsets[i + 1]];
+        return new SlabVolumes(cellVolumes, perCell);
+    }
+
     // Loads the native library and returns its ABI version; throws GeometryException with
     // a helpful message if it cannot be loaded or is incompatible.
     public static int EnsureNativeLibrary()

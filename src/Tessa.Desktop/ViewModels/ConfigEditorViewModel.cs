@@ -266,6 +266,10 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             F("min_distance_from_endpoints", "Distance from grain boundary", FieldKind.Number),
             F("min_distance_among_lamellae", "Distance between lamellae", FieldKind.Number),
             F("growth_rates", "Growth rates", FieldKind.NumberList, "One rate θ per lamella (comma-separated).", placeholder: "1.0, 1.2, 1.2"),
+            F("critical_propensity_smallest_cell", "Twinning threshold, smallest grain", FieldKind.Number,
+                "Critical propensity ψ of the smallest grain; other grains are interpolated by the Hall–Petch function.", placeholder: "0.4"),
+            F("critical_propensity_largest_cell", "Twinning threshold, largest grain", FieldKind.Number,
+                "Critical propensity ψ of the largest grain.", placeholder: "0.2"),
         ]));
         Sections.Add(new ConfigSection("Inputs", "Relative paths are resolved against the config file's folder.",
         [
@@ -296,6 +300,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 [new("shared", "One stream (reference)"), new("per-grain", "One stream per grain")]),
             F("model.consistent_neper_export", "Consistent Neper input", FieldKind.Toggle,
                 "Drop very narrow segments from both Neper files. The original export makes Neper crash on some grains."),
+            F("model.neper_regularization", "Neper regularization", FieldKind.Toggle,
+                "The original export's \"-regularization 1\". It merges or removes thin lamellae; use it only to reproduce older runs."),
         ]));
         Sections.Add(new ConfigSection("Output", null,
         [

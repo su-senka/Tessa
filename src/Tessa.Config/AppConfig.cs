@@ -15,6 +15,15 @@ public sealed record AppConfig
     public required double MinLamellaWidth { get; init; }
     public required double MaxLamellaWidth { get; init; }
     public required IReadOnlyList<double> GrowthRates { get; init; }
+
+    // Critical propensity for twinning of the smallest and the largest grain; the threshold
+    // of other grains is interpolated between them by the Hall–Petch function
+    // h(V) = (6V/π)^(-1/6). The defaults are those of the original code (Lamella-2.2): the
+    // smallest grain needs the higher propensity.
+    public const double DefaultCriticalPropensitySmallestCell = 0.4;
+    public const double DefaultCriticalPropensityLargestCell = 0.2;
+    public double CriticalPropensitySmallestCell { get; init; } = DefaultCriticalPropensitySmallestCell;
+    public double CriticalPropensityLargestCell { get; init; } = DefaultCriticalPropensityLargestCell;
     public required double Kappa { get; init; }
     public required IReadOnlyList<double> Us { get; init; }
     public required IReadOnlyList<double> Vs { get; init; }

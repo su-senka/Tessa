@@ -7,7 +7,7 @@ namespace Tessa.Voronoi;
 internal static unsafe partial class NativeMethods
 {
     public const string LibraryName = "tessa_voro";
-    public const int ExpectedAbiVersion = 3;
+    public const int ExpectedAbiVersion = 4;
 
     // Lets a run point at a specific build of the library (e.g. a debug build).
     public const string OverrideVariable = "TESSA_NATIVE_LIB";
@@ -50,6 +50,13 @@ internal static unsafe partial class NativeMethods
         int n, double* xyz, double* radii, double* normals,
         double delta,
         double* a, double* b, double* cellVolume);
+
+    [LibraryImport(LibraryName)]
+    public static partial int tessa_slab_volumes(
+        int n, double* xyz, double* radii, double* normals,
+        double delta, int clipToUnitCube,
+        int* slabOffsets, double* slabs,
+        double* cellVolume, double* slabVolume);
 
     [LibraryImport(LibraryName)]
     public static partial int tessa_laguerre_cells(

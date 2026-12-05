@@ -59,10 +59,21 @@ public sealed class TwoScaleExportTests : IDisposable
             "-ori file(ori,des=euler-bunge:passive) -oridescriptor euler-bunge:passive -o small",
             string.Join(' ', neper.Calls[0].Arguments));
         Assert.Equal(
-            "-T -regularization 1 -n 5::from_morpho -morphooptiini file(small.tess) " +
+            "-T -n 5::from_morpho -morphooptiini file(small.tess) " +
             "-morpho voronoi::lamellar(w=msfile(lam_wid),v=msfile(small_normals),pos=msfile(lam_pos)) " +
             "-ori random::file(ori2,des=euler-bunge:passive) -oridescriptor euler-bunge:passive -o 2scale",
             string.Join(' ', neper.Calls[1].Arguments));
+    }
+
+    // model.neper_regularization restores the original second pass exactly.
+    [Fact]
+    public void RegularizationRestoresTheOriginalSecondPass()
+    {
+        Assert.Equal(
+            "-T -regularization 1 -n 5::from_morpho -morphooptiini file(small.tess) " +
+            "-morpho voronoi::lamellar(w=msfile(lam_wid),v=msfile(small_normals),pos=msfile(lam_pos)) " +
+            "-ori random::file(ori2,des=euler-bunge:passive) -oridescriptor euler-bunge:passive -o 2scale",
+            string.Join(' ', TwoScaleExport.SecondTessellationArguments(5, regularization: true)));
     }
 
     // Runs the real Neper when it is installed (it is not a build requirement).
