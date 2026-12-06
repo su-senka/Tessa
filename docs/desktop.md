@@ -48,6 +48,16 @@ dotnet run --project src/Tessa.Desktop
   table; selecting a row in the table outlines the grain in the section. Runs made before
   Tessa wrote the geometry offer *Build Geometry*, which derives it from the run's
   configuration and results.
+
+  **3D** shows the block instead: the plane cuts it (the part with n · p ≤ offset stays,
+  capped by the exact section; *Cut at the plane* off shows the whole cube), with the same
+  colours. Drag to rotate, scroll to zoom, double-click to reset the view; clicking selects a
+  grain as in the section. In 3D the highlight filters hide the other grains. *Explode* moves
+  grains away from the cube's centre and spreads each grain's layers along its twin normal;
+  *Only the selected grain* shows one grain and its lamellae. *Show the mesh* (after
+  `tessa mesh`) draws the run's tetrahedra instead: every element whose centroid is on the
+  near side of the plane, with its edges. The view is rendered on the CPU (no GPU needed); a
+  200-grain specimen with its 386k-element mesh renders in a few milliseconds per frame.
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
   and **Use in New Run** points the configuration at the new files. Replacing existing inputs

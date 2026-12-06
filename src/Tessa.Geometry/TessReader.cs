@@ -16,8 +16,40 @@ public sealed record Tessellation(
 {
     public int CellCount => Polyhedra.Count;
 
+    private int[][]? _faceCells;
+
     // The distinct vertices of a cell.
     public int[] CellVertices(int cell) => Polyhedra[cell].SelectMany(f => Faces[f.Face]).Distinct().ToArray();
+
+    // The cells on either side of every face (the second is -1 for a face on the domain's
+    // boundary).
+    public IReadOnlyList<int[]> FaceCells
+    {
+        get
+        {
+            if (_faceCells is not null) return _faceCells;
+            var cells = new int[Faces.Count][];
+            for (int f = 0; f < cells.Length; f++) cells[f] = [-1, -1];
+            for (int c = 0; c < Polyhedra.Count; c++)
+                foreach (var (f, _) in Polyhedra[c])
+                    cells[f][cells[f][0] < 0 ? 0 : 1] = c;
+            return _faceCells = cells;
+        }
+    }
+
+    // The cell across a face from the given cell, or -1.
+    public int Neighbour(int face, int cell)
+    {
+        var pair = FaceCells[face];
+        return pair[0] == cell ? pair[1] : pair[0];
+    }
+
+    // Average of a cell's vertices (inside it, as the cells are convex).
+    public Vec3 VertexCentre(int cell)
+    {
+        var v = CellVertices(cell);
+        return v.Aggregate(Vec3.Zero, (s, i) => s + Vertices[i]) / v.Length;
+    }
 }
 
 // Reads Neper tessellation files (format 3.x, as Neper and TessWriter write them). Only

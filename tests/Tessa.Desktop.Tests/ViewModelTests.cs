@@ -215,4 +215,131 @@ public sealed class ViewModelTests : IDisposable
         Assert.Contains(section.Shapes, s => s.Dimmed);
         Assert.Contains(section.Shapes, s => !s.Dimmed);
     }
+
+    private RunDetailViewModel MediumRun(string name)
+    {
+        var fixture = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "medium");
+        var config = ConfigLoader.LoadConfig(TinyConfig) with
+        {
+            TessellationPath = Path.Combine(fixture, "tessellation"),
+            OrientationSamplePath = Path.Combine(fixture, "orientations"),
+            InnerCellsPath = Path.Combine(fixture, "inner_cells"),
+            TargetPath = _dir,
+            Seed = 42,
+        };
+        SimulationRunner.RunSimulation(config, runIdOverride: name, runNeper: false);
+        return new RunDetailViewModel(RunLibrary.Discover([_dir]).Single(r => r.Name == name));
+    }
+
+    // 3D: the block cut at the plane, exploded, isolated, and picking.
+    [Fact]
+    public void ThreeDSceneCutsExplodesAndPicks()
+    {
+        var run = MediumRun("scene");
+        run.SelectedTab = RunTab.Section;
+        var section = run.Section;
+        section.Mode = SectionMode.ThreeD;
+        Assert.NotEmpty(section.SceneTriangles);
+
+        // Uncut, the block's surface: the six cube faces. Cut at z = 0.5 the top half goes
+        // and the view keeps its fit.
+        section.CutAtPlane = false;
+        int whole = section.SceneTriangles.Count;
+        Assert.All(section.SceneTriangles, t => Assert.True(OnCubeFace(t.A) && OnCubeFace(t.B) && OnCubeFace(t.C)));
+        section.CutAtPlane = true;
+        Assert.All(section.SceneTriangles, t => Assert.True(t.A.Z <= 0.5f + 1e-6f && t.B.Z <= 0.5f + 1e-6f && t.C.Z <= 0.5f + 1e-6f));
+        Assert.Equal(System.Numerics.Vector3.One, section.FitMax - section.FitMin);
+
+        // Exploding shows the faces between cells and grows the view.
+        section.Explode = 0.5;
+        Assert.True(section.SceneTriangles.Count > whole);
+        Assert.True((section.FitMax - section.FitMin).X > 1.2f);
+        section.Explode = 0;
+
+        // Picking selects the grain (and the Grains row); only that grain can be shown.
+        int item = section.SceneTriangles[0].Item;
+        section.PickCommand.Execute(item);
+        int cid = section.SelectedCid!.Value;
+        Assert.Equal(cid, run.SelectedGrain?.Grain);
+        Assert.Contains(section.SceneHighlight!, h => h);
+        section.SelectedOnly = true;
+        Assert.NotEmpty(section.SceneTriangles);
+        var items = section.SceneTriangles.Select(t => t.Item).Distinct().ToList();
+        Assert.All(items, i => Assert.True(section.SceneHighlight![i]));
+        Assert.False(section.SceneShowsCube);
+        section.PickCommand.Execute(-1);
+        Assert.Null(section.SelectedCid);
+    }
+
+    private static bool OnCubeFace(System.Numerics.Vector3 p)
+    {
+        static bool Wall(float v) => Math.Abs(v) < 1e-5f || Math.Abs(v - 1) < 1e-5f;
+        return Wall(p.X) || Wall(p.Y) || Wall(p.Z);
+    }
+
+    // 3D with the run's mesh (needs Gmsh; skipped without it).
+    [Fact]
+    public async Task ThreeDShowsTheMesh()
+    {
+        var gmshPath = Tessa.Meshing.GmshExecutable.Discover();
+        if (gmshPath is null) return;
+        var run = MediumRun("meshed");
+        MeshStage.MeshRun(run.Summary.WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath),
+            improve: null);
+        run = new RunDetailViewModel(run.Summary);
+        run.SelectedTab = RunTab.Section;
+        var section = run.Section;
+        section.Mode = SectionMode.ThreeD;
+        Assert.True(section.HasMesh);
+        int geometry = section.SceneTriangles.Count;
+
+        section.ShowMesh = true;
+        for (int i = 0; i < 600 && section.IsLoadingMesh; i++) await Task.Delay(50);
+        Assert.False(section.IsLoadingMesh);
+        Assert.True(section.SceneTriangles.Count > 5 * geometry);
+        Assert.All(section.SceneTriangles, t => Assert.Equal(7, t.Edges));
+
+        // Without the cut, the mesh's surface is the cube's.
+        section.CutAtPlane = false;
+        Assert.All(section.SceneTriangles, t => Assert.True(OnCubeFace(t.A) && OnCubeFace(t.B) && OnCubeFace(t.C)));
+    }
+}
+
+public sealed class SoftwareRendererTests
+{
+    private static Tessa.Desktop.Rendering.SceneTriangle[] Quad(float x, int item) =>
+    [
+        new(new(x, 0, 0), new(x, 1, 0), new(x, 1, 1), 0xFF808080, item, 3),
+        new(new(x, 0, 0), new(x, 1, 1), new(x, 0, 1), 0xFF808080, item, 6),
+    ];
+
+    [Fact]
+    public void NearerTrianglesWinAndBackFacesAreCulled()
+    {
+        var renderer = new Tessa.Desktop.Rendering.SoftwareRenderer();
+        var camera = new Tessa.Desktop.Rendering.OrbitCamera(0, 0, 1); // looking along −x
+        var centre = new System.Numerics.Vector3(0.5f, 0.5f, 0.5f);
+
+        renderer.Render([.. Quad(0.2f, 1), .. Quad(0.8f, 2)], camera, centre, 1, 100, 100, 1);
+        Assert.Equal(2, renderer.ItemAt(50, 50));
+        Assert.Equal(-1, renderer.ItemAt(1, 1));
+        Assert.Equal(0, renderer.Pixels[0]); // transparent where nothing is drawn
+        Assert.NotEqual(0, renderer.Pixels[50 * 100 + 50]);
+
+        // Seen from behind (−x side), both quads face away.
+        renderer.Render([.. Quad(0.2f, 1), .. Quad(0.8f, 2)], camera with { Azimuth = 180 }, centre, 1, 100, 100, 1);
+        Assert.Equal(-1, renderer.ItemAt(50, 50));
+    }
+
+    [Fact]
+    public void OnlyPolygonEdgesAreDrawn()
+    {
+        var renderer = new Tessa.Desktop.Rendering.SoftwareRenderer();
+        renderer.Render(Quad(0.5f, 0), new(0, 0, 1), new(0.5f, 0.5f, 0.5f), 1, 200, 200, 1);
+        int fill = renderer.Pixels[100 * 200 + 120];
+        // The diagonal of the quad (y = z) is not an edge; its outline is.
+        Assert.Equal(fill, renderer.Pixels[100 * 200 + 100]);
+        int left = Enumerable.Range(0, 200).First(x => renderer.Items[100 * 200 + x] == 0);
+        Assert.NotEqual(fill, renderer.Pixels[100 * 200 + left]);
+    }
 }

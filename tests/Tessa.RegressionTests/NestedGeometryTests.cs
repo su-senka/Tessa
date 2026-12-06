@@ -223,4 +223,32 @@ public sealed class NestedGeometryTests : IDisposable
             Assert.True(Vec3.Dot(Vec3.Newell(p.Points), n) > 0);
         }
     }
+
+    // Clipping every sub-cell at a plane (with caps) leaves closed cells that fill exactly the
+    // cube's part below the plane; without a plane every cell is closed and they fill the cube.
+    [Theory]
+    [InlineData(0, 0, 1, 0.3, 0.3)]
+    [InlineData(1, 0, 0, 0.77, 0.77)]
+    [InlineData(1, 1, 1, 0.5, 1.0 / 48)] // the corner tetrahedron x + y + z ≤ 0.5: 0.5³ / 6
+    public void ClippedCellsFillTheCubeBelowThePlane(double nx, double ny, double nz, double offset, double expected)
+    {
+        var result = Build("medium");
+        var path = Path.Combine(_dir, "nested.tess");
+        TessWriter.Write(result.Geometry, result.Geometry.SubCells.Select(_ => (IReadOnlyList<double>)[0.0, 0, 0]).ToList(), path);
+        var tess = TessReader.Read(path);
+        var length = new Vec3(nx, ny, nz).Length;
+        var plane = new SectionPlane(new Vec3(nx, ny, nz) / length, offset / length);
+
+        double total = 0, whole = 0;
+        for (int c = 0; c < tess.CellCount; c++)
+        {
+            var clipped = PlaneSection.ClipCell(tess, c, plane);
+            double v = PlaneSection.Volume(clipped.Select(p => p.Polygon));
+            Assert.True(v >= -1e-15, $"cell {c}: negative volume {v}");
+            total += v;
+            whole += PlaneSection.Volume(PlaneSection.ClipCell(tess, c, null).Select(p => p.Polygon));
+        }
+        Assert.Equal(expected, total, 12);
+        Assert.Equal(1, whole, 12);
+    }
 }
