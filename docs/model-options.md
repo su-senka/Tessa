@@ -144,9 +144,12 @@ For each grain it compares the target twin volume fraction with what each step d
 The summary gives the largest solver and exact errors over twinning grains, the twin
 fraction of the whole cube (target and exact), and how many grains lost segments in the Neper
 input. With the original export a skipped segment keeps its orientation line, so every later
-layer of that grain gets its neighbour's orientation (`grains_with_misassigned_orientations`);
-`consistent_neper_export` avoids that but still moves the later layers by the skipped width.
-The fraction actually in `2scale.tess` is not measured yet.
+layer of that grain gets its neighbour's orientation (`grains_with_misassigned_orientations`).
+`consistent_neper_export` avoids that, but the written widths then fall short of the grain's
+extent by the skipped width: the later layers move, and Neper fills the rest with one extra
+layer. That extra sub-cell shifts the numbering of every later sub-cell in `2scale.tess`, so
+any tool that maps sub-cells to grains and phases by counting them in order goes wrong. The
+fraction actually in `2scale.tess` is not measured by the run.
 
 The difference between `exact_fraction` and `solver_fraction` is the error of the sampled
 volume function (up to about 0.01 on the medium test fixture); `exact_cell_volume` reduces it.

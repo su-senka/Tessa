@@ -139,7 +139,8 @@ public static class TwoScaleExport
     // The export means layer k to take its width from entry k of lam_wid and its orientation
     // from line k of cell<i>, so when the counts differ every layer after a skipped segment
     // gets the orientation meant for its neighbour; when they agree but segments were
-    // skipped, the later layers move by the skipped width.
+    // skipped, the later layers move by the skipped width and Neper adds an extra layer to
+    // fill the grain, which shifts the numbering of all later sub-cells in 2scale.tess.
     public static ExportedGrain Exported(IReadOnlyList<Segment> segments, bool consistentSegments)
     {
         if (consistentSegments)
