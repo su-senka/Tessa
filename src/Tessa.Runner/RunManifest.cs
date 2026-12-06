@@ -34,6 +34,9 @@ internal sealed class RunManifest
     // Summary of fraction_check.csv (FractionCheck.Summary), written as "fraction_check".
     public JsonObject? FractionCheck { get; set; }
 
+    // Summary of the exact nested geometry (GeometryStage.Summary), written as "geometry".
+    public JsonObject? Geometry { get; set; }
+
     public void RecordStage(PipelineStage stage, TimeSpan elapsed) => _stages.Add((stage, elapsed));
 
     public string Write(
@@ -77,6 +80,7 @@ internal sealed class RunManifest
                 ["lamellae"] = cells.Sum(c => c.Lamellae.Count),
             },
             ["fraction_check"] = FractionCheck,
+            ["geometry"] = Geometry,
             ["stages"] = new JsonArray(_stages
                 .Select(s => (JsonNode)new JsonObject
                 {
@@ -106,6 +110,7 @@ internal sealed class RunManifest
         PipelineStage.FeretGeometry => "feret_geometry",
         PipelineStage.PlacingLamellae => "placing_lamellae",
         PipelineStage.WritingResults => "writing_results",
+        PipelineStage.ExactGeometry => "exact_geometry",
         PipelineStage.TwoScaleTessellation => "two_scale_tessellation",
         _ => throw new ArgumentOutOfRangeException(nameof(stage)),
     };

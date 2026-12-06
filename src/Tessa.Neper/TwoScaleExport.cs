@@ -8,9 +8,15 @@ namespace Tessa.Neper;
 // or twin lamella.
 public sealed record Segment(double Length, bool IsLamella);
 
+// A segment with its ends along the grain's twinning normal (see SegmentBoundsInSubinterval).
+public sealed record SegmentBounds(double Lower, double Upper, bool IsLamella);
+
 // The grains that intersect the unit cube, with their lamellar segments along the twinning
-// normal — the input of the two-scale Neper tessellation.
-public sealed record TwoScaleLayout(IReadOnlyList<Cell> Cells, IReadOnlyList<IReadOnlyList<Segment>> Segments);
+// normal — the input of the two-scale Neper tessellation. CellIndices are the grains'
+// positions in the full cell list; Bounds are the segments with their ends along the normal.
+public sealed record TwoScaleLayout(
+    IReadOnlyList<Cell> Cells, IReadOnlyList<IReadOnlyList<Segment>> Segments,
+    IReadOnlyList<int> CellIndices, IReadOnlyList<IReadOnlyList<SegmentBounds>> Bounds);
 
 // Port of tools.prepare_for_neper() from the original code: builds the Neper input files
 // for a two-scale tessellation (grains, each split into lamellar layers along its twinning
@@ -31,20 +37,34 @@ public static class TwoScaleExport
     {
         var kept = new List<Cell>();
         var segments = new List<IReadOnlyList<Segment>>();
+        var indices = new List<int>();
+        var bounds = new List<IReadOnlyList<SegmentBounds>>();
         for (int i = 0; i < cells.Count; i++)
         {
             // process_feret_data: the original keeps a grain only if both ends are non-zero.
             if (unitCubeA[i] == 0 || unitCubeB[i] == 0) continue;
+            var cellBounds = SegmentBoundsInSubinterval(cells[i].Lamellae, cells[i].A, cells[i].B, unitCubeA[i], unitCubeB[i]);
             kept.Add(cells[i]);
-            segments.Add(SegmentLengthsInSubinterval(cells[i].Lamellae, cells[i].A, cells[i].B, unitCubeA[i], unitCubeB[i]));
+            indices.Add(i);
+            bounds.Add(cellBounds);
+            segments.Add(cellBounds.Select(s => new Segment(s.Upper - s.Lower, s.IsLamella)).ToList());
         }
-        return new TwoScaleLayout(kept, segments);
+        return new TwoScaleLayout(kept, segments, indices, bounds);
     }
 
     // Mirrors segment_lengths_in_subinterval(): splits [a, b] into alternating gap and
     // lamella segments at the lamella boundaries (centre ± half-width), clips each to (c, d)
     // and keeps those of positive length.
     public static List<Segment> SegmentLengthsInSubinterval(
+        IReadOnlyList<Lamella> lamellae, double a, double b, double c, double d) =>
+        SegmentBoundsInSubinterval(lamellae, a, b, c, d)
+            .Select(s => new Segment(s.Upper - s.Lower, s.IsLamella))
+            .ToList();
+
+    // The same segments with their ends along the twinning normal, t = (p − g) · n:
+    // Lower = max(boundary, c) and Upper = min(next boundary, d), so Upper − Lower is the
+    // length written to lam_wid, computed the same way.
+    public static List<SegmentBounds> SegmentBoundsInSubinterval(
         IReadOnlyList<Lamella> lamellae, double a, double b, double c, double d)
     {
         var boundaries = new List<double> { a };
@@ -58,12 +78,12 @@ public static class TwoScaleExport
         }
         boundaries.Add(b);
 
-        var segments = new List<Segment>();
+        var segments = new List<SegmentBounds>();
         for (int i = 0; i < boundaries.Count - 1; i++)
         {
-            double clippedLength = Math.Min(boundaries[i + 1], d) - Math.Max(boundaries[i], c);
-            if (clippedLength > 0)
-                segments.Add(new Segment(clippedLength, isLamella[i]));
+            double lower = Math.Max(boundaries[i], c), upper = Math.Min(boundaries[i + 1], d);
+            if (upper - lower > 0)
+                segments.Add(new SegmentBounds(lower, upper, isLamella[i]));
         }
         return segments;
     }

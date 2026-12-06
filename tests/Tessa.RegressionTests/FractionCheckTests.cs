@@ -70,7 +70,7 @@ public sealed class FractionCheckTests : IDisposable
         var narrow = new List<Segment> { new(0.3, false), new(0.0004, true), new(0.2, false), new(0.1, true), new(0.0002, false) };
         var segments = layout.Segments.ToList();
         segments[0] = narrow;
-        var modified = new TwoScaleLayout(layout.Cells, segments);
+        var modified = layout with { Segments = segments };
         var dir = Path.Combine(_dir, consistent ? "consistent" : "original");
         TwoScaleExport.WriteInputs(modified, dir, consistent);
 

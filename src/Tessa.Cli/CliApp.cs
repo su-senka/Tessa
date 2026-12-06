@@ -21,6 +21,7 @@ internal static class CliApp
             "sample-orientations" => SampleOrientationsCommand.Handle(args[1..]),
             "fit"             => FitCommand.Handle(args[1..]),
             "export"          => ExportCommand.Handle(args[1..]),
+            "geometry"        => GeometryCommand.Handle(args[1..]),
             "plot"            => PlotCommand.Handle(args[1..]),
             "--help" or "-h" or "help" => Help(),
             var cmd => Unknown(cmd),
@@ -48,6 +49,7 @@ internal static class CliApp
         Console.WriteLine("  generate-inputs  Generate a tessellation, inner cells, M and orientations (thesis model).");
         Console.WriteLine("  sample-orientations  Generate grain orientations (textured / moving average).");
         Console.WriteLine("  export           Write analysis tables (runs, cells, lamellae) from run results.");
+        Console.WriteLine("  geometry         Rebuild the exact nested geometry of finished runs.");
         Console.WriteLine("  fit              Least-squares regression with an R-style formula.");
         Console.WriteLine("  plot             Thesis figures: distributions, lamellae, grains.");
         Console.WriteLine();

@@ -24,7 +24,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a signature or the meaning of an argument changes. */
-#define TESSA_VORO_ABI_VERSION 4
+#define TESSA_VORO_ABI_VERSION 5
 
 enum {
     TESSA_VORO_OK = 0,
@@ -115,6 +115,42 @@ TESSA_VORO_API int tessa_slab_volumes(
 TESSA_VORO_API int tessa_laguerre_cells(
     int n, const double *xyz, const double *radii, double delta,
     double *volume, int *offsets, int capacity, int *neighbors, double *areas, int *needed);
+
+/*
+ * The cells of the Laguerre tessellation (built as in tessa_feret_full) clipped to the
+ * unit cube [0, 1]^3, as polyhedra (ABI 5).
+ *
+ *   vertex_offsets[i] .. vertex_offsets[i+1]-1   the vertices of cell i, as rows of
+ *                                                vertices (absolute coordinates),
+ *   face_offsets[i] .. face_offsets[i+1]-1       the faces of cell i,
+ *   face_neighbors[k]                            across face k: the 0-based index of the
+ *                                                neighbouring cell, or a cube wall
+ *                                                (TESSA_VORO_WALL_X0 .. _Z1),
+ *   index_offsets[i] .. index_offsets[i+1]-1     the faces of cell i in face_vertices, in
+ *                                                voro++'s format: for each face its number
+ *                                                of vertices, then their 0-based indices
+ *                                                among the cell's vertices, in order around
+ *                                                the face.
+ *
+ * Faces are listed in the same order in face_neighbors and face_vertices. The offset arrays
+ * have n + 1 entries. Cells outside the cube have no vertices or faces. capacities[0..2]
+ * give the sizes of vertices (in rows), face_neighbors and face_vertices; if any is too
+ * small, nothing is written to them, needed[0..2] receives the sizes required and
+ * TESSA_VORO_BUFFER_TOO_SMALL is returned. needed is also set on success. delta must be
+ * positive, so that the box boundary lies outside the cube.
+ */
+enum {
+    TESSA_VORO_WALL_X0 = -1, TESSA_VORO_WALL_X1 = -2,
+    TESSA_VORO_WALL_Y0 = -3, TESSA_VORO_WALL_Y1 = -4,
+    TESSA_VORO_WALL_Z0 = -5, TESSA_VORO_WALL_Z1 = -6
+};
+
+TESSA_VORO_API int tessa_cell_polyhedra(
+    int n, const double *xyz, const double *radii, double delta,
+    const int *capacities, int *needed,
+    int *vertex_offsets, double *vertices,
+    int *face_offsets, int *face_neighbors,
+    int *index_offsets, int *face_vertices);
 
 #ifdef __cplusplus
 }

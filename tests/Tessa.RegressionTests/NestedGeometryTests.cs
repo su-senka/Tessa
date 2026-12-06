@@ -1,0 +1,177 @@
+using System.Globalization;
+using Tessa.Geometry;
+using Tessa.Infra;
+using Tessa.RegressionTests.Support;
+using Tessa.Runner;
+using Tessa.Voronoi;
+
+namespace Tessa.RegressionTests;
+
+// The exact nested tessellation (Tessa.Geometry) of the fixtures after the deterministic
+// solver with seed 42.
+public sealed class NestedGeometryTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("tessa-geometry-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private GeometryStage.Result Build(string fixture)
+    {
+        var config = (fixture == "tiny" ? FixtureCase.Tiny : FixtureCase.Medium).WithInputs(FixtureCase.BaseConfig());
+        var inputs = Pipeline.ReadInputs(config);
+        var twinning = Pipeline.AnalyzeTwinning(config, inputs);
+        var cells = Pipeline.BuildCells(config, inputs, twinning, Pipeline.ComputeGeometry(config, inputs, twinning));
+        FixtureCase.Solve(config, cells, seed: 42);
+        var layout = Pipeline.ExportTwoScale(config, inputs, twinning, cells, Path.Combine(_dir, "neper"), LegacyText.Format);
+        return GeometryStage.Build(inputs, twinning, layout);
+    }
+
+    // Closed sub-cells whose volumes, computed from their faces, are voro++'s exact volumes of
+    // the same layers, and that fill the cube.
+    [Theory]
+    [InlineData("tiny")]
+    [InlineData("medium")]
+    public void GeometryIsWatertightAndExact(string fixture)
+    {
+        var result = Build(fixture);
+        var geometry = result.Geometry;
+        var r = geometry.Report;
+
+        Assert.True(r.IsWatertight, $"open sub-cells {r.OpenSubCells}, unpaired faces {r.UnpairedGrainFaces}");
+        Assert.Equal(0, r.EmptySubCells);
+        Assert.True(r.MaxSubCellVolumeError < 1e-14, $"sub-cell volume error {r.MaxSubCellVolumeError}");
+        Assert.True(r.MaxGrainVolumeError < 1e-14, $"grain volume error {r.MaxGrainVolumeError}");
+        Assert.True(r.MaxWeldDistance < 1e-13, $"weld distance {r.MaxWeldDistance}");
+        Assert.True(r.SmallestDihedralDegrees > 0);
+        Assert.Equal(1.0, Enumerable.Range(0, geometry.SubCells.Count).Sum(geometry.Volume), 13);
+
+        var summary = GeometryStage.Summary(result);
+        Assert.True(summary["max_twin_fraction_error"]!.GetValue<double>() < 1e-13);
+    }
+
+    // Sub-cells are numbered like Neper's 2scale.tess: grain by grain in export order, then
+    // the export's segments in order, so sub-cell k gets the k-th line of the cell<i> files.
+    [Theory]
+    [InlineData("tiny")]
+    [InlineData("medium")]
+    public void SubCellsFollowTheNeperExportOrder(string fixture)
+    {
+        var result = Build(fixture);
+        var expected = result.Layout.Segments
+            .SelectMany((segments, grain) => segments.Select((s, layer) => (grain, layer, s.IsLamella)))
+            .ToList();
+        Assert.Equal(expected, result.Geometry.SubCells.Select(s => (s.Grain, s.Layer, s.IsLamella)).ToList());
+
+        // The exported widths are the layers' extents along the normal.
+        var widths = result.Layout.Segments.SelectMany(s => s.Select(x => x.Length)).ToList();
+        Assert.Equal(widths, result.Geometry.SubCells.Select(s => s.Upper - s.Lower).ToList());
+    }
+
+    // Every face lies on the boundary of the sub-cells it names: a grain-boundary face
+    // separates layers of two grains, a layer face two consecutive layers of one grain, and a
+    // wall face lies in its cube wall.
+    [Fact]
+    public void FacesSeparateTheRightSubCells()
+    {
+        var geometry = Build("medium").Geometry;
+        foreach (var face in geometry.Faces)
+        {
+            var front = geometry.SubCells[face.Front];
+            switch (face.Kind)
+            {
+                case FaceKind.Layer:
+                    var back = geometry.SubCells[face.Back];
+                    Assert.Equal(front.Grain, back.Grain);
+                    Assert.Equal(front.Layer + 1, back.Layer);
+                    break;
+                case FaceKind.GrainBoundary:
+                    Assert.NotEqual(front.Grain, geometry.SubCells[face.Back].Grain);
+                    break;
+                case FaceKind.Wall:
+                    Assert.Equal(-1, face.Back);
+                    int axis = (-face.Wall - 1) / 2;
+                    double value = (-face.Wall - 1) % 2;
+                    foreach (var v in face.Vertices)
+                    {
+                        var p = geometry.Vertices[v];
+                        Assert.Equal(value, axis == 0 ? p.X : axis == 1 ? p.Y : p.Z, 12);
+                    }
+                    break;
+            }
+        }
+    }
+
+    // nested.tess is consistent: every face belongs to one or two polyhedra (opposite signs),
+    // its edges chain its vertices, and the scale section gives each cell's grain and layer.
+    [Fact]
+    public void TessFileIsConsistent()
+    {
+        var result = Build("tiny");
+        var path = Path.Combine(_dir, "nested.tess");
+        var orientations = result.Geometry.SubCells.Select(_ => (IReadOnlyList<double>)[0.1, 0.2, 0.3]).ToList();
+        TessWriter.Write(result.Geometry, orientations, path);
+        var lines = File.ReadAllLines(path);
+
+        int Section(string name) => Array.IndexOf(lines, name);
+        int[] Ints(string line) => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+
+        int e0 = Section(" **edge");
+        int edgeCount = int.Parse(lines[e0 + 1], CultureInfo.InvariantCulture);
+        var edges = Enumerable.Range(0, edgeCount).Select(i => Ints(lines[e0 + 2 + i])).ToArray();
+
+        int f0 = Section(" **face");
+        int faceCount = int.Parse(lines[f0 + 1], CultureInfo.InvariantCulture);
+        Assert.Equal(result.Geometry.Faces.Count, faceCount);
+        for (int f = 0; f < faceCount; f++)
+        {
+            var vertices = Ints(lines[f0 + 2 + 4 * f])[2..];
+            var signedEdges = Ints(lines[f0 + 3 + 4 * f])[1..];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                var e = edges[Math.Abs(signedEdges[i]) - 1];
+                var (from, to) = signedEdges[i] > 0 ? (e[1], e[2]) : (e[2], e[1]);
+                Assert.Equal(vertices[i], from);
+                Assert.Equal(vertices[(i + 1) % vertices.Length], to);
+            }
+        }
+
+        int p0 = Section(" **polyhedron");
+        var uses = new Dictionary<int, List<int>>();
+        for (int c = 0; c < result.Geometry.SubCells.Count; c++)
+            foreach (int f in Ints(lines[p0 + 2 + c])[2..])
+            {
+                if (!uses.TryGetValue(Math.Abs(f), out var list)) uses[Math.Abs(f)] = list = [];
+                list.Add(Math.Sign(f));
+            }
+        Assert.Equal(faceCount, uses.Count);
+        Assert.All(uses.Values, signs => Assert.True(signs is [1] or [1, -1] or [-1, 1]));
+
+        int s0 = Section("  *cellid");
+        foreach (var s in result.Geometry.SubCells)
+            Assert.Equal([s.Id + 1, s.Grain + 1, s.Layer + 1], Ints(lines[s0 + 1 + s.Id]));
+    }
+
+    // `tessa geometry <run>` rebuilds the files a run wrote, byte for byte.
+    [Fact]
+    public void RebuildingARunReproducesItsGeometry()
+    {
+        var config = FixtureCase.Medium.WithInputs(FixtureCase.BaseConfig());
+        var result = Pipeline.Run(new PipelineRequest
+        {
+            Config = config,
+            Workspace = Filesystem.CreateRunWorkspace(_dir, runsInSubdir: false, runIdOverride: "rebuild"),
+            Seed = 42,
+            Neper = new StubNeperRunner(),
+        });
+        var dir = Path.Combine(result.Workspace.ArtifactsDir, GeometryStage.DirectoryName);
+        var files = new[] { GeometryStage.TessFile, GeometryStage.VtuFile, GeometryStage.SubCellsFile, GeometryStage.CheckFile };
+        var written = files.ToDictionary(f => f, f => File.ReadAllBytes(Path.Combine(dir, f)));
+        Directory.Delete(dir, recursive: true);
+
+        var summary = Pipeline.RebuildGeometry(result.Workspace.WorkspaceDir);
+
+        Assert.True(summary["watertight"]!.GetValue<bool>());
+        foreach (var f in files)
+            Assert.Equal(written[f], File.ReadAllBytes(Path.Combine(dir, f)));
+    }
+}
