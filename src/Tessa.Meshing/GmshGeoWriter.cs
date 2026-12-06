@@ -7,16 +7,12 @@ namespace Tessa.Meshing;
 // Writes a nested tessellation as one Gmsh model (.geo, built-in kernel): its vertices,
 // edges and planar faces once each, and every sub-cell a Volume and a Physical Volume
 // numbered like the sub-cell (1-based). Faces between two sub-cells are meshed once, so the
-// mesh is conforming. Gmsh writes 10-node tetrahedra with straight edges.
+// mesh is conforming.
 public static class GmshGeoWriter
 {
-    public static void Write(NestedGeometry geometry, MeshSizing sizing, string path)
+    // The model's edges (Gmsh curve k + 1 is edge k) and each face's loop of signed curves.
+    public static (List<(int A, int B)> Edges, List<int[]> Loops) Topology(NestedGeometry geometry)
     {
-        sizing.Validate();
-        var inv = CultureInfo.InvariantCulture;
-        string R(double v) => v.ToString("R", inv);
-        var positions = geometry.Vertices;
-
         var edgeIds = new Dictionary<(int, int), int>();
         var edges = new List<(int A, int B)>();
         var loops = new List<int[]>(geometry.Faces.Count);
@@ -38,6 +34,18 @@ public static class GmshGeoWriter
             }
             loops.Add(loop);
         }
+        return (edges, loops);
+    }
+
+    // elementOrder 1 writes 4-node tetrahedra (improved and made quadratic by Tessa), 2
+    // writes Gmsh's own 10-node tetrahedra with straight edges.
+    public static void Write(NestedGeometry geometry, MeshSizing sizing, string path, int elementOrder = 1)
+    {
+        sizing.Validate();
+        var inv = CultureInfo.InvariantCulture;
+        string R(double v) => v.ToString("R", inv);
+        var positions = geometry.Vertices;
+        var (edges, loops) = Topology(geometry);
 
         var shortest = new double[positions.Count];
         Array.Fill(shortest, double.PositiveInfinity);
@@ -55,7 +63,7 @@ public static class GmshGeoWriter
         Line("Mesh.Algorithm = 6;");
         Line("Mesh.Algorithm3D = 1;");
         Line("Mesh.Optimize = 1;");
-        Line("Mesh.ElementOrder = 2;");
+        Line(string.Create(inv, $"Mesh.ElementOrder = {elementOrder};"));
         Line("Mesh.SecondOrderLinear = 1;");
         Line("Mesh.MshFileVersion = 4.1;");
         Line("Mesh.Binary = 0;");

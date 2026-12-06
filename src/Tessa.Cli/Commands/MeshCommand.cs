@@ -45,7 +45,7 @@ internal static class MeshCommand
         {
             try
             {
-                var q = MeshStage.MeshRun(run, sizing, gmsh);
+                var q = MeshStage.MeshRun(run, sizing, gmsh, ArgParser.HasFlag(flags, "--no-improve") ? null : new ImproveOptions());
                 var below = q["elements_with_dihedral_below"]!;
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{run}: {q["elements"]} elements, {q["nodes"]} nodes in {q["seconds"]!.GetValue<double>():F1} s; " +
@@ -80,6 +80,7 @@ internal static class MeshCommand
         Console.WriteLine("  --max-size <h>      Largest element size (default 0.1).");
         Console.WriteLine("  --edge-factor <f>   Size relative to the shortest edge at a vertex (default 3).");
         Console.WriteLine("  --min-size <m>      Smallest element size (default 0.002).");
+        Console.WriteLine("  --no-improve        Keep Gmsh's mesh as it is (no constrained smoothing by Tessa).");
         Console.WriteLine("  --gmsh <path>       Gmsh executable (default: TESSA_GMSH, PATH).");
         Console.WriteLine("  --timeout <s>       Give up on a run after this many seconds.");
     }
