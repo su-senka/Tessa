@@ -55,7 +55,7 @@ tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--ka
                           [--moving-average] [--input <orientation file>] [--seed <n>]
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
 tessa geometry <run dir>...
-tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [--gmsh <path>]
+tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [--no-improve] [--gmsh <path>]
 tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <path>] [--grid "x=lo:hi:n,…" --grid-out <csv>]
           [--plot <prefix> [--curve "x=lo:hi"]]
 tessa plot distributions --run [label=]<run>... --out <prefix>
@@ -91,7 +91,8 @@ See [docs/python-port.md](docs/python-port.md) for how each former Python/R scri
 these commands.
 - `geometry` rebuilds the exact nested geometry of finished runs (see below).
 - `mesh` meshes finished runs with Gmsh into 10-node tetrahedra: `2scale.inp` laid out like
-  Neper's (`poly<N>` element sets), per-sub-cell volumes and a quality report. See
+  Neper's (`poly<N>` element sets), per-sub-cell volumes and a quality report; Tessa
+  removes Gmsh's slivers (smoothing, flips, insertion) without changing the geometry. See
   [docs/meshing.md](docs/meshing.md).
 - `doctor` checks the .NET runtime, the native voro++ library, Neper, Gmsh and CMake.
 

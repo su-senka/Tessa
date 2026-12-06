@@ -114,4 +114,107 @@ public static class MshReader
             ReorderedElements = reordered,
         };
     }
+
+    private const int Tet4 = 4;
+
+    // Reads the 4-node tetrahedra of a Gmsh mesh (MSH 4.1, ASCII) of a model written by
+    // GmshGeoWriter, with every node classified on the geometry from the Gmsh entity it
+    // belongs to: points are geometry vertices, curves edges (tag = edge + 1), surfaces
+    // faces (tag = face + 1), volumes sub-cells. Nodes keep Gmsh's order (by tag) and only
+    // those used by tetrahedra are kept; tetrahedra are sorted by physical tag.
+    public static LinearMesh ReadLinear(string path)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        using var reader = new StreamReader(path);
+        string Next() => reader.ReadLine() ?? throw new InvalidDataException($"{path}: unexpected end of file.");
+        long[] Longs(string line) => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => long.Parse(s, inv)).ToArray();
+
+        var volumePhysical = new Dictionary<int, int>();
+        var nodes = new Dictionary<long, (Vec3 P, NodeKind Kind, int Entity)>();
+        var tets = new List<(int Tag, long[] Nodes)>();
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            switch (line.Trim())
+            {
+                case "$MeshFormat":
+                    var format = Next().Split(' ');
+                    if (!format[0].StartsWith("4.", StringComparison.Ordinal) || format[1] != "0")
+                        throw new InvalidDataException($"{path}: expected MSH 4.1 ASCII, found version {format[0]} type {format[1]}.");
+                    break;
+                case "$Entities":
+                    var counts = Longs(Next());
+                    for (long i = 0; i < counts[0] + counts[1] + counts[2]; i++) Next();
+                    for (long i = 0; i < counts[3]; i++)
+                    {
+                        var t = Next().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (int.Parse(t[7], inv) > 0) volumePhysical[int.Parse(t[0], inv)] = int.Parse(t[8], inv);
+                    }
+                    break;
+                case "$Nodes":
+                    long blocks = Longs(Next())[0];
+                    for (long b = 0; b < blocks; b++)
+                    {
+                        var h = Longs(Next());
+                        int dim = (int)h[0], entity = (int)h[1];
+                        bool parametric = h[2] != 0;
+                        var kind = dim switch { 0 => NodeKind.Fixed, 1 => NodeKind.OnEdge, 2 => NodeKind.OnFace, _ => NodeKind.Interior };
+                        var tags = new long[h[3]];
+                        for (long i = 0; i < h[3]; i++) tags[i] = Longs(Next())[0];
+                        for (long i = 0; i < h[3]; i++)
+                        {
+                            var c = Next().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                            var p = new Vec3(double.Parse(c[0], inv), double.Parse(c[1], inv), double.Parse(c[2], inv));
+                            nodes[tags[i]] = (p, kind, kind is NodeKind.OnEdge or NodeKind.OnFace ? entity - 1 : entity - 1);
+                        }
+                        _ = parametric;
+                    }
+                    break;
+                case "$Elements":
+                    long elementBlocks = Longs(Next())[0];
+                    for (long b = 0; b < elementBlocks; b++)
+                    {
+                        var h = Longs(Next());
+                        int dim = (int)h[0], entity = (int)h[1], type = (int)h[2];
+                        for (long i = 0; i < h[3]; i++)
+                        {
+                            var e = Longs(Next());
+                            if (dim != 3) continue;
+                            if (type != Tet4)
+                                throw new InvalidDataException($"{path}: volume element type {type}; expected 4-node tetrahedra (4).");
+                            if (!volumePhysical.TryGetValue(entity, out int tag))
+                                throw new InvalidDataException($"{path}: volume {entity} has no physical tag.");
+                            tets.Add((tag, e[1..]));
+                        }
+                    }
+                    break;
+            }
+        }
+        if (tets.Count == 0) throw new InvalidDataException($"{path}: no tetrahedra.");
+
+        var used = tets.SelectMany(t => t.Nodes).Distinct().Order().ToList();
+        var index = new Dictionary<long, int>(used.Count);
+        for (int i = 0; i < used.Count; i++) index[used[i]] = i;
+        var info = used.Select(t => nodes.TryGetValue(t, out var n) ? n
+            : throw new InvalidDataException($"{path}: node {t} has no coordinates.")).ToArray();
+        var positions = info.Select(n => n.P).ToArray();
+
+        var ordered = tets.Select((t, i) => (t.Tag, t.Nodes, i)).OrderBy(t => t.Tag).ThenBy(t => t.i).ToList();
+        var elements = new int[ordered.Count][];
+        for (int k = 0; k < ordered.Count; k++)
+        {
+            var e = ordered[k].Nodes.Select(n => index[n]).ToArray();
+            if (TetQuality.SignedVolume(positions[e[0]], positions[e[1]], positions[e[2]], positions[e[3]]) < 0)
+                (e[1], e[2]) = (e[2], e[1]);
+            elements[k] = e;
+        }
+        return new LinearMesh
+        {
+            Nodes = positions,
+            Kinds = info.Select(n => n.Kind).ToArray(),
+            Entities = info.Select(n => n.Entity).ToArray(),
+            Tets = elements,
+            SubCells = ordered.Select(t => t.Tag - 1).ToArray(),
+        };
+    }
 }

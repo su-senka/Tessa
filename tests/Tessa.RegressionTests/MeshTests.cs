@@ -27,7 +27,15 @@ public sealed class MeshTests : IDisposable
             Neper = new StubNeperRunner(),
         });
 
-        var q = MeshStage.MeshRun(run.Workspace.WorkspaceDir, new MeshSizing(), new GmshRunner(gmshPath));
+        var gmsh = new GmshRunner(gmshPath);
+        var raw = MeshStage.MeshRun(run.Workspace.WorkspaceDir, new MeshSizing(), gmsh, improve: null);
+        var q = MeshStage.MeshRun(run.Workspace.WorkspaceDir, new MeshSizing(), gmsh, new ImproveOptions());
+
+        // Tessa's improvement only raises the worst angle and keeps every volume exact.
+        Assert.True(q["min_dihedral_degrees"]!.GetValue<double>() > raw["min_dihedral_degrees"]!.GetValue<double>());
+        Assert.True(q["elements_with_dihedral_below"]!["5"]!.GetValue<int>() <= raw["elements_with_dihedral_below"]!["5"]!.GetValue<int>());
+        Assert.Null(raw["improvement"]);
+        Assert.NotNull(q["improvement"]);
 
         var dir = Path.Combine(run.Workspace.ArtifactsDir, MeshStage.DirectoryName);
         Assert.Equal(0, q["reordered_elements"]!.GetValue<int>());
