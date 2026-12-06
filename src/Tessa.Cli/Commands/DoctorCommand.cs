@@ -1,3 +1,4 @@
+using Tessa.Meshing;
 using Tessa.Neper;
 using Tessa.Voronoi;
 
@@ -48,6 +49,11 @@ internal static class DoctorCommand
             ? new("tool:neper", "ok", $"found at {neperPath}")
             : new("tool:neper", "warn", "not found in PATH or TESSA_NEPER"));
 
+        var gmshPath = GmshExecutable.Discover();
+        checks.Add(gmshPath is not null
+            ? new("tool:gmsh", "ok", $"found at {gmshPath}")
+            : new("tool:gmsh", "warn", "not found in PATH or TESSA_GMSH (needed by `tessa mesh`)"));
+
         var cmake = Which("cmake");
         checks.Add(cmake is not null
             ? new("tool:cmake", "ok", $"found at {cmake}")
@@ -85,7 +91,7 @@ internal static class DoctorCommand
     {
         Console.WriteLine("Usage: tessa doctor");
         Console.WriteLine();
-        Console.WriteLine("Checks the .NET runtime, the Tessa native library (voro++), Neper and CMake.");
+        Console.WriteLine("Checks the .NET runtime, the Tessa native library (voro++), Neper, Gmsh and CMake.");
     }
 }
 

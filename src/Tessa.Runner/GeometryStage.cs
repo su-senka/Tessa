@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Tessa.Crystallography;
 using Tessa.Geometry;
 using Tessa.Infra;
+using Tessa.Meshing;
 using Tessa.Neper;
 using Tessa.Solver;
 using Tessa.Voronoi;
@@ -148,7 +149,8 @@ internal static class GeometryStage
     //   volume         exact volume (voro++), volume_faces  the same from the polyhedron
     //   phi1, Phi, phi2    orientation, Bunge Euler angles (passive, radians)
     //   eps_xx … eps_zx    twinning eigenstrain of a lamella (0 in the matrix)
-    private static void WriteSubCells(Result result, string path)
+    // and, for a mesh (mesh/subcells.csv), elements, volume_mesh and min_dihedral_degrees.
+    internal static void WriteSubCells(Result result, string path, IReadOnlyList<SubCellMeshStats>? mesh = null)
     {
         var inv = CultureInfo.InvariantCulture;
         string R(double v) => v.ToString("R", inv);
@@ -158,7 +160,8 @@ internal static class GeometryStage
 
         var sb = new StringBuilder();
         sb.Append("subcell,grain,cid,layer,phase,t_lower,t_upper,volume,volume_faces,phi1,Phi,phi2,")
-          .AppendJoin(',', strainKeys.Select(k => "eps_" + k)).Append('\n');
+          .AppendJoin(',', strainKeys.Select(k => "eps_" + k))
+          .Append(mesh is null ? "" : ",elements,volume_mesh,min_dihedral_degrees").Append('\n');
         foreach (var s in geometry.SubCells)
         {
             Cell cell = cells[s.Grain];
@@ -166,8 +169,10 @@ internal static class GeometryStage
             sb.Append(inv, $"{s.Id + 1},{s.Grain + 1},{cell.Cid},{s.Layer + 1},{(s.IsLamella ? "lamella" : "matrix")},")
               .Append(inv, $"{R(s.Lower)},{R(s.Upper)},{R(result.ExactSubCellVolumes[s.Id])},{R(geometry.Volume(s.Id))},")
               .Append(inv, $"{R(o[0])},{R(o[1])},{R(o[2])},")
-              .AppendJoin(',', strainKeys.Select(k => s.IsLamella ? R(cell.TwinningStrain.GetValueOrDefault(k)) : "0"))
-              .Append('\n');
+              .AppendJoin(',', strainKeys.Select(k => s.IsLamella ? R(cell.TwinningStrain.GetValueOrDefault(k)) : "0"));
+            if (mesh is not null)
+                sb.Append(inv, $",{mesh[s.Id].Elements},{R(mesh[s.Id].Volume)},{R(mesh[s.Id].MinDihedralDegrees)}");
+            sb.Append('\n');
         }
         Filesystem.WriteText(path, sb.ToString());
     }

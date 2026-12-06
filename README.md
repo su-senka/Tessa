@@ -55,6 +55,7 @@ tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--ka
                           [--moving-average] [--input <orientation file>] [--seed <n>]
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
 tessa geometry <run dir>...
+tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [--gmsh <path>]
 tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <path>] [--grid "x=lo:hi:n,…" --grid-out <csv>]
           [--plot <prefix> [--curve "x=lo:hi"]]
 tessa plot distributions --run [label=]<run>... --out <prefix>
@@ -89,7 +90,10 @@ tessa doctor
 See [docs/python-port.md](docs/python-port.md) for how each former Python/R script maps to
 these commands.
 - `geometry` rebuilds the exact nested geometry of finished runs (see below).
-- `doctor` checks the .NET runtime, the native voro++ library, Neper and CMake.
+- `mesh` meshes finished runs with Gmsh into 10-node tetrahedra: `2scale.inp` laid out like
+  Neper's (`poly<N>` element sets), per-sub-cell volumes and a quality report. See
+  [docs/meshing.md](docs/meshing.md).
+- `doctor` checks the .NET runtime, the native voro++ library, Neper, Gmsh and CMake.
 
 Each run creates a workspace under `target_path`:
 
@@ -154,6 +158,7 @@ between the smallest and the largest grain. The two end values are the optional 
 | `src/Tessa.Microstructure` | Input generation: Poisson–Gaussian Laguerre tessellations, inner cells, neighbour matrix |
 | `src/Tessa.Voronoi` | Feret intervals, volume functions and cell polyhedra via the native voro++ library |
 | `src/Tessa.Geometry` | Exact nested tessellation (grains split into layers, shared faces), `.tess` and `.vtu` writers |
+| `src/Tessa.Meshing` | Meshing with Gmsh (external process): `.geo` writer, `.msh` reader, element quality, Abaqus `.inp` writer |
 | `src/Tessa.Analysis` | Results tables, histograms, 2D KDE, linear regression |
 | `src/Tessa.Plotting` | Thesis figures (ScottPlot) |
 | `src/Tessa.Texture` | Orientation sampling (textured, moving average) with NumPy's random stream |
@@ -185,6 +190,8 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
 - **[Neper](https://neper.info/)** — builds the two-scale tessellation (`small.tess`: grains,
   `2scale.tess`: grains split into lamellae). Must be on `PATH` (or set `TESSA_NEPER`); with
   `tessa run --no-neper` only its input files are written (`artifacts/neper/`).
+- **[Gmsh](https://gmsh.info/)** (optional) — `tessa mesh` runs it as an external program
+  (GPL, never linked). On `PATH` or set `TESSA_GMSH`.
 
 ## Third-party components
 
