@@ -62,3 +62,23 @@ elements and 35 below 5°. On a 200-grain specimen (600–750 sub-cells), the de
 
 Neper 4.10 with Gmsh 4.15 fails ("Meshing of face 1 failed") unless it runs on one thread:
 `OMP_NUM_THREADS=1 neper -M …`.
+
+## Tried and rejected
+
+On the 200-grain specimen (Gmsh defaults: 301 000 elements, 157 below 5°):
+
+| Variant | Elements | Below 5° |
+| --- | --- | --- |
+| [Mmg](https://www.mmgtools.org) 5.8 `-optim -nosurf` on Gmsh's linear mesh (faces kept) | 562 000 | 253 |
+| Mmg `-nosurf -noinsert` (swaps and moves only) | 296 000 | 574 |
+| Mmg `-nosurf -optimLES` | 411 000 | 413 |
+| Mmg remeshing with faces allowed to move (`-hausd 1e-6`) | 52 000–1 045 000 | 1 317–2 180 |
+| Gmsh with Netgen's optimizer (`Mesh.OptimizeNetgen`) | 393 000 | 119 |
+| Gmsh frontal 3D / HXT | 357 000 / 288 000 | 199 / 141 |
+| Smaller `--min-size` (0.001 … 0.0003) | 315 000–320 000 | 166–178 |
+| `--edge-factor 2 --min-size 0.0003` | 603 000 | 91 |
+| Smaller sizes at sub-cell edges with a narrow wedge (< 60–90°) | 465 000–851 000 | 147–204 |
+
+Mmg keeps the volumes exact but leaves more poor elements than Gmsh alone. Of Gmsh's
+elements below 5°, about three quarters have all four corners on two faces of their
+sub-cell meeting at an ordinary angle (mostly 15–90°): flat elements along a sub-cell edge.
