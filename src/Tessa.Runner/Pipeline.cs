@@ -182,7 +182,10 @@ public static class Pipeline
             inputs.Orientations,
             config.Strain,
             log,
-            canonicalNormalSign: config.Model.CanonicalNormalSign);
+            canonicalNormalSign: config.Model.CanonicalNormalSign,
+            symmetryOrder: config.Model.TwinVariantOrder == TwinVariantOrder.Lamella22
+                ? SymmetryOrder.Crystals
+                : SymmetryOrder.Cif);
 
     // Feret intervals and volume functions along each grain's twinning normal (voro++).
     // The reference model uses them rounded to 6 significant digits, as written by the

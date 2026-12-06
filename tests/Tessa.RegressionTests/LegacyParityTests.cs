@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Tessa.Config;
 using Tessa.RegressionTests.Support;
 
 namespace Tessa.RegressionTests;
@@ -7,8 +8,9 @@ namespace Tessa.RegressionTests;
 // run with the shared xoshiro256** RNG, seed 42, tiny example).
 //
 // Known, explained divergences (see docs/twinning-normal-sign-flip.md):
-//   * Cells 3 and 5: NumPy and MathNet pick opposite eigenvector signs, so the twinning
-//     normal is negated and the Feret interval [a, b] becomes [-b, -a].
+//   * Cells 3 and 5: Tessa lists the B2 symmetry operations in another order than the
+//     `crystals` package the Python used, so their twinning normal is negated and the Feret
+//     interval [a, b] becomes [-b, -a]. model.twin_variant_order = "lamella-2.2" removes it.
 //   * Because cell volume is the volume-function sample at 99 % of the Feret interval
 //     (not the full cell), the negated normal changes the volume of cells 3 and 5 in the
 //     5th significant digit, which shifts every cell's Hall-Petch threshold by ~1e-5.
@@ -61,6 +63,39 @@ public class LegacyParityTests
             Assert.True(
                 Math.Abs(py["twinning_threshold"]!.GetValue<double>() - cs["twinning_threshold"]!.GetValue<double>()) <= 1e-5,
                 $"{at}.twinning_threshold");
+        }
+    }
+
+    // With the original variant order there are no divergences left: every field of every
+    // cell agrees with the Python run, including cells 3 and 5.
+    [Fact]
+    public void OriginalVariantOrderAgreesWithLegacyPythonEverywhere()
+    {
+        var python = Load("python_seed42_tiny.json");
+        var config = FixtureCase.BaseConfig() with
+        {
+            Model = new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22 },
+        };
+        var cells = FixtureCase.Tiny.BuildCells(config);
+        FixtureCase.Solve(config, cells, seed: 42);
+        var csharp = FixtureCase.ToSnapshot(cells).AsArray();
+        Assert.Equal(python.Count, csharp.Count);
+
+        for (int i = 0; i < python.Count; i++)
+        {
+            var py = python[i]!;
+            var cs = csharp[i]!;
+            string at = $"cell {py["cid"]}";
+            Assert.Equal(py["cid"]!.GetValue<int>(), cs["cid"]!.GetValue<int>());
+            Assert.Equal(py["is_inner"]!.GetValue<bool>(), cs["is_inner"]!.GetValue<bool>());
+            foreach (var key in new[] { "a", "b", "volume" })
+                Assert.Equal(py[key]!.GetValue<double>(), cs[key]!.GetValue<double>());
+            foreach (var key in new[]
+                     {
+                         "volume_fraction", "twinning_propensity", "twinning_threshold", "twinning_normal",
+                         "twinning_strain", "lamellae",
+                     })
+                Snapshot.AssertEquivalent(py[key], cs[key], 1e-12, $"{at}.{key}");
         }
     }
 }

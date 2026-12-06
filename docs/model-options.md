@@ -11,6 +11,7 @@ results so far. Every run records its options in `run.json` (`model`, with
   "exact_cell_volume": false,
   "full_precision_geometry": false,
   "canonical_normal_sign": false,
+  "twin_variant_order": "tessa",
   "placement_rules": "tessa",
   "random_streams": "shared",
   "consistent_neper_export": false,
@@ -23,6 +24,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `exact_cell_volume` | `false` | Use the exact cell volume and all 101 volume-function samples. |
 | `full_precision_geometry` | `false` | Use full-precision Feret geometry instead of 6 significant digits. |
 | `canonical_normal_sign` | `false` | Give each grain's twinning normal a canonical sign. |
+| `twin_variant_order` | `"tessa"` | `"lamella-2.2"` gives the twinning normals the original code's signs. |
 | `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
 | `consistent_neper_export` | `false` | Keep the two Neper segment files consistent; the original export can crash Neper. |
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
@@ -60,7 +62,23 @@ depends on the order of the symmetry operations that generated the variant list.
 not affect the Schmid factor, volume fraction, strain or twin orientation, but it mirrors the
 grain's Feret interval and therefore changes how its volume function is sampled. With `true`,
 each grain's sample-frame normal is flipped so that its first non-zero component is positive,
-making results independent of the operation order (and equal to the Python code's).
+making results independent of the operation order. The original code did not do this, so its
+normals are not canonical; to reproduce them, use `twin_variant_order` instead.
+
+## `twin_variant_order`
+
+The {114} twin variants are enumerated by applying the 48 B2 symmetry operations to one
+reference variant, keeping the first operation that produces each one (see
+[twinning-normal-sign-flip.md](twinning-normal-sign-flip.md)). Tessa lists the operations in
+the order of the CIF file; the original code took them from the Python `crystals` package,
+which lists the identity first, then the inversion, and so on. The set of variants is the
+same, but about a quarter of the grains end up with the opposite normal.
+
+`"lamella-2.2"` uses the `crystals` order. On the paper's simulation (807 grains, ε = 0.05,
+κ = 0) it reproduces the original code's twinning normals, Schmid factors and volume fractions
+to the last digit, and its Feret intervals and volume functions byte for byte; the grain
+volumes and Hall–Petch thresholds then agree exactly. Lamella placement still differs: the
+original runs drew from an unseeded generator, and the reference `placement_rules` differ too.
 
 ## `placement_rules` (D1–D3)
 

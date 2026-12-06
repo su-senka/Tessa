@@ -11,19 +11,25 @@ public static class TwinningService
     private static readonly LatticeParameters ProductParams =
         new("monoclinic", A: 2.889, B: 4.12, C: 4.622, Beta: 96.8 * Math.PI / 180.0);
 
-    // The twin systems depend only on the lattice constants, so they are computed once
-    // per process and shared (read-only) by every call.
-    private static readonly Lazy<IReadOnlyDictionary<string, TwinSystem>> TwinSystems =
-        new(ComputeTwinSystems);
+    // The twin systems depend only on the lattice constants and the order of the symmetry
+    // operations, so they are computed once per order and process and shared (read-only).
+    private static readonly Lazy<IReadOnlyDictionary<string, TwinSystem>> TwinSystemsCif =
+        new(() => ComputeTwinSystems(SymmetryOrder.Cif));
+    private static readonly Lazy<IReadOnlyDictionary<string, TwinSystem>> TwinSystemsCrystals =
+        new(() => ComputeTwinSystems(SymmetryOrder.Crystals));
 
-    internal static IReadOnlyDictionary<string, TwinSystem> Catalog => TwinSystems.Value;
+    internal static IReadOnlyDictionary<string, TwinSystem> Catalog => TwinSystemsCif.Value;
+
+    internal static IReadOnlyDictionary<string, TwinSystem> CatalogFor(SymmetryOrder order) =>
+        order == SymmetryOrder.Crystals ? TwinSystemsCrystals.Value : TwinSystemsCif.Value;
 
     public static TwinningParameters GenerateTwinParameters(
         double epsilon,
         IReadOnlyList<IReadOnlyList<double>> orientationSample,
         string strainKey,
         Action<string>? logInfo = null,
-        bool canonicalNormalSign = false)
+        bool canonicalNormalSign = false,
+        SymmetryOrder symmetryOrder = SymmetryOrder.Cif)
     {
         logInfo?.Invoke("Computing twinning parameters from crystallography model");
 
@@ -31,7 +37,7 @@ public static class TwinningService
             .Select(eu => CrystalOrientation.Eu2Mat(eu[0], eu[1], eu[2]))
             .ToList();
 
-        var twinSystem114 = TwinSystems.Value["114"];
+        var twinSystem114 = CatalogFor(symmetryOrder)["114"];
         double epsTw = twinSystem114.S[0];
 
         var eusList = orientationSample
@@ -68,7 +74,7 @@ public static class TwinningService
         return normal;
     }
 
-    private static IReadOnlyDictionary<string, TwinSystem> ComputeTwinSystems()
+    private static IReadOnlyDictionary<string, TwinSystem> ComputeTwinSystems(SymmetryOrder order)
     {
         var L_A  = LatticeVectors.AsMatrix(ParentParams);
         var Lr_A = LatticeVectors.ReciprocalMatrix(L_A);
@@ -80,8 +86,9 @@ public static class TwinningService
 
         return NiTiTwinningCalculator.Compute(
             Uv, L_A, Lr_A, L_M, Lr_M, CiD, CiP, T_AM,
-            NiTiSymmetry.B2SymOps, NiTiSymmetry.B2RecSymOps,
-            NiTiSymmetry.B19pSymOps, NiTiSymmetry.B19pRecSymOps);
+            // Reciprocal operations equal the direct ones for both lattices (see NiTiSymmetry).
+            NiTiSymmetry.B2(order), NiTiSymmetry.B2(order),
+            NiTiSymmetry.B19p(order), NiTiSymmetry.B19p(order));
     }
 
     private static TwinningParameters BuildTwinningParameters(

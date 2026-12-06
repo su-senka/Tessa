@@ -229,7 +229,7 @@ public class ConfigTests
         var cfg = TinyConfigMinimal();
         cfg["model"] = System.Text.Json.JsonElement.Parse("""
             { "exact_cell_volume": true, "full_precision_geometry": true,
-              "canonical_normal_sign": true, "placement_rules": "lamella-2.2",
+              "canonical_normal_sign": true, "twin_variant_order": "lamella-2.2", "placement_rules": "lamella-2.2",
               "random_streams": "per-grain", "consistent_neper_export": true,
               "neper_regularization": true }
             """);
@@ -237,6 +237,7 @@ public class ConfigTests
         Assert.True(model.ExactCellVolume);
         Assert.True(model.FullPrecisionGeometry);
         Assert.True(model.CanonicalNormalSign);
+        Assert.Equal(TwinVariantOrder.Lamella22, model.TwinVariantOrder);
         Assert.Equal(PlacementRules.Lamella22, model.PlacementRules);
         Assert.Equal(RandomStreams.PerGrain, model.RandomStreams);
         Assert.True(model.ConsistentNeperExport);
@@ -251,12 +252,14 @@ public class ConfigTests
         Assert.True(new ModelOptions { ConsistentNeperExport = true }.IsReferenceModel);
         Assert.True(new ModelOptions { NeperRegularization = true }.IsReferenceModel);
         Assert.False(new ModelOptions { ConsistentNeperExport = true, CanonicalNormalSign = true }.IsReferenceModel);
+        Assert.False(new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22 }.IsReferenceModel);
     }
 
     [Theory]
     [InlineData("""{ "exact_volume": true }""", "model: unknown keys: exact_volume")]
     [InlineData("""{ "exact_cell_volume": 1 }""", "model.exact_cell_volume: expected bool, got number")]
     [InlineData("""{ "placement_rules": "python" }""", "model.placement_rules: expected one of tessa, lamella-2.2")]
+    [InlineData("""{ "twin_variant_order": "crystals" }""", "model.twin_variant_order: expected one of tessa, lamella-2.2")]
     [InlineData("""{ "random_streams": "parallel" }""", "model.random_streams: expected one of shared, per-grain")]
     [InlineData("""[]""", "model: expected an object")]
     public void InvalidModelOptionsFail(string modelJson, string expectedError)
@@ -278,7 +281,8 @@ public class ConfigTests
             RunId = "again",
             Model = new ModelOptions
             {
-                CanonicalNormalSign = true, PlacementRules = PlacementRules.Lamella22, RandomStreams = RandomStreams.PerGrain,
+                CanonicalNormalSign = true, TwinVariantOrder = TwinVariantOrder.Lamella22,
+                PlacementRules = PlacementRules.Lamella22, RandomStreams = RandomStreams.PerGrain,
             },
         };
         using var tmp = new TempConfigFile(ConfigWriter.ToJson(original).ToJsonString());

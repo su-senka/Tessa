@@ -356,7 +356,7 @@ public static class ConfigLoader
 
             var known = new[]
             {
-                "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "placement_rules",
+                "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "twin_variant_order", "placement_rules",
                 "random_streams", "consistent_neper_export", "neper_regularization",
             };
             var unknownModelKeys = el.EnumerateObject()
@@ -373,6 +373,17 @@ public static class ConfigLoader
                 if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
                 errors.Add($"model.{key}: expected bool, got {KindName(v.ValueKind)}");
                 return false;
+            }
+
+            var variantOrder = TwinVariantOrder.Tessa;
+            if (el.TryGetProperty("twin_variant_order", out var orderEl))
+            {
+                switch (orderEl.ValueKind == JsonValueKind.String ? orderEl.GetString()!.Trim() : null)
+                {
+                    case "tessa": variantOrder = TwinVariantOrder.Tessa; break;
+                    case "lamella-2.2": variantOrder = TwinVariantOrder.Lamella22; break;
+                    default: errors.Add("model.twin_variant_order: expected one of tessa, lamella-2.2"); break;
+                }
             }
 
             var rules = PlacementRules.Tessa;
@@ -402,6 +413,7 @@ public static class ConfigLoader
                 ExactCellVolume = Flag("exact_cell_volume"),
                 FullPrecisionGeometry = Flag("full_precision_geometry"),
                 CanonicalNormalSign = Flag("canonical_normal_sign"),
+                TwinVariantOrder = variantOrder,
                 PlacementRules = rules,
                 RandomStreams = streams,
                 ConsistentNeperExport = Flag("consistent_neper_export"),
@@ -499,6 +511,13 @@ public static class ConfigLoader
 
         return config;
     }
+
+    public static string TwinVariantOrderToString(TwinVariantOrder order) => order switch
+    {
+        TwinVariantOrder.Tessa => "tessa",
+        TwinVariantOrder.Lamella22 => "lamella-2.2",
+        _ => throw new ArgumentOutOfRangeException(nameof(order))
+    };
 
     public static string PlacementRulesToString(PlacementRules rules) => rules switch
     {

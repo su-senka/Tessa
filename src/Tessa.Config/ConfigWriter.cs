@@ -46,6 +46,7 @@ public static class ConfigWriter
         ["exact_cell_volume"] = model.ExactCellVolume,
         ["full_precision_geometry"] = model.FullPrecisionGeometry,
         ["canonical_normal_sign"] = model.CanonicalNormalSign,
+        ["twin_variant_order"] = ConfigLoader.TwinVariantOrderToString(model.TwinVariantOrder),
         ["placement_rules"] = ConfigLoader.PlacementRulesToString(model.PlacementRules),
         ["random_streams"] = ConfigLoader.RandomStreamsToString(model.RandomStreams),
         ["consistent_neper_export"] = model.ConsistentNeperExport,

@@ -2,6 +2,21 @@ using MathNet.Numerics.LinearAlgebra;
 
 namespace Tessa.Crystallography;
 
+// Which order the symmetry operations are listed in. The order matters: the twin variants
+// are enumerated by applying the operations in turn, and K1 and −K1 describe the same
+// plane, so the first operation to produce a variant decides the sign of its normal.
+public enum SymmetryOrder
+{
+    // The order of the _symmetry_equiv_pos_as_xyz loop in NiTi_pm3m.cif / NiTiB19p.cif
+    // (Tessa's reference).
+    Cif,
+
+    // The order of Crystal.symmetry_operations() in the Python `crystals` package (checked
+    // with crystals 1.7.0), which the original Lamella 2.2 code used: identity first, then
+    // the inversion, and so on.
+    Crystals,
+}
+
 // Hard-coded symmetry operations for B2 (Pm-3m, 48 ops) and B19p (P2_1/m, 4 ops).
 // Derived from NiTi_pm3m.cif and NiTiB19p.cif.
 // All matrices are orthogonal → reciprocal ops = direct ops (M^{-T} = M).
@@ -20,6 +35,16 @@ internal static class NiTiSymmetry
 
     // For P2_1/m these happen to be orthogonal matrices too.
     internal static IReadOnlyList<Matrix<double>> B19pRecSymOps => B19pSymOps;
+
+    // The same operations in the order of the `crystals` package (SymmetryOrder.Crystals).
+    internal static IReadOnlyList<Matrix<double>> B2SymOpsCrystals { get; } = BuildB2Crystals();
+    internal static IReadOnlyList<Matrix<double>> B19pSymOpsCrystals { get; } = BuildB19pCrystals();
+
+    internal static IReadOnlyList<Matrix<double>> B2(SymmetryOrder order) =>
+        order == SymmetryOrder.Crystals ? B2SymOpsCrystals : B2SymOps;
+
+    internal static IReadOnlyList<Matrix<double>> B19p(SymmetryOrder order) =>
+        order == SymmetryOrder.Crystals ? B19pSymOpsCrystals : B19pSymOps;
 
     private static Matrix<double> M(double[,] v) => Matrix<double>.Build.DenseOfArray(v);
 
@@ -92,4 +117,66 @@ internal static class NiTiSymmetry
             M(new double[,] {{ 1, 0, 0},{ 0,-1, 0},{ 0, 0, 1}}), // x, -y-1/2, z
         };
     }
+
+    // Crystal.from_cif("NiTi_pm3m.cif").symmetry_operations(), rotational parts, in order.
+    private static Matrix<double>[] BuildB2Crystals() => new[]
+    {
+        M(new double[,] {{ 1, 0, 0},{ 0, 1, 0},{ 0, 0, 1}}),
+        M(new double[,] {{-1, 0, 0},{ 0,-1, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 0,-1, 0},{ 1, 0, 0},{ 0, 0, 1}}),
+        M(new double[,] {{ 0, 1, 0},{-1, 0, 0},{ 0, 0,-1}}),
+        M(new double[,] {{-1, 0, 0},{ 0,-1, 0},{ 0, 0, 1}}),
+        M(new double[,] {{ 1, 0, 0},{ 0, 1, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 0, 1, 0},{-1, 0, 0},{ 0, 0, 1}}),
+        M(new double[,] {{ 0,-1, 0},{ 1, 0, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 1, 0, 0},{ 0,-1, 0},{ 0, 0,-1}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 1, 0},{ 0, 0, 1}}),
+        M(new double[,] {{ 0,-1, 0},{-1, 0, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 0, 1, 0},{ 1, 0, 0},{ 0, 0, 1}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 1, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 1, 0, 0},{ 0,-1, 0},{ 0, 0, 1}}),
+        M(new double[,] {{ 0, 1, 0},{ 1, 0, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 0,-1, 0},{-1, 0, 0},{ 0, 0, 1}}),
+        M(new double[,] {{ 0, 0, 1},{ 1, 0, 0},{ 0, 1, 0}}),
+        M(new double[,] {{ 0, 0,-1},{-1, 0, 0},{ 0,-1, 0}}),
+        M(new double[,] {{ 0, 0, 1},{ 0,-1, 0},{ 1, 0, 0}}),
+        M(new double[,] {{ 0, 0,-1},{ 0, 1, 0},{-1, 0, 0}}),
+        M(new double[,] {{ 0, 0, 1},{-1, 0, 0},{ 0,-1, 0}}),
+        M(new double[,] {{ 0, 0,-1},{ 1, 0, 0},{ 0, 1, 0}}),
+        M(new double[,] {{ 0, 0, 1},{ 0, 1, 0},{-1, 0, 0}}),
+        M(new double[,] {{ 0, 0,-1},{ 0,-1, 0},{ 1, 0, 0}}),
+        M(new double[,] {{ 0, 0,-1},{ 1, 0, 0},{ 0,-1, 0}}),
+        M(new double[,] {{ 0, 0, 1},{-1, 0, 0},{ 0, 1, 0}}),
+        M(new double[,] {{ 0, 0,-1},{ 0,-1, 0},{-1, 0, 0}}),
+        M(new double[,] {{ 0, 0, 1},{ 0, 1, 0},{ 1, 0, 0}}),
+        M(new double[,] {{ 0, 0,-1},{-1, 0, 0},{ 0, 1, 0}}),
+        M(new double[,] {{ 0, 0, 1},{ 1, 0, 0},{ 0,-1, 0}}),
+        M(new double[,] {{ 0, 0,-1},{ 0, 1, 0},{ 1, 0, 0}}),
+        M(new double[,] {{ 0, 0, 1},{ 0,-1, 0},{-1, 0, 0}}),
+        M(new double[,] {{ 0, 1, 0},{ 0, 0, 1},{ 1, 0, 0}}),
+        M(new double[,] {{ 0,-1, 0},{ 0, 0,-1},{-1, 0, 0}}),
+        M(new double[,] {{ 1, 0, 0},{ 0, 0, 1},{ 0,-1, 0}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 0,-1},{ 0, 1, 0}}),
+        M(new double[,] {{ 0,-1, 0},{ 0, 0, 1},{-1, 0, 0}}),
+        M(new double[,] {{ 0, 1, 0},{ 0, 0,-1},{ 1, 0, 0}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 0, 1},{ 0, 1, 0}}),
+        M(new double[,] {{ 1, 0, 0},{ 0, 0,-1},{ 0,-1, 0}}),
+        M(new double[,] {{ 0,-1, 0},{ 0, 0,-1},{ 1, 0, 0}}),
+        M(new double[,] {{ 0, 1, 0},{ 0, 0, 1},{-1, 0, 0}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 0,-1},{ 0,-1, 0}}),
+        M(new double[,] {{ 1, 0, 0},{ 0, 0, 1},{ 0, 1, 0}}),
+        M(new double[,] {{ 0, 1, 0},{ 0, 0,-1},{-1, 0, 0}}),
+        M(new double[,] {{ 0,-1, 0},{ 0, 0, 1},{ 1, 0, 0}}),
+        M(new double[,] {{ 1, 0, 0},{ 0, 0,-1},{ 0, 1, 0}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 0, 1},{ 0,-1, 0}}),
+    };
+
+    // Crystal.from_cif("NiTiB19p.cif").symmetry_operations(), rotational parts, in order.
+    private static Matrix<double>[] BuildB19pCrystals() => new[]
+    {
+        M(new double[,] {{ 1, 0, 0},{ 0, 1, 0},{ 0, 0, 1}}),
+        M(new double[,] {{-1, 0, 0},{ 0,-1, 0},{ 0, 0,-1}}),
+        M(new double[,] {{-1, 0, 0},{ 0, 1, 0},{ 0, 0,-1}}),
+        M(new double[,] {{ 1, 0, 0},{ 0,-1, 0},{ 0, 0, 1}}),
+    };
 }
