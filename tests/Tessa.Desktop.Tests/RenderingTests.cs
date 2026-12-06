@@ -33,6 +33,10 @@ public sealed class RenderingTests : IDisposable
             Seed = 42,
         };
         SimulationRunner.RunSimulation(config, runIdOverride: "medium-42", runNeper: false);
+        // Its mesh, when Gmsh is installed (for the 3D mesh view).
+        var gmshPath = Tessa.Meshing.GmshExecutable.Discover();
+        if (gmshPath is not null)
+            MeshStage.MeshRun(RunLibrary.Discover([_dir]).Single().WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath));
 
         // A grain structure to show (generated off the UI thread, before the window exists).
         var grains = Tessa.Microstructure.PglTessellation.Generate(new Tessa.Microstructure.PglParameters(), seed: 1);
@@ -86,6 +90,39 @@ public sealed class RenderingTests : IDisposable
                 run.Section.Axis = SectionAxis.Z;
                 run.Section.Coloring = SectionColoring.Orientation;
                 run.Section.SelectedCid = null;
+                run.Section.Mode = SectionMode.ThreeD;
+                Capture("run-3d");
+                run.Section.Coloring = SectionColoring.Phase;
+                run.Section.TwinnedOnly = true;
+                run.Section.Explode = 0.6;
+                run.Section.CutAtPlane = false;
+                Capture("run-3d-exploded");
+                run.Section.SelectedCid = run.Section.Shapes.First(sh => sh.IsLamella).Cid;
+                run.Section.SelectedOnly = true;
+                Capture("run-3d-grain");
+                if (gmshPath is not null)
+                {
+                    run.Section.SelectedOnly = false;
+                    run.Section.TwinnedOnly = false;
+                    run.Section.Explode = 0;
+                    run.Section.CutAtPlane = true;
+                    run.Section.Coloring = SectionColoring.Orientation;
+                    run.Section.ShowMesh = true;
+                    for (int i = 0; i < 600 && run.Section.IsLoadingMesh; i++)
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        Thread.Sleep(20);
+                    }
+                    Capture("run-3d-mesh");
+                    run.Section.ShowMesh = false;
+                }
+                run.Section.Mode = SectionMode.Section;
+                run.Section.Coloring = SectionColoring.Orientation;
+                run.Section.TwinnedOnly = false;
+                run.Section.Explode = 0;
+                run.Section.CutAtPlane = true;
+                run.Section.SelectedOnly = false;
+                run.Section.SelectedCid = null;
 
                 vm.GrainStructure.OutputFolder = Path.Combine(_dir, "inputs");
                 vm.GrainStructure.Result = grains;
@@ -117,7 +154,7 @@ public sealed class RenderingTests : IDisposable
             window.Close();
         });
 
-        Assert.Equal(2 * 12, frames);
+        Assert.Equal(2 * (15 + (gmshPath is null ? 0 : 1)), frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

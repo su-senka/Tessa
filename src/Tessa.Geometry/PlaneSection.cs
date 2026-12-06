@@ -88,6 +88,67 @@ public static class PlaneSection
         return (min, max);
     }
 
+    // The part of a cell on the near side of the plane (n · p ≤ offset), as polygons oriented
+    // outwards: each face that remains, clipped (Face = its index), and the cap where the
+    // plane crosses the cell (Face = -1). Without a plane, the whole cell. Empty when the
+    // cell lies beyond the plane.
+    public static List<(int Face, Vec3[] Polygon)> ClipCell(Tessellation tessellation, int cell, SectionPlane? plane)
+    {
+        var result = new List<(int, Vec3[])>();
+        var centre = tessellation.VertexCentre(cell);
+        foreach (var (f, _) in tessellation.Polyhedra[cell])
+        {
+            var polygon = tessellation.Faces[f].Select(i => tessellation.Vertices[i]).ToArray();
+            if (plane is { } p && ClipPolygon(polygon, p) is var clipped)
+            {
+                if (clipped is null) continue;
+                polygon = clipped;
+            }
+            if (Vec3.Dot(Vec3.Newell(polygon), polygon[0] - centre) < 0) Array.Reverse(polygon);
+            result.Add((f, polygon));
+        }
+        if (plane is { } q && result.Count > 0)
+        {
+            var side = tessellation.Vertices.Select(v => Vec3.Dot(q.Normal, v) - q.Offset).ToArray();
+            var faces = tessellation.Polyhedra[cell].Select(f => tessellation.Faces[f.Face]);
+            if (CutCell(tessellation.Vertices, side, faces, q) is { } cap) result.Add((-1, cap));
+        }
+        return result;
+    }
+
+    // The part of a convex polygon with n · p ≤ offset (null when less than a polygon is left).
+    public static Vec3[]? ClipPolygon(IReadOnlyList<Vec3> polygon, SectionPlane plane)
+    {
+        var result = new List<Vec3>(polygon.Count + 2);
+        for (int i = 0; i < polygon.Count; i++)
+        {
+            var a = polygon[i];
+            var b = polygon[(i + 1) % polygon.Count];
+            double sa = Vec3.Dot(plane.Normal, a) - plane.Offset, sb = Vec3.Dot(plane.Normal, b) - plane.Offset;
+            bool inA = sa <= OnPlane, inB = sb <= OnPlane;
+            if (inA) result.Add(a);
+            if ((sa < -OnPlane && sb > OnPlane) || (sa > OnPlane && sb < -OnPlane))
+                result.Add(a + sa / (sa - sb) * (b - a));
+        }
+        // Drop points left on the plane twice.
+        var distinct = new List<Vec3>(result.Count);
+        foreach (var p in result)
+            if (distinct.Count == 0 || (distinct[^1] - p).Length > 1e-12) distinct.Add(p);
+        if (distinct.Count > 1 && (distinct[0] - distinct[^1]).Length <= 1e-12) distinct.RemoveAt(distinct.Count - 1);
+        if (distinct.Count < 3 || Vec3.Newell(distinct).Length < 1e-24) return null;
+        return distinct.ToArray();
+    }
+
+    // Volume enclosed by outward polygons (divergence theorem).
+    public static double Volume(IEnumerable<Vec3[]> polygons)
+    {
+        double volume = 0;
+        foreach (var poly in polygons)
+            for (int i = 1; i + 1 < poly.Length; i++)
+                volume += Vec3.Dot(poly[0], Vec3.Cross(poly[i], poly[i + 1])) / 6;
+        return volume;
+    }
+
     // Area of a planar polygon.
     public static double Area(IReadOnlyList<Vec3> polygon) => Vec3.Newell(polygon).Length / 2;
 

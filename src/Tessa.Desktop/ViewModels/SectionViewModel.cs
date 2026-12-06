@@ -6,7 +6,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tessa.Analysis;
 using Tessa.Crystallography;
+using Tessa.Desktop.Rendering;
 using Tessa.Geometry;
+using Tessa.Meshing;
+using Vector3 = System.Numerics.Vector3;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -19,6 +22,9 @@ public enum IpfReference { SectionNormal, X, Y, Z }
 
 public enum SectionLegend { None, Ipf, Phase, Sequential, Diverging }
 
+// The Section tab shows the planar section or the 3D block.
+public enum SectionMode { Section, ThreeD }
+
 // One polygon of the section in plane coordinates (U right, V up).
 public sealed record SectionShape(Point[] Points, Color Fill, int Cid, int SubCell, int Layer, bool IsLamella, bool Dimmed);
 
@@ -28,6 +34,13 @@ internal sealed record SubCellInfo(int Cid, int Layer, bool IsLamella, double[] 
 // The Section tab: an exact planar section of the run's nested tessellation
 // (artifacts/geometry), coloured by orientation, phase, grain, propensity or twin-fraction
 // error, with a movable plane and grain selection linked to the Grains table.
+//
+// In 3D the same plane cuts the block (the part with n · p ≤ offset stays, capped by the
+// section), the highlight filters hide the other grains instead of fading them, grains and
+// their layers can be exploded apart (grains away from the cube's centre, layers along the
+// grain's twin normal), and the run's mesh (artifacts/mesh/mesh.msh, from tessa mesh) can be
+// shown instead of the geometry: every tetrahedron whose centroid is on the near side, with
+// its edges.
 public sealed partial class SectionViewModel : ObservableObject
 {
     private readonly string _workspace;
@@ -38,6 +51,12 @@ public sealed partial class SectionViewModel : ObservableObject
     private Dictionary<int, (double Target, double Cube)> _fractions = [];
     private double _maxFractionError = 1;
     private bool _loaded;
+
+    // 3D: per sub-cell, its grain's offset from the cube's centre and its own offset from the
+    // grain's centre along the twin normal (the explode directions).
+    private Vec3[] _grainOffsets = [];
+    private Vec3[] _layerOffsets = [];
+    private MeshFaces? _mesh;
 
     public SectionViewModel(string workspace, RunData run)
     {
@@ -66,6 +85,27 @@ public sealed partial class SectionViewModel : ObservableObject
     [ObservableProperty] private Point[] _outline = [];
     [ObservableProperty] private int? _selectedCid;
     [ObservableProperty] private SectionShape? _hovered;
+
+    [ObservableProperty] private SectionMode _mode = SectionMode.Section;
+    [ObservableProperty] private bool _cutAtPlane = true;
+    [ObservableProperty] private double _explode;
+    [ObservableProperty] private bool _showMesh;
+    [ObservableProperty] private bool _selectedOnly;
+    [ObservableProperty] private bool _hasMesh;
+    [ObservableProperty] private bool _isLoadingMesh;
+    [ObservableProperty] private IReadOnlyList<SceneTriangle> _sceneTriangles = [];
+    [ObservableProperty] private bool[]? _sceneHighlight;
+    [ObservableProperty] private Vector3 _fitMin = Vector3.Zero;
+    [ObservableProperty] private Vector3 _fitMax = Vector3.One;
+    [ObservableProperty] private bool _sceneShowsCube = true;
+    [ObservableProperty] private int _hoveredItem = -1;
+
+    public bool Is3D => Mode == SectionMode.ThreeD;
+    public bool ShowsSection => HasGeometry && !Is3D;
+    public bool Shows3D => HasGeometry && Is3D;
+    public string MeshCaption => IsLoadingMesh ? "Loading the mesh…"
+        : HasMesh ? "Tetrahedra with a centroid on the near side; their edges drawn."
+        : "No mesh yet: run tessa mesh on this run.";
 
     public bool IsOblique => Axis == SectionAxis.Oblique;
     public double PropensityMinimum => _minPropensity;
@@ -114,10 +154,23 @@ public sealed partial class SectionViewModel : ObservableObject
         }
     }
 
-    public string HoverText => Hovered is { } s
-        ? Invariant($"Grain {s.Cid} · layer {s.Layer} · {(s.IsLamella ? "lamella" : "matrix")}") +
-          (_cells.TryGetValue(s.Cid, out var c) ? Invariant($" · propensity {c.TwinningPropensity:0.000}") : "")
-        : Invariant($"{Shapes.Count} sub-cells in the section");
+    public string HoverText
+    {
+        get
+        {
+            if (Is3D)
+                return HoveredItem >= 0 && HoveredItem < _subCells.Length
+                    ? Describe(_subCells[HoveredItem].Cid, _subCells[HoveredItem].Layer, _subCells[HoveredItem].IsLamella)
+                    : "Drag to rotate, scroll to zoom, double-click to reset the view";
+            return Hovered is { } s
+                ? Describe(s.Cid, s.Layer, s.IsLamella)
+                : Invariant($"{Shapes.Count} sub-cells in the section");
+        }
+    }
+
+    private string Describe(int cid, int layer, bool lamella) =>
+        Invariant($"Grain {cid} · layer {layer} · {(lamella ? "lamella" : "matrix")}") +
+        (_cells.TryGetValue(cid, out var c) ? Invariant($" · propensity {c.TwinningPropensity:0.000}") : "");
 
     // Details of the selected grain.
     public IReadOnlyList<InfoRow> SelectedRows
@@ -166,9 +219,46 @@ public sealed partial class SectionViewModel : ObservableObject
     partial void OnTwinnedOnlyChanged(bool value) => Update();
     partial void OnPropensityThresholdChanged(double value) => Update();
     partial void OnHoveredChanged(SectionShape? value) => OnPropertyChanged(nameof(HoverText));
+    partial void OnHoveredItemChanged(int value) => OnPropertyChanged(nameof(HoverText));
+
+    partial void OnModeChanged(SectionMode value)
+    {
+        OnPropertyChanged(nameof(Is3D));
+        OnPropertyChanged(nameof(ShowsSection));
+        OnPropertyChanged(nameof(Shows3D));
+        HoveredItem = -1;
+        Update();
+    }
+
+    partial void OnHasGeometryChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowsSection));
+        OnPropertyChanged(nameof(Shows3D));
+    }
+
+    partial void OnCutAtPlaneChanged(bool value) => Update();
+    partial void OnExplodeChanged(double value) => Update();
+    partial void OnSelectedOnlyChanged(bool value) => Update();
+    partial void OnHasMeshChanged(bool value) => OnPropertyChanged(nameof(MeshCaption));
+    partial void OnIsLoadingMeshChanged(bool value) => OnPropertyChanged(nameof(MeshCaption));
+
+    partial void OnShowMeshChanged(bool value)
+    {
+        if (value && _mesh is null && HasMesh) _ = LoadMeshAsync();
+        else Update();
+    }
+
+    // Clicking in 3D: select the grain of the sub-cell under the pointer (none: clear).
+    [RelayCommand]
+    private void Pick(int item) => SelectedCid = item >= 0 && item < _subCells.Length ? _subCells[item].Cid : null;
 
     partial void OnSelectedCidChanged(int? value)
     {
+        if (Is3D)
+        {
+            if (SelectedOnly) Update();
+            else SceneHighlight = Highlight();
+        }
         OnPropertyChanged(nameof(SelectedRows));
         OnPropertyChanged(nameof(HasSelection));
         GrainSelected?.Invoke(value);
@@ -206,6 +296,8 @@ public sealed partial class SectionViewModel : ObservableObject
             _tess = TessReader.Read(tessPath);
             _subCells = ReadSubCells(Path.Combine(GeometryDir, "subcells.csv"), _tess);
             ReadFractions(Path.Combine(_workspace, "artifacts", "fraction_check.csv"));
+            ComputeExplodeOffsets();
+            HasMesh = File.Exists(MeshPath);
             HasGeometry = true;
             Message = null;
             Update();
@@ -281,7 +373,179 @@ public sealed partial class SectionViewModel : ObservableObject
         }
         Shapes = shapes;
         Outline = PlaneSection.Cube(plane).Select(ToPoint).ToArray();
+        if (Is3D) BuildScene(plane, reference);
         OnPropertyChanged(nameof(HoverText));
+    }
+
+    private bool IsFaded(CellRecord? cell) =>
+        (TwinnedOnly && (cell is null || cell.Lamellae.Count == 0))
+        || (cell is not null && cell.TwinningPropensity < PropensityThreshold);
+
+    private string MeshPath => Path.Combine(_workspace, "artifacts", "mesh", "mesh.msh");
+
+    private bool[] Highlight() => _subCells.Select(s => s.Cid == SelectedCid).ToArray();
+
+    // The 3D scene: visible sub-cells (or their tetrahedra), cut at the plane, exploded.
+    private void BuildScene(SectionPlane plane, double[] reference)
+    {
+        var tess = _tess!;
+        int count = tess.CellCount;
+        var visible = new bool[count];
+        var colors = new uint[count];
+        var displacement = new Vector3[count];
+        bool isolate = SelectedOnly && SelectedCid is not null;
+        for (int c = 0; c < count; c++)
+        {
+            var info = c < _subCells.Length ? _subCells[c] : new SubCellInfo(c + 1, 1, false, [0, 0, 0]);
+            _cells.TryGetValue(info.Cid, out var cell);
+            visible[c] = isolate ? info.Cid == SelectedCid : !IsFaded(cell);
+            colors[c] = Fill(info, cell, reference).ToUInt32();
+            var d = Explode * (_grainOffsets[c] + _layerOffsets[c]);
+            displacement[c] = new Vector3((float)d.X, (float)d.Y, (float)d.Z);
+        }
+        SectionPlane? cut = CutAtPlane ? plane : null;
+
+        // Fit the view to the visible cells, uncut (moving the plane does not move the view).
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (int c = 0; c < count; c++)
+        {
+            if (!visible[c]) continue;
+            foreach (int v in tess.CellVertices(c))
+            {
+                var p = ToVector(tess.Vertices[v]) + displacement[c];
+                min = Vector3.Min(min, p);
+                max = Vector3.Max(max, p);
+            }
+        }
+        if (min.X > max.X) (min, max) = (Vector3.Zero, Vector3.One);
+
+        var triangles = ShowMesh && _mesh is { } mesh
+            ? MeshTriangles(mesh, visible, colors, displacement, cut)
+            : GeometryTriangles(tess, visible, colors, displacement, cut);
+
+        SceneTriangles = triangles;
+        SceneHighlight = Highlight();
+        FitMin = min;
+        FitMax = max;
+        SceneShowsCube = !isolate;
+    }
+
+    private List<SceneTriangle> GeometryTriangles(Tessellation tess, bool[] visible, uint[] colors, Vector3[] displacement, SectionPlane? cut)
+    {
+        int count = tess.CellCount;
+        // A cell is there when visible and not entirely beyond the plane.
+        var present = new bool[count];
+        for (int c = 0; c < count; c++)
+            present[c] = visible[c] && (cut is not { } q ||
+                tess.CellVertices(c).Any(v => Vec3.Dot(q.Normal, tess.Vertices[v]) - q.Offset < -1e-12));
+
+        var triangles = new List<SceneTriangle>();
+        for (int c = 0; c < count; c++)
+        {
+            if (!present[c]) continue;
+            foreach (var (face, polygon) in PlaneSection.ClipCell(tess, c, cut))
+            {
+                // A face between two cells that are both there is hidden (unless exploded).
+                if (face >= 0 && Explode == 0 && tess.Neighbour(face, c) is var other && other >= 0 && present[other]) continue;
+                var points = polygon.Select(p => ToVector(p) + displacement[c]).ToArray();
+                for (int k = 1; k + 1 < points.Length; k++)
+                {
+                    byte edges = (byte)(2 | (k == 1 ? 1 : 0) | (k + 2 == points.Length ? 4 : 0));
+                    triangles.Add(new SceneTriangle(points[0], points[k], points[k + 1], colors[c], c, edges));
+                }
+            }
+        }
+        return triangles;
+    }
+
+    private static List<SceneTriangle> MeshTriangles(MeshFaces mesh, bool[] visible, uint[] colors, Vector3[] displacement, SectionPlane? cut)
+    {
+        int tets = mesh.SubCells.Length;
+        var keep = new bool[tets];
+        for (int e = 0; e < tets; e++)
+            keep[e] = mesh.SubCells[e] < visible.Length && visible[mesh.SubCells[e]] &&
+                      (cut is not { } q || Vec3.Dot(q.Normal, mesh.Centroids[e]) <= q.Offset);
+        bool exploded = displacement.Any(d => d != Vector3.Zero);
+
+        var triangles = new List<SceneTriangle>();
+        void Add(int a, int b, int c, int tet)
+        {
+            int cell = mesh.SubCells[tet];
+            var d = displacement[cell];
+            triangles.Add(new SceneTriangle(mesh.Nodes[a] + d, mesh.Nodes[b] + d, mesh.Nodes[c] + d, colors[cell], cell, 7));
+        }
+        for (int f = 0; f < mesh.T1.Length; f++)
+        {
+            int t1 = mesh.T1[f], t2 = mesh.T2[f];
+            bool k1 = keep[t1], k2 = t2 >= 0 && keep[t2];
+            bool split = exploded && t2 >= 0 && mesh.SubCells[t1] != mesh.SubCells[t2];
+            if (k1 && (!k2 || split)) Add(mesh.A[f], mesh.B[f], mesh.C[f], t1);
+            if (k2 && (!k1 || split)) Add(mesh.A[f], mesh.C[f], mesh.B[f], t2);
+        }
+        return triangles;
+    }
+
+    private static Vector3 ToVector(Vec3 p) => new((float)p.X, (float)p.Y, (float)p.Z);
+
+    private async Task LoadMeshAsync()
+    {
+        IsLoadingMesh = true;
+        try
+        {
+            var path = MeshPath;
+            _mesh = await Task.Run(() => MeshFaces.Build(MshReader.ReadLinear(path)));
+            Update();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
+        {
+            Message = $"The mesh can't be read: {ex.Message}";
+            ShowMesh = false;
+        }
+        finally
+        {
+            IsLoadingMesh = false;
+        }
+    }
+
+    // Explode directions: a grain moves away from the cube's centre with its offset from it,
+    // and each of its layers moves along the twin normal with its offset from the grain's
+    // centre (the normal is the one of a face between two layers of the grain).
+    private void ComputeExplodeOffsets()
+    {
+        var tess = _tess!;
+        int count = tess.CellCount;
+        var cid = Enumerable.Range(0, count).Select(c => c < _subCells.Length ? _subCells[c].Cid : c + 1).ToArray();
+        var centres = new Vec3[count];
+        var volumes = new double[count];
+        for (int c = 0; c < count; c++)
+        {
+            centres[c] = tess.VertexCentre(c);
+            volumes[c] = Math.Max(PlaneSection.Volume(PlaneSection.ClipCell(tess, c, null).Select(p => p.Polygon)), 1e-18);
+        }
+        var grainCentre = new Dictionary<int, Vec3>();
+        foreach (var group in Enumerable.Range(0, count).GroupBy(c => cid[c]))
+        {
+            double v = group.Sum(c => volumes[c]);
+            grainCentre[group.Key] = group.Aggregate(Vec3.Zero, (s, c) => s + volumes[c] * centres[c]) / v;
+        }
+        var normals = new Dictionary<int, Vec3>();
+        var cells = tess.FaceCells;
+        for (int f = 0; f < cells.Count; f++)
+        {
+            var (a, b) = (cells[f][0], cells[f][1]);
+            if (b < 0 || cid[a] != cid[b] || normals.ContainsKey(cid[a])) continue;
+            normals[cid[a]] = Vec3.Newell(tess.Faces[f].Select(i => tess.Vertices[i]).ToList()).Normalized();
+        }
+        _grainOffsets = new Vec3[count];
+        _layerOffsets = new Vec3[count];
+        for (int c = 0; c < count; c++)
+        {
+            var g = grainCentre[cid[c]];
+            _grainOffsets[c] = g - new Vec3(0.5, 0.5, 0.5);
+            if (normals.TryGetValue(cid[c], out var n))
+                _layerOffsets[c] = 1.5 * Vec3.Dot(centres[c] - g, n) * n;
+        }
     }
 
     private Color Fill(SubCellInfo info, CellRecord? cell, double[] reference)

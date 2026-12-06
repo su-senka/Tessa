@@ -93,6 +93,14 @@
           IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Section}">
       <ScrollViewer Grid.Column="0" Margin="0,0,16,0">
         <StackPanel Spacing="6" Margin="0,0,14,0" DataContext="{Binding Section}" x:DataType="vm:SectionViewModel">
+          <Border Classes="segmentTrack" HorizontalAlignment="Left" Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Classes="segment" GroupName="sectionmode" Content="Section" ToolTip.Tip="The plane's section"
+                           IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter=Section}" />
+              <RadioButton Classes="segment" GroupName="sectionmode" Content="3D" ToolTip.Tip="The block cut at the plane"
+                           IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter=ThreeD}" />
+            </StackPanel>
+          </Border>
           <TextBlock Classes="headline" Text="Plane" Margin="4,0,4,0" />
           <Border Classes="group" Padding="12,10">
             <StackPanel Spacing="8">
@@ -119,6 +127,20 @@
               <TextBlock Classes="subheadline secondary" Text="{Binding PlaneText}" />
             </StackPanel>
           </Border>
+
+          <StackPanel Spacing="6" IsVisible="{Binding Is3D}">
+            <TextBlock Classes="headline" Text="3D" Margin="4,8,4,0" />
+            <Border Classes="group" Padding="12,10">
+              <StackPanel Spacing="6">
+                <CheckBox Content="Cut at the plane" IsChecked="{Binding CutAtPlane}" />
+                <TextBlock Classes="subheadline secondary" Text="Explode grains and lamellae" />
+                <Slider Minimum="0" Maximum="1" Value="{Binding Explode}" AutomationProperties.Name="Explode" />
+                <CheckBox Content="Only the selected grain" IsChecked="{Binding SelectedOnly}" />
+                <CheckBox Content="Show the mesh" IsChecked="{Binding ShowMesh}" IsEnabled="{Binding HasMesh}" />
+                <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshCaption}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
           <TextBlock Classes="headline" Text="Colour" Margin="4,8,4,0" />
           <Border Classes="group" Padding="12,10">
@@ -152,6 +174,8 @@
           </Border>
 
           <TextBlock Classes="headline" Text="Highlight" Margin="4,8,4,0" />
+          <TextBlock Classes="subheadline secondary" Margin="4,0" TextWrapping="Wrap" IsVisible="{Binding Is3D}"
+                     Text="In 3D the other grains are hidden." />
           <Border Classes="group" Padding="12,10">
             <StackPanel Spacing="6">
               <CheckBox Content="Twinned grains only" IsChecked="{Binding TwinnedOnly}" />
@@ -184,7 +208,13 @@
       </ScrollViewer>
 
       <Grid Grid.Column="1" RowDefinitions="*,Auto" DataContext="{Binding Section}" x:DataType="vm:SectionViewModel">
-        <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding HasGeometry}">
+        <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding Shows3D}">
+          <c:SceneView Triangles="{Binding SceneTriangles}" Highlighted="{Binding SceneHighlight}"
+                       FitMin="{Binding FitMin}" FitMax="{Binding FitMax}" ShowCube="{Binding SceneShowsCube}"
+                       HoveredItem="{Binding HoveredItem}" PickCommand="{Binding PickCommand}"
+                       AutomationProperties.Name="3D view of the microstructure" />
+        </Border>
+        <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding ShowsSection}">
           <c:SectionCanvas Shapes="{Binding Shapes}" Outline="{Binding Outline}"
                            SelectedCid="{Binding SelectedCid}" Hovered="{Binding Hovered}"
                            AutomationProperties.Name="Section of the microstructure" />
@@ -196,7 +226,7 @@
                   IsEnabled="{Binding !IsBuilding}" />
         </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="4,8,4,0" IsVisible="{Binding HasGeometry}">
-          <TextBlock Classes="subheadline secondary" Text="{Binding HoverText}" VerticalAlignment="Top" />
+          <TextBlock Classes="subheadline secondary" Text="{Binding HoverText}" VerticalAlignment="Top" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
           <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
             <TextBlock Classes="subheadline secondary" Text="{Binding LegendTitle}" HorizontalAlignment="Right" />
             <c:IpfKey IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Ipf}" HorizontalAlignment="Right" />
