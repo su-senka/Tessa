@@ -185,4 +185,5 @@ Lawrence Berkeley National Laboratory. Its BSD-3-Clause-style license is preserv
 
 ## Prior version
 
-The original Python implementation is preserved on the [`python-legacy`](../../tree/python-legacy) branch.
+Tessa is a rewrite of Lamella, the original Python research code (version 2.2), which is kept in a
+separate repository for reproducing the earlier results.
