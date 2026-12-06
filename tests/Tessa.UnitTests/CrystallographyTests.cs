@@ -173,6 +173,50 @@ public class CrystallographyTests
         AssertMatrixApprox(NiTiSymmetry.B2SymOps[47], I);
     }
 
+    // The crystals-ordered tables hold the same operations as the CIF tables, in the order
+    // of the Python `crystals` package: identity first, then the inversion.
+    [Fact]
+    public void CrystalsOrderIsAPermutationOfTheCifOrder()
+    {
+        foreach (var (cif, crystals) in new[]
+                 {
+                     (NiTiSymmetry.B2SymOps, NiTiSymmetry.B2SymOpsCrystals),
+                     (NiTiSymmetry.B19pSymOps, NiTiSymmetry.B19pSymOpsCrystals),
+                 })
+        {
+            Assert.Equal(cif.Count, crystals.Count);
+            var cifKeys = cif.Select(m => string.Join(",", m.ToRowMajorArray())).Order().ToList();
+            var crystalsKeys = crystals.Select(m => string.Join(",", m.ToRowMajorArray())).Order().ToList();
+            Assert.Equal(cifKeys, crystalsKeys);
+            Assert.Equal(crystalsKeys.Count, crystalsKeys.Distinct().Count());
+            AssertMatrixApprox(crystals[0], Matrix<double>.Build.DenseIdentity(3));
+            AssertMatrixApprox(crystals[1], -Matrix<double>.Build.DenseIdentity(3));
+        }
+    }
+
+    // The order changes only the signs of the {114} variants, not which variants exist.
+    [Fact]
+    public void SymmetryOrderOnlyChangesVariantSigns()
+    {
+        var cif = TwinningService.CatalogFor(SymmetryOrder.Cif)["114"];
+        var crystals = TwinningService.CatalogFor(SymmetryOrder.Crystals)["114"];
+        Assert.Equal(cif.N1_a.Count, crystals.N1_a.Count);
+
+        string Key(Vector<double> n, Vector<double> a)
+        {
+            // (n, a) and (−n, −a) are the same variant: fix the sign by n's first non-zero component.
+            double sign = n.First(c => Math.Abs(c) > 1e-12) > 0 ? 1 : -1;
+            return string.Join(",", n.Concat(a).Select(c => Math.Round(sign * c, 9) + 0.0));
+        }
+        var cifKeys = cif.N1_a.Zip(cif.A1_a, Key).Order().ToList();
+        var crystalsKeys = crystals.N1_a.Zip(crystals.A1_a, Key).Order().ToList();
+        Assert.Equal(cifKeys, crystalsKeys);
+
+        // …but some variants carry the opposite sign.
+        string Signed(Vector<double> n) => string.Join(",", n.Select(c => Math.Round(c, 9) + 0.0));
+        Assert.NotEqual(cif.N1_a.Select(Signed).Order(), crystals.N1_a.Select(Signed).Order());
+    }
+
     [Fact]
     public void B2FirstOpMatchesCifEntry1()
     {

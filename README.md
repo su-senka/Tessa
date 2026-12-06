@@ -119,7 +119,7 @@ below).
 
 The optional `model` config section switches on corrections of the reference model (exact
 cell volumes, full-precision geometry, canonical normal signs), restores the original
-code's lamella placement rules, gives each grain its own random stream so lamellae are
+code's twinning-normal signs and lamella placement rules, gives each grain its own random stream so lamellae are
 placed in parallel, or restores the original Neper export (`consistent_neper_export`,
 `neper_regularization`). Without it, results match the reference model pinned by the
 regression tests. See [docs/model-options.md](docs/model-options.md).

@@ -69,8 +69,15 @@ its threshold.
 Both effects can be switched off in the config's `model` section (see
 [model-options.md](model-options.md)); the defaults keep the reference behaviour:
 
+- `twin_variant_order: "lamella-2.2"` lists the symmetry operations in the `crystals` order,
+  so every normal gets the sign the Python code gives it. On the tiny example all fields of
+  all cells then agree with the Python run
+  (`LegacyParityTests.OriginalVariantOrderAgreesWithLegacyPythonEverywhere`); on the paper's
+  807-grain simulation, where 216 normals differ by default, the normals, Feret intervals and
+  volume functions agree byte for byte.
 - `canonical_normal_sign: true` flips each grain's normal so its first non-zero component is
-  positive. With it, the C# and Python normals agree for every cell
-  (`ModelOptionsTests.CanonicalSignResolvesTheLegacySignFlips`).
+  positive. The original code didn't, so this makes the result independent of the order but
+  not equal to the Python's: the two agree only once the Python normals are made canonical
+  too (`ModelOptionsTests.CanonicalSignResolvesTheLegacySignFlips`).
 - `exact_cell_volume: true` uses the exact cell volume and all 101 volume-function samples,
   which removes the volume part of the effect.

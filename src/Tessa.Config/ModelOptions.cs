@@ -27,6 +27,13 @@ public sealed record ModelOptions
     // sampling. When set, the normal is flipped so its first non-zero component is positive.
     public bool CanonicalNormalSign { get; init; }
 
+    // Order of the B2 symmetry operations that enumerate the twin variants, and so the sign
+    // of each grain's twinning normal (see CanonicalNormalSign). Tessa lists them in the CIF
+    // order; Lamella22 uses the order of the Python `crystals` package, as the original code
+    // did, and reproduces its normals, Feret intervals and volume functions. With
+    // CanonicalNormalSign set, the order no longer matters for the normals.
+    public TwinVariantOrder TwinVariantOrder { get; init; } = TwinVariantOrder.Tessa;
+
     // D1–D3. Lamella placement rules of the deterministic solver.
     public PlacementRules PlacementRules { get; init; } = PlacementRules.Tessa;
 
@@ -64,6 +71,15 @@ public enum RandomStreams
 
     // One independent stream per grain; placement runs in parallel.
     PerGrain,
+}
+
+public enum TwinVariantOrder
+{
+    // Reference: the symmetry operations in the order of the CIF file.
+    Tessa,
+
+    // The original Lamella-2.2 code: the order of the `crystals` package.
+    Lamella22,
 }
 
 public enum PlacementRules

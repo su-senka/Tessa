@@ -11,13 +11,14 @@ namespace Tessa.RegressionTests;
 // reference output (SimulationSnapshotTests).
 public class ModelOptionsTests
 {
-    public static TheoryData<string> Options() => ["exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-placement", "per-grain-streams"];
+    public static TheoryData<string> Options() => ["exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-variant-order", "lamella-2.2-placement", "per-grain-streams"];
 
     private static ModelOptions Model(string option) => option switch
     {
         "exact-cell-volume" => new ModelOptions { ExactCellVolume = true },
         "full-precision-geometry" => new ModelOptions { FullPrecisionGeometry = true },
         "canonical-normal-sign" => new ModelOptions { CanonicalNormalSign = true },
+        "lamella-2.2-variant-order" => new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22 },
         "lamella-2.2-placement" => new ModelOptions { PlacementRules = PlacementRules.Lamella22 },
         "per-grain-streams" => new ModelOptions { RandomStreams = RandomStreams.PerGrain },
         _ => throw new ArgumentOutOfRangeException(nameof(option)),

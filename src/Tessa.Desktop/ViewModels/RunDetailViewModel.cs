@@ -155,6 +155,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         var modelRows = new List<InfoRow>
         {
             new("Status", model["is_reference_model"]!.GetValue<bool>() ? "Reference model" : "Modified"),
+            // Runs without a twin_variant_order entry predate the option: they used tessa.
+            new("Twin variant order", model["twin_variant_order"]?.GetValue<string>() ?? "tessa"),
             new("Placement rules", model["placement_rules"]!.GetValue<string>()),
             // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
             new("Random numbers", model["random_streams"]?.GetValue<string>() == "per-grain" ? "One stream per grain" : "One stream"),
