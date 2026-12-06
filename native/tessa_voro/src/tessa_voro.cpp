@@ -413,4 +413,76 @@ int tessa_slab_volumes(int n, const double *xyz, const double *radii, const doub
     });
 }
 
+int tessa_cell_polyhedra(int n, const double *xyz, const double *radii, double delta,
+                         const int *capacities, int *needed,
+                         int *vertex_offsets, double *vertices,
+                         int *face_offsets, int *face_neighbors,
+                         int *index_offsets, int *face_vertices) {
+    return guarded([&] {
+        last_error.clear();
+        if (n <= 0) return fail(TESSA_VORO_INVALID_ARGUMENT, "n must be positive");
+        if (!xyz || !radii || !capacities || !needed || !vertex_offsets || !face_offsets || !index_offsets)
+            return fail(TESSA_VORO_INVALID_ARGUMENT, "required array argument is null");
+        if ((capacities[0] > 0 && !vertices) || (capacities[1] > 0 && !face_neighbors) ||
+            (capacities[2] > 0 && !face_vertices))
+            return fail(TESSA_VORO_INVALID_ARGUMENT, "required array argument is null");
+        if (!(delta > 0.0)) return fail(TESSA_VORO_INVALID_ARGUMENT, "delta must be > 0");
+
+        laguerre tess;
+        if (int rc = tess.build(n, xyz, radii, delta)) return rc;
+        voro::container_poly &con = *tess.container;
+
+        // The cube walls carry their own ids; voro++ gives the box walls -1 .. -6.
+        const int base = -100;
+        voro::wall_plane x0{-1, 0, 0, 0, base - 1}, x1{1, 0, 0, 1, base - 2};
+        voro::wall_plane y0{0, -1, 0, 0, base - 3}, y1{0, 1, 0, 1, base - 4};
+        voro::wall_plane z0{0, 0, -1, 0, base - 5}, z1{0, 0, 1, 1, base - 6};
+        con.add_wall(x0); con.add_wall(x1); con.add_wall(y0);
+        con.add_wall(y1); con.add_wall(z0); con.add_wall(z1);
+
+        std::vector<std::vector<double>> cell_vertices(n);
+        std::vector<std::vector<int>> cell_neighbors(n), cell_faces(n);
+        voro::voronoicell_neighbor c;
+        for (int j = 0; j < con.nxyz; j++) {
+            for (int i = 0; i < con.co[j]; i++) {
+                if (!con.compute_cell(c, j, i)) continue;
+                const int idx = con.id[j][i] - 1;
+                const double *p = con.p[j] + con.ps * i;
+                c.vertices(p[0], p[1], p[2], cell_vertices[idx]);
+                c.face_vertices(cell_faces[idx]);
+                c.neighbors(cell_neighbors[idx]);
+                for (int &k : cell_neighbors[idx]) {
+                    if (k > 0) k -= 1;
+                    else if (k <= base - 1 && k >= base - 6) k = k - base;
+                    else return fail(TESSA_VORO_INTERNAL_ERROR,
+                                     "cell " + std::to_string(idx) + " touches the box boundary");
+                }
+            }
+        }
+
+        size_t nv = 0, nf = 0, ni = 0;
+        for (int i = 0; i < n; i++) {
+            nv += cell_vertices[i].size() / 3;
+            nf += cell_neighbors[i].size();
+            ni += cell_faces[i].size();
+        }
+        if (3 * nv > (size_t)INT32_MAX || ni > (size_t)INT32_MAX)
+            return fail(TESSA_VORO_INTERNAL_ERROR, "too many vertices or faces");
+        needed[0] = (int)nv; needed[1] = (int)nf; needed[2] = (int)ni;
+        if ((int)nv > capacities[0] || (int)nf > capacities[1] || (int)ni > capacities[2])
+            return fail(TESSA_VORO_BUFFER_TOO_SMALL, "polyhedron buffers are too small");
+
+        int kv = 0, kf = 0, ki = 0;
+        for (int i = 0; i < n; i++) {
+            vertex_offsets[i] = kv; face_offsets[i] = kf; index_offsets[i] = ki;
+            for (size_t m = 0; m < cell_vertices[i].size(); m++) vertices[3 * (size_t)kv + m] = cell_vertices[i][m];
+            kv += (int)(cell_vertices[i].size() / 3);
+            for (int k : cell_neighbors[i]) face_neighbors[kf++] = k;
+            for (int k : cell_faces[i]) face_vertices[ki++] = k;
+        }
+        vertex_offsets[n] = kv; face_offsets[n] = kf; index_offsets[n] = ki;
+        return (int)TESSA_VORO_OK;
+    });
+}
+
 } // extern "C"

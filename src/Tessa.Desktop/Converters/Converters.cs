@@ -12,7 +12,7 @@ public sealed class IconConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is string key && Application.Current is { } app &&
         app.TryGetResource(key, app.ActualThemeVariant, out var resource)
-            ? resource as Geometry
+            ? resource as Avalonia.Media.Geometry
             : null;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

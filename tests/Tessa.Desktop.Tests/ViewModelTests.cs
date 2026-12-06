@@ -111,7 +111,7 @@ public sealed class ViewModelTests : IDisposable
         var page = Assert.IsType<RunDetailViewModel>(shell.CurrentPage);
         Assert.Equal("from-shell", page.Title);
         Assert.Equal("5", page.Tiles[0].Value);
-        Assert.Equal(6, page.Stages.Count);
+        Assert.Equal(7, page.Stages.Count);
         Assert.Contains(_dir, settings.Current.ResultFolders);
     }
 

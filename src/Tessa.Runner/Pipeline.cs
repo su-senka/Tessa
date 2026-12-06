@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tessa.Config;
@@ -114,12 +115,17 @@ public static class Pipeline
             Path.Combine(workspace.ArtifactsDir, "results.json"),
             JsonSerializer.Serialize(CellsToSerializable(cells), IndentedJson) + "\n");
 
-        BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
+        BeginStage(PipelineStage.ExactGeometry, "Exact nested geometry");
         var neperDir = Path.Combine(workspace.ArtifactsDir, "neper");
         var layout = ExportTwoScale(config, inputs, twinning, cells, neperDir, format);
         var fractionRows = FractionCheck.Compute(inputs, twinning, cells, layout, config.Model.ConsistentNeperExport);
         var fractionPath = FractionCheck.Write(Path.Combine(workspace.ArtifactsDir, FractionCheck.FileName), fractionRows);
         manifest.FractionCheck = FractionCheck.Summary(fractionRows);
+        var geometry = GeometryStage.Build(inputs, twinning, layout);
+        manifest.Geometry = GeometryStage.Write(geometry, workspace.ArtifactsDir);
+        var geometryDir = Path.Combine(workspace.ArtifactsDir, GeometryStage.DirectoryName);
+
+        BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
         string? smallTess = null, twoScaleTess = null;
         if (request.RunNeper)
         {
@@ -136,6 +142,7 @@ public static class Pipeline
         {
             ["results"] = resultsPath,
             ["fraction_check"] = fractionPath,
+            ["geometry"] = geometryDir,
             ["small_tess"] = smallTess ?? "",
             ["two_scale_tess"] = twoScaleTess ?? "",
             ["neper_inputs"] = neperDir,
@@ -204,14 +211,59 @@ public static class Pipeline
         AppConfig config, SimulationInputs inputs, TwinningParameters twinning,
         IReadOnlyList<Cell> cells, string neperDir, Func<double, string> format)
     {
+        var (layout, clipped) = TwoScaleLayoutOf(config, inputs, twinning, cells);
+        Filesystem.WriteText(Path.Combine(neperDir, "feret_small"), FeretText.FormatIntervals(clipped, format));
+        TwoScaleExport.WriteInputs(layout, neperDir, config.Model.ConsistentNeperExport);
+        return layout;
+    }
+
+    internal static (TwoScaleLayout Layout, FeretResult Clipped) TwoScaleLayoutOf(
+        AppConfig config, SimulationInputs inputs, TwinningParameters twinning, IReadOnlyList<Cell> cells)
+    {
         var clipped = FeretGeometry.ComputeClippedToUnitCube(inputs.Generators, inputs.Radii, twinning.Normals);
         if (!config.Model.FullPrecisionGeometry)
             clipped = clipped.RoundedToLegacyPrecision();
-        Filesystem.WriteText(Path.Combine(neperDir, "feret_small"), FeretText.FormatIntervals(clipped, format));
+        return (TwoScaleExport.Layout(cells, clipped.A, clipped.B), clipped);
+    }
 
-        var layout = TwoScaleExport.Layout(cells, clipped.A, clipped.B);
-        TwoScaleExport.WriteInputs(layout, neperDir, config.Model.ConsistentNeperExport);
-        return layout;
+    // Rebuilds the exact nested geometry of a finished run (<run>/artifacts/geometry), e.g.
+    // one made before Tessa computed it. The deterministic steps are redone from the config
+    // recorded in run.json and the lamellae are taken from results.json; every grain's Feret
+    // interval must come out as recorded, otherwise the run was made with another model and
+    // can't be rebuilt faithfully. Returns the geometry summary.
+    public static JsonObject RebuildGeometry(string runDirectory)
+    {
+        var manifestPath = Path.Combine(runDirectory, "run.json");
+        var resultsPath = Path.Combine(runDirectory, "artifacts", "results.json");
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        if (manifest["config"] is not JsonObject configJson)
+            throw new InvalidDataException($"{manifestPath} has no config.");
+        var config = ConfigLoader.LoadFromJson((JsonObject)configJson.DeepClone(), runDirectory);
+
+        var inputs = ReadInputs(config);
+        var twinning = AnalyzeTwinning(config, inputs);
+        var cells = BuildCells(config, inputs, twinning, ComputeGeometry(config, inputs, twinning));
+
+        var stored = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(resultsPath))!.AsArray();
+        if (stored.Count != cells.Count)
+            throw new InvalidDataException($"{resultsPath} has {stored.Count} cells, the config gives {cells.Count}.");
+        for (int i = 0; i < cells.Count; i++)
+        {
+            var entry = stored[i]!;
+            var cell = cells[i];
+            if (entry["cid"]!.GetValue<int>() != cell.Cid
+                || entry["a"]!.GetValue<double>() != cell.A || entry["b"]!.GetValue<double>() != cell.B)
+                throw new InvalidDataException(
+                    $"Cell {cell.Cid}: the recomputed Feret interval differs from results.json; " +
+                    "the run was made with another Tessa model or version.");
+            cell.Lamellae = entry["lamellae"]!.AsArray()
+                .Select(l => new Lamella(l!["center"]!.GetValue<double>(), l["width"]!.GetValue<double>(), l["volume"]!.GetValue<double>()))
+                .ToList();
+        }
+
+        var (layout, _) = TwoScaleLayoutOf(config, inputs, twinning, cells);
+        var geometry = GeometryStage.Build(inputs, twinning, layout);
+        return GeometryStage.Write(geometry, Path.Combine(runDirectory, "artifacts"));
     }
 
     // Twinning analysis, geometry and cell assembly — everything before the solver.

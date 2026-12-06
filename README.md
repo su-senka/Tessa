@@ -54,6 +54,7 @@ tessa generate-inputs (--config <path> | --out <dir>) [--seed <n>] [--intensity 
 tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--kappa k1,k2 --u "x y z;…" --v "x y z;…"]
                           [--moving-average] [--input <orientation file>] [--seed <n>]
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
+tessa geometry <run dir>...
 tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <path>] [--grid "x=lo:hi:n,…" --grid-out <csv>]
           [--plot <prefix> [--curve "x=lo:hi"]]
 tessa plot distributions --run [label=]<run>... --out <prefix>
@@ -87,6 +88,7 @@ tessa doctor
 
 See [docs/python-port.md](docs/python-port.md) for how each former Python/R script maps to
 these commands.
+- `geometry` rebuilds the exact nested geometry of finished runs (see below).
 - `doctor` checks the .NET runtime, the native voro++ library, Neper and CMake.
 
 Each run creates a workspace under `target_path`:
@@ -106,6 +108,15 @@ Each run also writes `fraction_check.csv`: per grain, the target twin volume fra
 to the fraction the solver placed, the exact fraction of those lamellae (voro++), the exact
 fraction inside the unit cube, and whether the Neper input lost any segments. See
 [docs/model-options.md](docs/model-options.md#twin-volume-fraction-check).
+
+## Exact nested geometry
+
+Before Neper runs, every run builds the nested tessellation of the unit cube exactly: each
+grain split into its gap and lamella layers, as convex polyhedra with shared faces, numbered
+like Neper's `2scale.tess` cells. It is written to `artifacts/geometry/` as a Neper
+tessellation (`nested.tess`), a ParaView file (`nested.vtu`) and a per-sub-cell table
+(`subcells.csv`), with checks (watertight, volumes against voro++, smallest features) in
+`run.json`. See [docs/geometry.md](docs/geometry.md).
 
 ## Performance
 
@@ -141,7 +152,8 @@ between the smallest and the largest grain. The two end values are the optional 
 | `src/Tessa.Runner` | Pipeline orchestration and file formats |
 | `src/Tessa.Config` | JSON config loading and validation |
 | `src/Tessa.Microstructure` | Input generation: Poisson–Gaussian Laguerre tessellations, inner cells, neighbour matrix |
-| `src/Tessa.Voronoi` | Feret intervals and volume functions via the native voro++ library |
+| `src/Tessa.Voronoi` | Feret intervals, volume functions and cell polyhedra via the native voro++ library |
+| `src/Tessa.Geometry` | Exact nested tessellation (grains split into layers, shared faces), `.tess` and `.vtu` writers |
 | `src/Tessa.Analysis` | Results tables, histograms, 2D KDE, linear regression |
 | `src/Tessa.Plotting` | Thesis figures (ScottPlot) |
 | `src/Tessa.Texture` | Orientation sampling (textured, moving average) with NumPy's random stream |

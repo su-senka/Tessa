@@ -41,7 +41,7 @@ public sealed class RunManifestTests : IDisposable
         Assert.False(manifest["seed_was_random"]!.GetValue<bool>());
         Assert.Contains("+", manifest["tessa_version"]!.GetValue<string>()); // version + commit
         Assert.True(manifest["model"]!["is_reference_model"]!.GetValue<bool>());
-        Assert.Equal(4, manifest["platform"]!["native_abi"]!.GetValue<int>());
+        Assert.Equal(5, manifest["platform"]!["native_abi"]!.GetValue<int>());
 
         Assert.Equal("deterministic", manifest["solver"]!["backend"]!.GetValue<string>());
         Assert.Equal(5, manifest["counts"]!["cells"]!.GetValue<int>());
@@ -49,8 +49,15 @@ public sealed class RunManifestTests : IDisposable
 
         var stages = manifest["stages"]!.AsArray().Select(s => s!["stage"]!.GetValue<string>()).ToList();
         Assert.Equal(
-            ["reading_inputs", "twinning_analysis", "feret_geometry", "placing_lamellae", "writing_results", "two_scale_tessellation"],
+            ["reading_inputs", "twinning_analysis", "feret_geometry", "placing_lamellae", "writing_results",
+             "exact_geometry", "two_scale_tessellation"],
             stages);
+
+        var geometry = manifest["geometry"]!;
+        Assert.True(geometry["watertight"]!.GetValue<bool>());
+        Assert.Equal(1.0, geometry["cube_volume"]!.GetValue<double>(), 12);
+        foreach (var file in new[] { "nested.tess", "nested.vtu", "subcells.csv", "geometry_check.json" })
+            Assert.True(File.Exists(Path.Combine(result.Workspace.ArtifactsDir, "geometry", file)), file);
 
         foreach (var input in manifest["inputs"]!.AsArray())
         {

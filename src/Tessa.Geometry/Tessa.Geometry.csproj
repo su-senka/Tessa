@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tessa.Voronoi\Tessa.Voronoi.csproj" />
+  </ItemGroup>
+
+</Project>

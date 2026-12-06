@@ -208,6 +208,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         "feret_geometry" => "Feret geometry (voro++)",
         "placing_lamellae" => "Placing lamellae",
         "writing_results" => "Writing results",
+        "exact_geometry" => "Exact nested geometry",
         "two_scale_tessellation" => "Neper tessellation",
         _ => stage,
     };
