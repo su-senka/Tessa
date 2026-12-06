@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
              xmlns:sp="using:ScottPlot.Avalonia"
+             xmlns:c="using:Tessa.Desktop.Controls"
              x:Class="Tessa.Desktop.Views.RunDetailView"
              x:DataType="vm:RunDetailViewModel">
   <Grid RowDefinitions="Auto,*">
@@ -34,11 +35,13 @@
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}" />
           <RadioButton Classes="segment" GroupName="runtab" Content="Grains" ToolTip.Tip="⌘2"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Charts" ToolTip.Tip="⌘3"
+          <RadioButton Classes="segment" GroupName="runtab" Content="Section" ToolTip.Tip="⌘3"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Section}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="Charts" ToolTip.Tip="⌘4"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Charts}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Files" ToolTip.Tip="⌘4"
+          <RadioButton Classes="segment" GroupName="runtab" Content="Files" ToolTip.Tip="⌘5"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Files}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Log" ToolTip.Tip="⌘5"
+          <RadioButton Classes="segment" GroupName="runtab" Content="Log" ToolTip.Tip="⌘6"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Log}" />
         </StackPanel>
       </Border>
@@ -85,6 +88,169 @@
       </StackPanel>
     </ScrollViewer>
 
+    <!-- Section: an exact planar cut through the nested tessellation. -->
+    <Grid Grid.Row="1" Margin="24,0,24,24" ColumnDefinitions="270,*"
+          IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Section}">
+      <ScrollViewer Grid.Column="0" Margin="0,0,16,0">
+        <StackPanel Spacing="6" Margin="0,0,14,0" DataContext="{Binding Section}" x:DataType="vm:SectionViewModel">
+          <TextBlock Classes="headline" Text="Plane" Margin="4,0,4,0" />
+          <Border Classes="group" Padding="12,10">
+            <StackPanel Spacing="8">
+              <Border Classes="segmentTrack" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton Classes="segment" GroupName="axis" Content="x" ToolTip.Tip="Plane perpendicular to x"
+                               IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=X}" />
+                  <RadioButton Classes="segment" GroupName="axis" Content="y" ToolTip.Tip="Plane perpendicular to y"
+                               IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=Y}" />
+                  <RadioButton Classes="segment" GroupName="axis" Content="z" ToolTip.Tip="Plane perpendicular to z"
+                               IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=Z}" />
+                  <RadioButton Classes="segment" GroupName="axis" Content="Oblique" ToolTip.Tip="Any normal (azimuth, elevation)"
+                               IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=Oblique}" />
+                </StackPanel>
+              </Border>
+              <TextBlock Classes="subheadline secondary" Text="Position through the cube" />
+              <Slider Minimum="0" Maximum="1" Value="{Binding Position}" AutomationProperties.Name="Plane position" />
+              <StackPanel Spacing="2" IsVisible="{Binding IsOblique}">
+                <TextBlock Classes="subheadline secondary" Text="Azimuth of the normal" />
+                <Slider Minimum="0" Maximum="360" Value="{Binding Azimuth}" AutomationProperties.Name="Azimuth" />
+                <TextBlock Classes="subheadline secondary" Text="Elevation of the normal" />
+                <Slider Minimum="-90" Maximum="90" Value="{Binding Elevation}" AutomationProperties.Name="Elevation" />
+              </StackPanel>
+              <TextBlock Classes="subheadline secondary" Text="{Binding PlaneText}" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Classes="headline" Text="Colour" Margin="4,8,4,0" />
+          <Border Classes="group" Padding="12,10">
+            <StackPanel Spacing="4">
+              <RadioButton GroupName="colour" Content="Orientation (IPF)"
+                           IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Orientation}" />
+              <RadioButton GroupName="colour" Content="Phase (matrix, lamella)"
+                           IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Phase}" />
+              <RadioButton GroupName="colour" Content="Grain"
+                           IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Grain}" />
+              <RadioButton GroupName="colour" Content="Twinning propensity"
+                           IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Propensity}" />
+              <RadioButton GroupName="colour" Content="Twin fraction error"
+                           IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=FractionError}" />
+              <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding ShowsIpfReference}">
+                <TextBlock Classes="subheadline secondary" Text="Sample direction" />
+                <Border Classes="segmentTrack" HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton Classes="segment" GroupName="ipf" Content="Normal" ToolTip.Tip="The section's normal"
+                                 IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=SectionNormal}" />
+                    <RadioButton Classes="segment" GroupName="ipf" Content="x"
+                                 IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=X}" />
+                    <RadioButton Classes="segment" GroupName="ipf" Content="y"
+                                 IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=Y}" />
+                    <RadioButton Classes="segment" GroupName="ipf" Content="z"
+                                 IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=Z}" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Classes="headline" Text="Highlight" Margin="4,8,4,0" />
+          <Border Classes="group" Padding="12,10">
+            <StackPanel Spacing="6">
+              <CheckBox Content="Twinned grains only" IsChecked="{Binding TwinnedOnly}" />
+              <TextBlock Classes="subheadline secondary" Text="Propensity at least" />
+              <Slider Minimum="{Binding PropensityMinimum}" Maximum="{Binding PropensityMaximum}"
+                      Value="{Binding PropensityThreshold}" AutomationProperties.Name="Propensity threshold" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel Spacing="6" IsVisible="{Binding HasSelection}">
+            <Grid ColumnDefinitions="*,Auto" Margin="4,8,4,0">
+              <TextBlock Classes="headline" Text="Selected grain" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="link" Content="Show in Grains"
+                      Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).ShowSelectedInGrainsCommand}" />
+            </Grid>
+            <Border Classes="group" Padding="12,8">
+              <ItemsControl ItemsSource="{Binding SelectedRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:InfoRow">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <TextBlock Classes="secondary" Text="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Value}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Column="1" RowDefinitions="*,Auto" DataContext="{Binding Section}" x:DataType="vm:SectionViewModel">
+        <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding HasGeometry}">
+          <c:SectionCanvas Shapes="{Binding Shapes}" Outline="{Binding Outline}"
+                           SelectedCid="{Binding SelectedCid}" Hovered="{Binding Hovered}"
+                           AutomationProperties.Name="Section of the microstructure" />
+        </Border>
+        <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
+                    IsVisible="{Binding !HasGeometry}">
+          <TextBlock Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding Message}" />
+          <Button HorizontalAlignment="Center" Content="Build Geometry" Command="{Binding BuildGeometryCommand}"
+                  IsEnabled="{Binding !IsBuilding}" />
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="4,8,4,0" IsVisible="{Binding HasGeometry}">
+          <TextBlock Classes="subheadline secondary" Text="{Binding HoverText}" VerticalAlignment="Top" />
+          <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
+            <TextBlock Classes="subheadline secondary" Text="{Binding LegendTitle}" HorizontalAlignment="Right" />
+            <c:IpfKey IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Ipf}" HorizontalAlignment="Right" />
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right"
+                        IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Phase}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Border Width="12" Height="12" CornerRadius="2" Background="#C9CDD6" />
+                <TextBlock Classes="subheadline" Text="Matrix" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Border Width="12" Height="12" CornerRadius="2" Background="#E8833A" />
+                <TextBlock Classes="subheadline" Text="Lamella" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Sequential}">
+              <Border Width="200" Height="10" CornerRadius="2">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#440154" /><GradientStop Offset="0.25" Color="#3B528B" />
+                    <GradientStop Offset="0.5" Color="#21918C" /><GradientStop Offset="0.75" Color="#5EC962" />
+                    <GradientStop Offset="1" Color="#FDE725" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Grid ColumnDefinitions="*,*" Width="200">
+                <TextBlock Classes="caption secondary" Text="{Binding LegendMinText}" />
+                <TextBlock Grid.Column="1" Classes="caption secondary" Text="{Binding LegendMaxText}" HorizontalAlignment="Right" />
+              </Grid>
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Diverging}">
+              <Border Width="200" Height="10" CornerRadius="2">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#2166AC" /><GradientStop Offset="0.25" Color="#92C5DE" />
+                    <GradientStop Offset="0.5" Color="#F7F7F7" /><GradientStop Offset="0.75" Color="#F4A582" />
+                    <GradientStop Offset="1" Color="#B2182B" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Grid ColumnDefinitions="*,Auto,*" Width="200">
+                <TextBlock Classes="caption secondary" Text="{Binding LegendMinText}" />
+                <TextBlock Grid.Column="1" Classes="caption secondary" Text="0" />
+                <TextBlock Grid.Column="2" Classes="caption secondary" Text="{Binding LegendMaxText}" HorizontalAlignment="Right" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                <Border Width="10" Height="10" CornerRadius="2" Background="#B8B8BE" VerticalAlignment="Center" />
+                <TextBlock Classes="caption secondary" Text="Not twinned" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+
     <!-- Grains (table view of everything the charts show). -->
     <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="24,0,24,24"
           IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}">
@@ -93,7 +259,7 @@
         <CheckBox Content="Twinned grains only" IsChecked="{Binding TwinnedOnly}" />
       </StackPanel>
       <Border Grid.Row="1" Classes="group" Padding="0" ClipToBounds="True">
-        <DataGrid ItemsSource="{Binding Grains}" IsReadOnly="True" CanUserSortColumns="True" AutoGenerateColumns="False"
+        <DataGrid ItemsSource="{Binding Grains}" SelectedItem="{Binding SelectedGrain}" IsReadOnly="True" CanUserSortColumns="True" AutoGenerateColumns="False"
                   AutomationProperties.Name="Grains">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Grain" Binding="{Binding Grain}" Width="Auto" />

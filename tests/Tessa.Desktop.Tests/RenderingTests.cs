@@ -78,6 +78,14 @@ public sealed class RenderingTests : IDisposable
                     run.SelectedTab = tab;
                     Capture($"run-{tab.ToString().ToLowerInvariant()}");
                 }
+                run.SelectedTab = RunTab.Section;
+                run.Section.Axis = SectionAxis.Oblique;
+                run.Section.Coloring = SectionColoring.FractionError;
+                run.Section.SelectedCid = run.Section.Shapes[0].Cid;
+                Capture("run-section-oblique");
+                run.Section.Axis = SectionAxis.Z;
+                run.Section.Coloring = SectionColoring.Orientation;
+                run.Section.SelectedCid = null;
 
                 vm.GrainStructure.OutputFolder = Path.Combine(_dir, "inputs");
                 vm.GrainStructure.Result = grains;
@@ -109,7 +117,7 @@ public sealed class RenderingTests : IDisposable
             window.Close();
         });
 
-        Assert.Equal(2 * 10, frames);
+        Assert.Equal(2 * 12, frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

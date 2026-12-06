@@ -8,7 +8,7 @@ using Tessa.Desktop.Services;
 
 namespace Tessa.Desktop.ViewModels;
 
-public enum RunTab { Overview, Grains, Charts, Files, Log }
+public enum RunTab { Overview, Grains, Section, Charts, Files, Log }
 
 public sealed record StatTile(string Label, string Value, string? Caption = null);
 
@@ -61,6 +61,9 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         double total = stages.Sum(s => s.Seconds);
         Stages = stages.Select(s => new StageTiming(StageLabel(s.Name), s.Seconds, total > 0 ? s.Seconds / total : 0)).ToList();
 
+        Section = new SectionViewModel(summary.WorkspaceDir, Run);
+        Section.GrainSelected += cid => SelectedGrain = cid is { } c ? _allGrains.FirstOrDefault(g => g.Grain == c) : null;
+
         Files = BuildFiles();
         Inspector = BuildInspector();
         LogText = File.Exists(Path.Combine(summary.WorkspaceDir, "logs", "run.log"))
@@ -69,6 +72,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     }
 
     public RunSummary Summary { get; }
+    public SectionViewModel Section { get; }
     public RunData Run { get; }
     public JsonNode? Manifest { get; }
 
@@ -95,6 +99,25 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     [ObservableProperty] private RunTab _selectedTab = RunTab.Overview;
     [ObservableProperty] private bool _twinnedOnly;
     [ObservableProperty] private string _grainSearch = "";
+    [ObservableProperty] private GrainRow? _selectedGrain;
+
+    partial void OnSelectedTabChanged(RunTab value)
+    {
+        if (value == RunTab.Section) Section.EnsureLoaded();
+    }
+
+    partial void OnSelectedGrainChanged(GrainRow? value) => Section.SelectFromTable(value?.Grain);
+
+    [RelayCommand]
+    private void ShowSelectedInGrains()
+    {
+        if (SelectedGrain is { } g && !Grains.Contains(g))
+        {
+            TwinnedOnly = false;
+            GrainSearch = "";
+        }
+        SelectedTab = RunTab.Grains;
+    }
 
     public ObservableCollection<GrainRow> Grains { get; } = [];
 
