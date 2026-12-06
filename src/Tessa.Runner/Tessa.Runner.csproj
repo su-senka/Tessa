@@ -5,6 +5,7 @@
     <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
     <ProjectReference Include="..\Tessa.Voronoi\Tessa.Voronoi.csproj" />
     <ProjectReference Include="..\Tessa.Geometry\Tessa.Geometry.csproj" />
+    <ProjectReference Include="..\Tessa.Meshing\Tessa.Meshing.csproj" />
     <ProjectReference Include="..\Tessa.Neper\Tessa.Neper.csproj" />
     <ProjectReference Include="..\Tessa.Solver\Tessa.Solver.csproj" />
     <ProjectReference Include="..\Tessa.Crystallography\Tessa.Crystallography.csproj" />

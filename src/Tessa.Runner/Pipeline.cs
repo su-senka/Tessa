@@ -231,7 +231,11 @@ public static class Pipeline
     // recorded in run.json and the lamellae are taken from results.json; every grain's Feret
     // interval must come out as recorded, otherwise the run was made with another model and
     // can't be rebuilt faithfully. Returns the geometry summary.
-    public static JsonObject RebuildGeometry(string runDirectory)
+    public static JsonObject RebuildGeometry(string runDirectory) =>
+        GeometryStage.Write(LoadGeometry(runDirectory), Path.Combine(runDirectory, "artifacts"));
+
+    // The exact nested geometry of a finished run, rebuilt as RebuildGeometry describes.
+    internal static GeometryStage.Result LoadGeometry(string runDirectory)
     {
         var manifestPath = Path.Combine(runDirectory, "run.json");
         var resultsPath = Path.Combine(runDirectory, "artifacts", "results.json");
@@ -262,8 +266,7 @@ public static class Pipeline
         }
 
         var (layout, _) = TwoScaleLayoutOf(config, inputs, twinning, cells);
-        var geometry = GeometryStage.Build(inputs, twinning, layout);
-        return GeometryStage.Write(geometry, Path.Combine(runDirectory, "artifacts"));
+        return GeometryStage.Build(inputs, twinning, layout);
     }
 
     // Twinning analysis, geometry and cell assembly — everything before the solver.
