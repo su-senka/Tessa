@@ -26,9 +26,28 @@ dotnet run --project src/Tessa.Desktop
   they concern as you type; Run is enabled when the configuration is valid. *Run Again* on a
   run loads that run's exact configuration (including its seed) here.
 - **Run** — *Overview* (grains, twinned grains, lamellae, twinned volume fraction, time per
-  stage), *Grains* (sortable table — the accessible view of everything charted), *Charts*
+  stage), *Grains* (sortable table — the accessible view of everything charted), *Section*
+  (see below), *Charts*
   (propensity and volume-fraction distributions, propensity against threshold, lamella
   position and width density; hover for values), *Files* (open or show outputs), *Log*.
+- **Section** — an exact planar cut through the run's nested tessellation
+  (`artifacts/geometry/nested.tess`): every grain, matrix layer and twin lamella the plane
+  crosses, as polygons computed from the geometry (no mesh, no voxels). The plane is
+  perpendicular to x, y or z, or oblique (azimuth and elevation of its normal), and the slider
+  moves it through the cube. Colour by:
+  - *Orientation* — cubic inverse pole figure colours (red [001], green [101], blue [111]) of
+    the section normal or of x, y or z, with the colour key;
+  - *Phase* — matrix or lamella;
+  - *Grain* — one colour per grain, lamellae darker;
+  - *Twinning propensity*;
+  - *Twin fraction error* — the grain's twin fraction inside the cube against the solver's
+    target (`fraction_check.csv`), blue below, red above; untwinned grains grey.
+
+  *Twinned grains only* and *Propensity at least* fade the other grains. Clicking a polygon
+  selects its grain (outlined, with its details beside the map) and selects it in the Grains
+  table; selecting a row in the table outlines the grain in the section. Runs made before
+  Tessa wrote the geometry offer *Build Geometry*, which derives it from the run's
+  configuration and results.
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
   and **Use in New Run** points the configuration at the new files. Replacing existing inputs
@@ -50,7 +69,7 @@ dotnet run --project src/Tessa.Desktop
 | Run Again with These Settings | ⌥⌘R |
 | Refresh Runs | ⇧⌘L |
 | Toggle Sidebar / Inspector | ⌃⌘S / ⌥⌘I |
-| Overview, Grains, Charts, Files, Log | ⌘1 … ⌘5 |
+| Overview, Grains, Section, Charts, Files, Log | ⌘1 … ⌘6 |
 | Settings… | ⌘, |
 | Enter Full Screen | ⌃⌘F |
 

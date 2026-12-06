@@ -164,4 +164,55 @@ public sealed class ViewModelTests : IDisposable
         Assert.True(shell.NewRun.Editor.IsValid);
         Assert.Equal(tool.Written.Orientations, shell.NewRun.Editor.Config!.OrientationSamplePath);
     }
+
+    // The Section tab cuts the run's nested geometry and links its selection to the table.
+    [Fact]
+    public void SectionCutsTheGeometryAndSelectsGrains()
+    {
+        var fixture = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "medium");
+        var config = ConfigLoader.LoadConfig(TinyConfig) with
+        {
+            TessellationPath = Path.Combine(fixture, "tessellation"),
+            OrientationSamplePath = Path.Combine(fixture, "orientations"),
+            InnerCellsPath = Path.Combine(fixture, "inner_cells"),
+            TargetPath = _dir,
+            Seed = 42,
+        };
+        SimulationRunner.RunSimulation(config, runIdOverride: "section", runNeper: false);
+        var summary = RunLibrary.Discover([_dir]).Single();
+        var run = new RunDetailViewModel(summary);
+
+        run.SelectedTab = RunTab.Section;
+        var section = run.Section;
+        Assert.True(section.HasGeometry);
+        Assert.NotEmpty(section.Shapes);
+        Assert.Contains(section.Shapes, s => s.IsLamella);
+        Assert.Equal(4, section.Outline.Length);
+
+        // Moving the plane changes the section; an oblique plane gives a non-square outline.
+        var before = section.Shapes;
+        section.Position = 0.2;
+        Assert.Equal("z = 0.200", section.PlaneText);
+        Assert.NotEqual(before.Select(s => s.SubCell), section.Shapes.Select(s => s.SubCell));
+        section.Axis = SectionAxis.Oblique;
+        Assert.Equal(3, section.Outline.Length); // near the origin corner: a triangle
+
+        // Section → table and table → section.
+        int cid = section.Shapes[0].Cid;
+        section.SelectedCid = cid;
+        Assert.Equal(cid, run.SelectedGrain?.Grain);
+        var other = run.Grains.First(g => g.Grain != cid);
+        run.SelectedGrain = other;
+        Assert.Equal(other.Grain, section.SelectedCid);
+
+        // The selected grain's details.
+        Assert.Equal(other.Grain.ToString(System.Globalization.CultureInfo.InvariantCulture), section.SelectedRows[0].Value);
+
+        // Filters dim, not hide.
+        section.Axis = SectionAxis.Z;
+        section.Position = 0.5;
+        section.TwinnedOnly = true;
+        Assert.Contains(section.Shapes, s => s.Dimmed);
+        Assert.Contains(section.Shapes, s => !s.Dimmed);
+    }
 }

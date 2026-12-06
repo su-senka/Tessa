@@ -61,9 +61,10 @@
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Overview" Gesture="Cmd+D1" Click="OnTab" CommandParameter="Overview" />
           <NativeMenuItem Header="Grains" Gesture="Cmd+D2" Click="OnTab" CommandParameter="Grains" />
-          <NativeMenuItem Header="Charts" Gesture="Cmd+D3" Click="OnTab" CommandParameter="Charts" />
-          <NativeMenuItem Header="Files" Gesture="Cmd+D4" Click="OnTab" CommandParameter="Files" />
-          <NativeMenuItem Header="Log" Gesture="Cmd+D5" Click="OnTab" CommandParameter="Log" />
+          <NativeMenuItem Header="Section" Gesture="Cmd+D3" Click="OnTab" CommandParameter="Section" />
+          <NativeMenuItem Header="Charts" Gesture="Cmd+D4" Click="OnTab" CommandParameter="Charts" />
+          <NativeMenuItem Header="Files" Gesture="Cmd+D5" Click="OnTab" CommandParameter="Files" />
+          <NativeMenuItem Header="Log" Gesture="Cmd+D6" Click="OnTab" CommandParameter="Log" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Enter Full Screen" Gesture="Ctrl+Cmd+F" Click="OnFullScreen" />
         </NativeMenu>

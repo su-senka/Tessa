@@ -174,4 +174,53 @@ public sealed class NestedGeometryTests : IDisposable
         foreach (var f in files)
             Assert.Equal(written[f], File.ReadAllBytes(Path.Combine(dir, f)));
     }
+
+    // nested.tess reads back with the same cells, faces, orientations and scale ids.
+    [Fact]
+    public void TessReadsBack()
+    {
+        var result = Build("medium");
+        var path = Path.Combine(_dir, "nested.tess");
+        var orientations = result.Geometry.SubCells.Select(s => (IReadOnlyList<double>)[0.1 * s.Id, 0.2, 0.3]).ToList();
+        TessWriter.Write(result.Geometry, orientations, path);
+
+        var tess = TessReader.Read(path);
+
+        Assert.Equal(result.Geometry.Vertices, tess.Vertices);
+        Assert.Equal(result.Geometry.Faces.Select(f => f.Vertices), tess.Faces);
+        Assert.Equal(result.Geometry.SubCellFaces.Select(c => c.ToArray()), tess.Polyhedra);
+        Assert.Equal("euler-bunge:passive", tess.OrientationDescriptor);
+        Assert.Equal(0.1 * 7 * 180 / Math.PI, tess.Orientations![7][0], 12);
+        Assert.Equal(result.Geometry.SubCells.Select(s => new[] { s.Grain + 1, s.Layer + 1 }), tess.ScaleIds);
+    }
+
+    // A section of the nested tessellation tiles the cube's section exactly, for axis planes
+    // and oblique ones.
+    [Theory]
+    [InlineData(1, 0, 0, 0.3)]
+    [InlineData(0, 1, 0, 0.71)]
+    [InlineData(0, 0, -1, -0.5)]
+    [InlineData(1, 2, 3, 2.9)]
+    [InlineData(-1, 1, 0.2, 0.1)]
+    public void SectionsTileTheCubeSection(double nx, double ny, double nz, double offset)
+    {
+        var result = Build("medium");
+        var path = Path.Combine(_dir, "nested.tess");
+        TessWriter.Write(result.Geometry, result.Geometry.SubCells.Select(_ => (IReadOnlyList<double>)[0.0, 0, 0]).ToList(), path);
+        var tess = TessReader.Read(path);
+        var n = new Vec3(nx, ny, nz).Normalized();
+        var plane = new SectionPlane(n, offset / new Vec3(nx, ny, nz).Length);
+
+        var polygons = PlaneSection.Cut(tess, plane);
+        var cube = PlaneSection.Cube(plane);
+
+        Assert.True(polygons.Count > 10);
+        Assert.Equal(PlaneSection.Area(cube), polygons.Sum(p => PlaneSection.Area(p.Points)), 12);
+        foreach (var p in polygons)
+        {
+            // In the plane, and counter-clockwise seen from the normal's tip.
+            Assert.All(p.Points, q => Assert.Equal(plane.Offset, Vec3.Dot(n, q), 12));
+            Assert.True(Vec3.Dot(Vec3.Newell(p.Points), n) > 0);
+        }
+    }
 }

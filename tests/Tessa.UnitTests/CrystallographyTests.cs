@@ -531,3 +531,35 @@ public class CrystallographyTests
                       a.Zip(b, (x, y) => Math.Abs(x - y) <= tol).All(ok => ok),
             obj => obj?.GetHashCode() ?? 0);
 }
+
+public sealed class IpfColoringTests
+{
+    [Theory]
+    [InlineData(0, 0, 1, 1, 0, 0)]
+    [InlineData(1, 0, 1, 0, 1, 0)]
+    [InlineData(1, 1, 1, 0, 0, 1)]
+    [InlineData(0, -1, 0, 1, 0, 0)]
+    [InlineData(-1, 1, 0, 0, 1, 0)]
+    public void CornersOfTheStandardTriangle(double x, double y, double z, double r, double g, double b)
+    {
+        var (cr, cg, cb) = Tessa.Crystallography.IpfColoring.Reduced(x, y, z);
+        Assert.Equal(r, cr, 12);
+        Assert.Equal(g, cg, 12);
+        Assert.Equal(b, cb, 12);
+    }
+
+    [Fact]
+    public void OrientationRotatesTheSampleDirection()
+    {
+        // Identity: z in the sample is [001] in the crystal (red); Φ = 45° about x makes it
+        // [011] (green); the symmetric equivalents of a direction get the same colour.
+        Assert.Equal((1.0, 0.0, 0.0), Tessa.Crystallography.IpfColoring.Cubic([0, 0, 0], [0, 0, 1]));
+        var (r, g, b) = Tessa.Crystallography.IpfColoring.Cubic([0, Math.PI / 4, 0], [0, 0, 1]);
+        Assert.Equal(0, r, 12);
+        Assert.Equal(1, g, 12);
+        Assert.Equal(0, b, 12);
+        Assert.Equal(
+            Tessa.Crystallography.IpfColoring.Cubic([0.3, 0.7, 1.1], [0, 0, 1]),
+            Tessa.Crystallography.IpfColoring.Cubic([0.3, 0.7, 1.1], [0, 0, -1]));
+    }
+}
