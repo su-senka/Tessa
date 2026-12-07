@@ -13,6 +13,7 @@ public partial class StudyView : UserControl
     public StudyView()
     {
         InitializeComponent();
+        Services.PlatformUi.Adapt(this);
         ActualThemeVariantChanged += (_, _) => ShowChart();
     }
 

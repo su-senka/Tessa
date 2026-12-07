@@ -40,8 +40,10 @@ table, exact sections through the microstructure, charts, files, log) and hosts 
 orientation-sampling and regression tools. See
 [docs/desktop.md](docs/desktop.md).
 
-To build `Tessa.app`, a disk image and a standalone `tessa` command-line tool:
-`packaging/macos/package.sh` (see [docs/packaging.md](docs/packaging.md)).
+Packages (self-contained, no .NET needed): `packaging/macos/package.sh` builds `Tessa.app`,
+a disk image and a standalone `tessa`; `packaging/portable/package.sh` builds the CLI and
+the desktop app for Linux and Windows (see [docs/packaging.md](docs/packaging.md)). On
+Windows and Linux the app shows its menu in the window and uses Ctrl for ⌘.
 
 ## Commands
 
@@ -176,6 +178,7 @@ between the smallest and the largest grain. The two end values are the optional 
 | `src/Tessa.Cli` | The `tessa` command-line tool |
 | `src/Tessa.Desktop` | Desktop app (Avalonia, macOS-first) |
 | `packaging/macos/` | `package.sh` (app bundle, disk image, CLI archive), Info.plist, entitlements, icon |
+| `packaging/portable/` | `package.sh` for Linux and Windows (CLI and desktop archives, smoke test) |
 | `native/` | `tessa_voro` C library (CMake) and the vendored voro++ sources |
 | `tests/Tessa.UnitTests` | Unit tests |
 | `tests/Tessa.Desktop.Tests` | Desktop view models and headless rendering of every page |

@@ -178,9 +178,30 @@ public sealed class RenderingTests : IDisposable
             if (screenshots is not null) SavePng(settingsFrame!, Path.Combine(screenshots, "settings-dark.png"));
             settingsWindow.Close();
             window.Close();
+
+            // The Windows/Linux layout: menu in the window, normal title bar, Ctrl shortcuts.
+            PlatformUi.OverrideIsMac = false;
+            try
+            {
+                Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
+                var framed = new MainWindow { DataContext = vm, Width = 1280, Height = 820 };
+                framed.Show();
+                Assert.True(framed.FindControl<NativeMenuBar>("MenuBar")!.IsVisible);
+                vm.OpenStudy(studyFile);
+                Dispatcher.UIThread.RunJobs();
+                var frame = framed.CaptureRenderedFrame();
+                Assert.NotNull(frame);
+                frames++;
+                if (screenshots is not null) SavePng(frame!, Path.Combine(screenshots, "framed-study-light.png"));
+                framed.Close();
+            }
+            finally
+            {
+                PlatformUi.OverrideIsMac = null;
+            }
         });
 
-        Assert.Equal(2 * (18 + (gmshPath is null ? 0 : 2)), frames);
+        Assert.Equal(2 * (18 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

@@ -4,6 +4,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
 
 namespace Tessa.Desktop.Views;
@@ -12,11 +13,20 @@ public partial class MainWindow : Window, IDialogs
 {
     // With the sidebar hidden, the toolbar starts after the window controls.
     public static readonly IValueConverter ToolbarInset =
-        new FuncValueConverter<bool, Thickness>(sidebar => new Thickness(sidebar ? 0 : 72, 0, 0, 0));
+        new FuncValueConverter<bool, Thickness>(sidebar => new Thickness(sidebar || !PlatformUi.IsMac ? 0 : 72, 0, 0, 0));
 
     public MainWindow()
     {
         InitializeComponent();
+        if (!PlatformUi.IsMac)
+        {
+            // A normal title bar, the menu in the window, Ctrl shortcuts.
+            ExtendClientAreaToDecorationsHint = false;
+            SidebarList.Margin = new Thickness(10);
+            MenuBar.IsVisible = true;
+            if (NativeMenu.GetMenu(this) is { } menu) PlatformUi.Adapt(menu);
+            PlatformUi.Adapt(this);
+        }
         // The window's toolbar area moves the window, as a title bar does.
         Toolbar.PointerPressed += (_, e) =>
         {
@@ -37,7 +47,27 @@ public partial class MainWindow : Window, IDialogs
             vm.Dialogs = this;
             vm.SettingsRequested += (_, _) => SettingsWindow.ShowSingle(this, vm);
             vm.AboutRequested += (_, _) => new AboutWindow().ShowDialog(this);
+            AddApplicationItems(vm);
         }
+    }
+
+    // macOS has Settings and About in the application menu; elsewhere they go into the
+    // window's Edit and Help menus.
+    private bool _applicationItemsAdded;
+
+    private void AddApplicationItems(MainWindowViewModel vm)
+    {
+        if (PlatformUi.IsMac || _applicationItemsAdded || NativeMenu.GetMenu(this) is not { } menu) return;
+        _applicationItemsAdded = true;
+        NativeMenu? Submenu(string header) =>
+            menu.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == header)?.Menu;
+        if (Submenu("Edit") is { } edit)
+        {
+            edit.Items.Add(new NativeMenuItemSeparator());
+            edit.Items.Add(new NativeMenuItem("Settings…")
+                { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Control), Command = vm.ShowSettingsCommand });
+        }
+        Submenu("Help")?.Items.Add(new NativeMenuItem("About Tessa") { Command = vm.ShowAboutCommand });
     }
 
     // ── IDialogs ────────────────────────────────────────────────────────────

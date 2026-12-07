@@ -16,6 +16,7 @@ public partial class GrainStructureView : UserControl
     public GrainStructureView()
     {
         InitializeComponent();
+        Services.PlatformUi.Adapt(this);
         ActualThemeVariantChanged += (_, _) => ShowPreview();
     }
 
