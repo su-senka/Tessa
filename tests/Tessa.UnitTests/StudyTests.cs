@@ -307,6 +307,26 @@ public sealed class StudyTests : IDisposable
         Assert.Null(JsonNode.Parse(File.ReadAllText(Orientations("aspect-1_rho-0_r01") + ".json"))!["size_correlation"]);
     }
 
+    // A base config without an orientation sample (the study samples them) also works with
+    // regenerated geometry.
+    [Fact]
+    public void RegeneratedGeometryNeedsNoOrientationSampleInTheBase()
+    {
+        var tiny = TinyConfig();
+        var json = JsonNode.Parse(File.ReadAllText(tiny))!.AsObject();
+        json.Remove("orientation_sample_path");
+        foreach (var key in json.Select(kv => kv.Key).Where(k => k.EndsWith("_path", StringComparison.Ordinal)).ToList())
+            if (json[key] is JsonValue v && v.TryGetValue<string>(out var p) && !Path.IsPathRooted(p))
+                json[key] = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(tiny)!, p));
+        var baseConfig = Path.Combine(_dir, "no-sample.json");
+        File.WriteAllText(baseConfig, json.ToJsonString());
+        var d = Write("""
+            { "base_config": "NOSAMPLE", "realizations": 1, "seed": 3, "geometry": "regenerate",
+              "generation": { "intensity": 40 }, "grid": { "generation.aspect": [1, 2] } }
+            """.Replace("NOSAMPLE", baseConfig.Replace("\\", "\\\\")));
+        Assert.Equal(2, StudyRunner.Run(StudyRunner.Plan(d)).Done);
+    }
+
     [Fact]
     public void AspectNeedsRegeneratedGeometry()
     {
