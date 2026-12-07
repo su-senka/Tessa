@@ -20,11 +20,11 @@ public interface IDialogs
 public sealed record SidebarHeader(string Title);
 
 public sealed record SidebarItem(string Title, string? Subtitle, string IconKey, Func<IPage> Page, RunSummary? Run = null,
-    string? StudyFile = null)
+    string? StudyFile = null, string? TessFile = null)
 {
     public bool HasSubtitle => Subtitle is not null;
     public bool IsModified => Run?.IsReferenceModel == false;
-    public string? Tooltip => Run?.WorkspaceDir ?? StudyFile;
+    public string? Tooltip => Run?.WorkspaceDir ?? StudyFile ?? TessFile;
 }
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
@@ -152,6 +152,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             foreach (var file in studies)
                 SidebarItems.Add(StudyItem(file));
         }
+        var tessellations = _settings.Current.TessellationFiles.Where(File.Exists).ToList();
+        if (tessellations.Count > 0)
+        {
+            SidebarItems.Add(new SidebarHeader("Tessellations"));
+            foreach (var file in tessellations)
+                SidebarItems.Add(new SidebarItem(Path.GetFileName(file), TessellationViewModel.Describe(file), "IconGrains",
+                    () => Tessellation(file), TessFile: file));
+        }
         SidebarItems.Add(new SidebarHeader("Tools"));
         SidebarItems.Add(GrainStructureItem);
         SidebarItems.Add(OrientationsItem);
@@ -163,6 +171,48 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.Run?.WorkspaceDir == r.WorkspaceDir) ?? NewRunItem;
         else if (selected is SidebarItem { StudyFile: { } f })
             SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == f) ?? NewRunItem;
+        else if (selected is SidebarItem { TessFile: { } t })
+            SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.TessFile == t) ?? NewRunItem;
+    }
+
+    // ── Tessellation files ──────────────────────────────────────────────────
+
+    private readonly Dictionary<string, TessellationViewModel> _tessellations = new(StringComparer.Ordinal);
+
+    // Tessellation pages stay alive while the app runs (keeping their plane and colouring).
+    public TessellationViewModel Tessellation(string file)
+    {
+        file = Path.GetFullPath(file);
+        if (!_tessellations.TryGetValue(file, out var page))
+            _tessellations[file] = page = new TessellationViewModel(file);
+        return page;
+    }
+
+    public void OpenTessellation(string file)
+    {
+        file = Path.GetFullPath(file);
+        _settings.AddTessellation(file);
+        RefreshRuns();
+        SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.TessFile == file);
+    }
+
+    [RelayCommand]
+    private async Task OpenTessellationAsync()
+    {
+        if (Dialogs is null) return;
+        var path = await Dialogs.OpenFileAsync("Open Tessellation", ["*.tess"]);
+        if (path is null) return;
+        OpenTessellation(path);
+    }
+
+    [RelayCommand]
+    private void CloseTessellation()
+    {
+        if (CurrentPage is not TessellationViewModel page) return;
+        _settings.RemoveTessellation(page.FilePath);
+        _tessellations.Remove(page.FilePath);
+        SelectedItem = NewRunItem;
+        RefreshRuns();
     }
 
     // ── Studies ─────────────────────────────────────────────────────────────
@@ -466,6 +516,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             case RunDetailViewModel run: Shell.Reveal(run.Summary.WorkspaceDir); break;
             case NewRunViewModel { Editor.FilePath: { } path }: Shell.Reveal(path); break;
             case StudyViewModel study: Shell.Reveal(study.FilePath); break;
+            case TessellationViewModel tess: Shell.Reveal(tess.FilePath); break;
         }
     }
 

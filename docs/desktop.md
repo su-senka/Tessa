@@ -65,6 +65,18 @@ dotnet run --project src/Tessa.Desktop
   ring when there are at most 300 of them (they are often too small to see otherwise).
   Shift-drag or right-drag pans; scrolling zooms towards the pointer. The view is rendered on the CPU (no GPU needed); a
   200-grain specimen with its 386k-element mesh renders in a few milliseconds per frame.
+- **Tessellation** — *File → Open Tessellation…* shows any Neper `.tess` file with the
+  same section and 3D views, without a run: 3D or 2D (a 2D tessellation is shown as it is),
+  any domain (the plane moves through the domain's extent and the outline is the domain's
+  section, e.g. a cylinder's), periodic or multiscale. Colour by *Orientation* (the file's
+  `*ori`, in any Neper descriptor — Euler angles in the Bunge, Kocks or Roe convention,
+  rotation matrix, axis–angle, Rodrigues vector or quaternion, passive or active), *Cell*, or
+  for a multiscale tessellation *Cell at the first scale*. The orientation colours are the
+  cubic ones; for a file of another crystal symmetry (Neper writes triclinic unless told
+  `-oricrysym cubic`) the page says so. Clicking a cell shows its id, volume (area in 2D),
+  seed, weight, Bunge angles and multiscale ids; the inspector describes the file. Opened
+  files stay in the sidebar under *Tessellations* (*Remove Tessellation from Sidebar* drops
+  one).
 - **Study** — `tessa study` (see [studies.md](studies.md)). *File → New Study…* creates
   `study.json` in a folder of your choice (based on the New Run configuration, if saved);
   *Open Study…* opens an existing one. Three tabs:

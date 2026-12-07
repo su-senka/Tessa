@@ -37,6 +37,13 @@ public sealed class SceneView : Control
     public static readonly StyledProperty<bool> ShowCubeProperty =
         AvaloniaProperty.Register<SceneView, bool>(nameof(ShowCube), true);
 
+    // The box drawn when ShowCube is on (the unit cube unless set: a tessellation file's domain).
+    public static readonly StyledProperty<Vector3> BoxMinProperty =
+        AvaloniaProperty.Register<SceneView, Vector3>(nameof(BoxMin), Vector3.Zero);
+
+    public static readonly StyledProperty<Vector3> BoxMaxProperty =
+        AvaloniaProperty.Register<SceneView, Vector3>(nameof(BoxMax), Vector3.One);
+
     public static readonly StyledProperty<int> HoveredItemProperty =
         AvaloniaProperty.Register<SceneView, int>(nameof(HoveredItem), -1, defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
@@ -61,7 +68,7 @@ public sealed class SceneView : Control
 
     static SceneView()
     {
-        AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty, MarkersProperty);
+        AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty, BoxMinProperty, BoxMaxProperty, MarkersProperty);
     }
 
     public SceneView()
@@ -77,6 +84,8 @@ public sealed class SceneView : Control
     public Vector3 FitMin { get => GetValue(FitMinProperty); set => SetValue(FitMinProperty, value); }
     public Vector3 FitMax { get => GetValue(FitMaxProperty); set => SetValue(FitMaxProperty, value); }
     public bool ShowCube { get => GetValue(ShowCubeProperty); set => SetValue(ShowCubeProperty, value); }
+    public Vector3 BoxMin { get => GetValue(BoxMinProperty); set => SetValue(BoxMinProperty, value); }
+    public Vector3 BoxMax { get => GetValue(BoxMaxProperty); set => SetValue(BoxMaxProperty, value); }
     public int HoveredItem { get => GetValue(HoveredItemProperty); set => SetValue(HoveredItemProperty, value); }
     public ICommand? PickCommand { get => GetValue(PickCommandProperty); set => SetValue(PickCommandProperty, value); }
     public int HoveredTag { get => GetValue(HoveredTagProperty); set => SetValue(HoveredTagProperty, value); }
@@ -150,14 +159,13 @@ public sealed class SceneView : Control
         if (ShowCube)
         {
             var pen = new Pen(new SolidColorBrush(secondary, 0.45), 1);
+            var (lo, hi) = (BoxMin, BoxMax);
+            Vector3 Corner(int i) => new((i & 1) == 0 ? lo.X : hi.X, (i >> 1 & 1) == 0 ? lo.Y : hi.Y, (i >> 2 & 1) == 0 ? lo.Z : hi.Z);
             for (int i = 0; i < 8; i++)
                 for (int axis = 0; axis < 3; axis++)
                 {
                     if ((i >> axis & 1) != 0) continue;
-                    var a = new Vector3(i & 1, i >> 1 & 1, i >> 2 & 1);
-                    var b = a;
-                    if (axis == 0) b.X = 1; else if (axis == 1) b.Y = 1; else b.Z = 1;
-                    context.DrawLine(pen, Screen(a), Screen(b));
+                    context.DrawLine(pen, Screen(Corner(i)), Screen(Corner(i | 1 << axis)));
                 }
         }
 

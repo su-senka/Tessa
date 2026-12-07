@@ -16,7 +16,8 @@ namespace Tessa.Desktop.ViewModels;
 public enum SectionAxis { X, Y, Z, Oblique }
 
 // ElementQuality colours mesh elements by their smallest dihedral angle (3D with the mesh).
-public enum SectionColoring { Orientation, Phase, Grain, Propensity, FractionError, ElementQuality }
+// Parent colours the cells of a multiscale tessellation file by their cell at the first scale.
+public enum SectionColoring { Orientation, Phase, Grain, Propensity, FractionError, ElementQuality, Parent }
 
 // The sample direction the orientation colours refer to.
 public enum IpfReference { SectionNormal, X, Y, Z }
@@ -29,8 +30,9 @@ public enum SectionMode { Section, ThreeD }
 // One polygon of the section in plane coordinates (U right, V up).
 public sealed record SectionShape(Point[] Points, Color Fill, int Cid, int SubCell, int Layer, bool IsLamella, bool Dimmed);
 
-// A sub-cell of the run's nested geometry (geometry/subcells.csv).
-internal sealed record SubCellInfo(int Cid, int Layer, bool IsLamella, double[] Orientation);
+// A sub-cell of the run's nested geometry (geometry/subcells.csv); for a tessellation file,
+// a cell (Cid its id, Parent its cell at the first scale of a multiscale tessellation).
+internal sealed record SubCellInfo(int Cid, int Layer, bool IsLamella, double[] Orientation, int Parent = 0);
 
 // The Section tab: an exact planar section of the run's nested tessellation
 // (artifacts/geometry), coloured by orientation, phase, grain, propensity or twin-fraction
@@ -44,9 +46,18 @@ internal sealed record SubCellInfo(int Cid, int Layer, bool IsLamella, double[] 
 // is on the near side, with its edges, optionally coloured by its smallest dihedral angle, or
 // only the elements below an angle (anywhere in the cube, each marked with a ring when there
 // are at most MaxMarkers).
+//
+// The same view shows any Neper .tess file on its own (the file constructor): 2D or 3D, any
+// domain (the plane moves through the domain's extent, the outline is the domain's section),
+// coloured by orientation (any Neper descriptor; the IPF colours are the cubic ones), cell or,
+// for a multiscale tessellation, the cell at the first scale.
 public sealed partial class SectionViewModel : ObservableObject
 {
     private readonly string _workspace;
+    private readonly string? _tessFile;
+    private Vec3 _domainMin = Vec3.Zero, _domainMax = new(1, 1, 1);
+    private Dictionary<int, int> _cellIndex = [];
+    private double[]? _cellSizes;
     private readonly Dictionary<int, CellRecord> _cells;
     private readonly double _minPropensity, _maxPropensity;
     private Tessellation? _tess;
@@ -68,6 +79,43 @@ public sealed partial class SectionViewModel : ObservableObject
         _minPropensity = run.Cells.Count == 0 ? 0 : run.Cells.Min(c => c.TwinningPropensity);
         _maxPropensity = run.Cells.Count == 0 ? 1 : run.Cells.Max(c => c.TwinningPropensity);
     }
+
+    // A Neper .tess file on its own: no run, so no phases, propensities or mesh.
+    public SectionViewModel(string tessFile)
+    {
+        _tessFile = Path.GetFullPath(tessFile);
+        _workspace = Path.GetDirectoryName(_tessFile)!;
+        _cells = [];
+        _minPropensity = 0;
+        _maxPropensity = 1;
+    }
+
+    public bool IsRun => _tessFile is null;
+    public string? TessFile => _tessFile;
+    public Tessellation? Tessellation => _tess;
+    public bool Is2D => _tess?.Dimension == 2;
+    public bool Is3DGeometry => !Is2D;
+    public bool IsMultiscale => !IsRun && _tess?.ScaleIds is not null;
+    public string GrainLabel => IsRun ? "Grain" : "Cell";
+    public string SelectedTitle => IsRun ? "Selected grain" : "Selected cell";
+    public string SelectedOnlyLabel => IsRun ? "Only the selected grain" : "Only the selected cell";
+    public string ExplodeLabel => IsRun ? "Explode grains and lamellae" : "Explode cells";
+    public string PositionLabel => IsRun ? "Position through the cube" : "Position through the domain";
+
+    // Orientation colours need orientations (runs always have them).
+    [ObservableProperty] private bool _hasOrientations = true;
+
+    // The IPF colours use cubic symmetry; a file of another symmetry says so.
+    public string? SymmetryNote => !IsRun && HasOrientations && _tess?.CrystalSymmetry is { } sym && sym != "cubic"
+        ? $"The colours use cubic symmetry; the file's crystal symmetry is {sym}."
+        : null;
+    public bool HasSymmetryNote => SymmetryNote is not null && ShowsIpfReference;
+
+    // Raised by the "Show in Grains" link (the run page shows the grain in its table).
+    public event Action? ShowInGrainsRequested;
+
+    [RelayCommand]
+    private void ShowInGrains() => ShowInGrainsRequested?.Invoke();
 
     private string GeometryDir => Path.Combine(_workspace, "artifacts", "geometry");
 
@@ -101,6 +149,8 @@ public sealed partial class SectionViewModel : ObservableObject
     [ObservableProperty] private Vector3 _fitMin = Vector3.Zero;
     [ObservableProperty] private Vector3 _fitMax = Vector3.One;
     [ObservableProperty] private bool _sceneShowsCube = true;
+    [ObservableProperty] private Vector3 _sceneBoxMin = Vector3.Zero;
+    [ObservableProperty] private Vector3 _sceneBoxMax = Vector3.One;
     [ObservableProperty] private int _hoveredItem = -1;
     [ObservableProperty] private int _hoveredTag = -1;
     [ObservableProperty] private bool _worstOnly;
@@ -186,12 +236,13 @@ public sealed partial class SectionViewModel : ObservableObject
                     : "Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset";
             return Hovered is { } s
                 ? Describe(s.Cid, s.Layer, s.IsLamella)
-                : Invariant($"{Shapes.Count} sub-cells in the section");
+                : Invariant($"{Shapes.Count} {(IsRun ? "sub-cells" : "cells")} in the {(Is2D ? "tessellation" : "section")}");
         }
     }
 
-    private string Describe(int cid, int layer, bool lamella) =>
-        Invariant($"Grain {cid} · layer {layer} · {(lamella ? "lamella" : "matrix")}") +
+    private string Describe(int cid, int layer, bool lamella) => !IsRun
+        ? Invariant($"Cell {cid}") + (_cellIndex.TryGetValue(cid, out int i) && _subCells[i].Parent > 0 ? Invariant($" · in cell {_subCells[i].Parent} of the first scale") : "")
+        : Invariant($"Grain {cid} · layer {layer} · {(lamella ? "lamella" : "matrix")}") +
         (_cells.TryGetValue(cid, out var c) ? Invariant($" · propensity {c.TwinningPropensity:0.000}") : "");
 
     // Details of the selected grain.
@@ -199,6 +250,7 @@ public sealed partial class SectionViewModel : ObservableObject
     {
         get
         {
+            if (!IsRun) return SelectedCellRows();
             if (SelectedCid is not { } cid || !_cells.TryGetValue(cid, out var c)) return [];
             var rows = new List<InfoRow>
             {
@@ -221,6 +273,40 @@ public sealed partial class SectionViewModel : ObservableObject
 
     public bool HasSelection => SelectedRows.Count > 0;
 
+    // A tessellation file's cell: id, size, seed, orientation and multiscale ids.
+    private List<InfoRow> SelectedCellRows()
+    {
+        if (SelectedCid is not { } cid || _tess is not { } t || !_cellIndex.TryGetValue(cid, out int c)) return [];
+        _cellSizes ??= Enumerable.Range(0, t.CellCount).Select(CellSize).ToArray();
+        var rows = new List<InfoRow>
+        {
+            new("Cell", cid.ToString(CultureInfo.InvariantCulture)),
+            new(Is2D ? "Area" : "Volume", Invariant($"{_cellSizes[c]:0.######}")),
+        };
+        if (t.Seeds is { } seeds)
+        {
+            var (p, w) = seeds[c];
+            rows.Add(new InfoRow("Seed", Is2D ? Invariant($"({p.X:0.####}, {p.Y:0.####})") : Invariant($"({p.X:0.####}, {p.Y:0.####}, {p.Z:0.####})")));
+            if (w != 0) rows.Add(new InfoRow("Weight", Invariant($"{w:0.######}")));
+        }
+        if (HasOrientations)
+        {
+            var e = _subCells[c].Orientation.Select(a => a * 180 / Math.PI).ToArray();
+            rows.Add(new InfoRow("Euler (Bunge)", Invariant($"{e[0]:0.0}°, {e[1]:0.0}°, {e[2]:0.0}°")));
+        }
+        if (t.ScaleIds is { } scale)
+            rows.Add(new InfoRow("Scale ids", string.Join(" · ", scale[c].Select(i => i.ToString(CultureInfo.InvariantCulture)))));
+        return rows;
+    }
+
+    private double CellSize(int c)
+    {
+        var t = _tess!;
+        return t.Dimension == 2
+            ? Math.Abs(PlaneSection.Area(t.Faces[c].Select(v => t.Vertices[v]).ToList()))
+            : PlaneSection.Volume(PlaneSection.ClipCell(t, c, null).Select(p => p.Polygon));
+    }
+
     // Raised when the user selects a grain here (the run page selects it in the table).
     public event Action<int?>? GrainSelected;
 
@@ -235,6 +321,7 @@ public sealed partial class SectionViewModel : ObservableObject
         OnPropertyChanged(nameof(LegendMinText));
         OnPropertyChanged(nameof(LegendMaxText));
         OnPropertyChanged(nameof(ShowsIpfReference));
+        OnPropertyChanged(nameof(HasSymmetryNote));
         Update();
     }
     partial void OnIpfReferenceChanged(IpfReference value) { OnPropertyChanged(nameof(LegendTitle)); Update(); }
@@ -325,6 +412,11 @@ public sealed partial class SectionViewModel : ObservableObject
 
     private void Load()
     {
+        if (_tessFile is { } file)
+        {
+            LoadFile(file);
+            return;
+        }
         var tessPath = Path.Combine(GeometryDir, "nested.tess");
         if (!File.Exists(tessPath))
         {
@@ -347,6 +439,38 @@ public sealed partial class SectionViewModel : ObservableObject
         {
             HasGeometry = false;
             Message = $"The geometry can't be read: {ex.Message}";
+        }
+    }
+
+    private void LoadFile(string file)
+    {
+        try
+        {
+            var t = TessReader.Read(file);
+            bool oriented = t.Orientations is not null && NeperOrientation.IsSupported(t.OrientationDescriptor);
+            _subCells = Enumerable.Range(0, t.CellCount).Select(c => new SubCellInfo(t.CellId(c), 1, false,
+                oriented ? NeperOrientation.EulerBunge(NeperOrientation.Matrix(t.OrientationDescriptor!, t.Orientations![c])) : [0, 0, 0],
+                t.ScaleIds is { } s ? s[c][0] : 0)).ToArray();
+            _cellIndex = Enumerable.Range(0, t.CellCount).ToDictionary(c => _subCells[c].Cid);
+            (_domainMin, _domainMax) = t.Bounds;
+            SceneBoxMin = ToVector(_domainMin);
+            SceneBoxMax = ToVector(_domainMax);
+            HasOrientations = oriented;
+            if (!oriented && Coloring == SectionColoring.Orientation) Coloring = SectionColoring.Grain;
+            _tess = t;
+            if (t.Dimension == 3) ComputeExplodeOffsets();
+            HasMesh = false;
+            HasGeometry = true;
+            Message = null;
+            foreach (var name in new[] { nameof(Is2D), nameof(Is3DGeometry), nameof(IsMultiscale), nameof(SymmetryNote), nameof(HasSymmetryNote), nameof(Tessellation) })
+                OnPropertyChanged(name);
+            Update();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or IndexOutOfRangeException or ArgumentException)
+        {
+            _tess = null;
+            HasGeometry = false;
+            Message = $"{Path.GetFileName(file)} can't be read: {ex.Message}";
         }
     }
 
@@ -379,7 +503,9 @@ public sealed partial class SectionViewModel : ObservableObject
             SectionAxis.Z => new Vec3(0, 0, 1),
             _ => SectionPlane.FromAngles(Azimuth, Elevation, 0).Normal,
         };
-        var (min, max) = PlaneSection.CubeRange(normal);
+        var (min, max) = IsRun || _tess is not { } t
+            ? PlaneSection.CubeRange(normal)
+            : (t.Vertices.Min(v => Vec3.Dot(normal, v)), t.Vertices.Max(v => Vec3.Dot(normal, v)));
         return new SectionPlane(normal, min + Math.Clamp(Position, 0, 1) * (max - min));
     }
 
@@ -403,6 +529,17 @@ public sealed partial class SectionViewModel : ObservableObject
         }
 
         var shapes = new List<SectionShape>();
+        if (_tess.Dimension == 2)
+        {
+            // The cells themselves, seen along z.
+            for (int c = 0; c < _tess.CellCount; c++)
+                shapes.Add(new SectionShape(_tess.Faces[c].Select(v => ToPoint(_tess.Vertices[v])).ToArray(),
+                    Fill(_subCells[c], null, [0, 0, 1.0]), _subCells[c].Cid, c + 1, 1, false, false));
+            Shapes = shapes;
+            Outline = ConvexHull(shapes.SelectMany(sh => sh.Points));
+            OnPropertyChanged(nameof(HoverText));
+            return;
+        }
         foreach (var polygon in PlaneSection.Cut(_tess, plane))
         {
             var info = polygon.Cell < _subCells.Length ? _subCells[polygon.Cell] : new SubCellInfo(polygon.Cell + 1, 1, false, [0, 0, 0]);
@@ -413,7 +550,8 @@ public sealed partial class SectionViewModel : ObservableObject
                 info.Cid, polygon.Cell + 1, info.Layer, info.IsLamella, dimmed));
         }
         Shapes = shapes;
-        Outline = PlaneSection.Cube(plane).Select(ToPoint).ToArray();
+        // A tessellation file's domain need not be a cube (but is convex).
+        Outline = IsRun ? PlaneSection.Cube(plane).Select(ToPoint).ToArray() : ConvexHull(shapes.SelectMany(sh => sh.Points));
         if (Is3D) BuildScene(plane, reference);
         OnPropertyChanged(nameof(HoverText));
     }
@@ -482,7 +620,7 @@ public sealed partial class SectionViewModel : ObservableObject
                 max = Vector3.Max(max, p);
             }
         }
-        if (min.X > max.X) (min, max) = (Vector3.Zero, Vector3.One);
+        if (min.X > max.X) (min, max) = (SceneBoxMin, SceneBoxMax);
 
         var markers = new List<SceneMarker>();
         var triangles = ShowMesh && _mesh is { } mesh
@@ -627,7 +765,7 @@ public sealed partial class SectionViewModel : ObservableObject
         for (int c = 0; c < count; c++)
         {
             var g = grainCentre[cid[c]];
-            _grainOffsets[c] = g - new Vec3(0.5, 0.5, 0.5);
+            _grainOffsets[c] = g - 0.5 * (_domainMin + _domainMax);
             if (normals.TryGetValue(cid[c], out var n))
                 _layerOffsets[c] = 1.5 * Vec3.Dot(centres[c] - g, n) * n;
         }
@@ -649,6 +787,8 @@ public sealed partial class SectionViewModel : ObservableObject
                 if (cell is null) return Colors.Gray;
                 double t = _maxPropensity > _minPropensity ? (cell.TwinningPropensity - _minPropensity) / (_maxPropensity - _minPropensity) : 0;
                 return Ramp(Viridis, t);
+            case SectionColoring.Parent:
+                return Hsv((info.Parent * 0.618033988749895) % 1, 0.45, 0.80 + 0.06 * (info.Cid % 3));
             case SectionColoring.ElementQuality:
                 return Color.Parse("#B8B8BE"); // only meaningful for mesh elements
             default:
@@ -683,6 +823,26 @@ public sealed partial class SectionViewModel : ObservableObject
         return Color.FromRgb((byte)(255 * (r + m)), (byte)(255 * (g + m)), (byte)(255 * (b + m)));
     }
 
+    // Convex hull (counter-clockwise) of the section's points: the domain's outline.
+    internal static Point[] ConvexHull(IEnumerable<Point> points)
+    {
+        var p = points.Distinct().OrderBy(q => q.X).ThenBy(q => q.Y).ToList();
+        if (p.Count < 3) return [.. p];
+        static double Cross(Point o, Point a, Point b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+        var hull = new List<Point>();
+        foreach (var pass in new[] { p, Enumerable.Reverse(p).ToList() })
+        {
+            int start = hull.Count;
+            foreach (var q in pass)
+            {
+                while (hull.Count >= start + 2 && Cross(hull[^2], hull[^1], q) <= 1e-12) hull.RemoveAt(hull.Count - 1);
+                hull.Add(q);
+            }
+            hull.RemoveAt(hull.Count - 1);
+        }
+        return [.. hull];
+    }
+
     // geometry/subcells.csv, or (for other .tess files) one grain per cell with the file's
     // orientations.
     private static SubCellInfo[] ReadSubCells(string path, Tessellation tess)
@@ -690,8 +850,8 @@ public sealed partial class SectionViewModel : ObservableObject
         if (!File.Exists(path))
             return Enumerable.Range(0, tess.CellCount)
                 .Select(c => new SubCellInfo(c + 1, 1, false,
-                    tess.Orientations is { } o && tess.OrientationDescriptor?.StartsWith("euler-bunge", StringComparison.Ordinal) == true
-                        ? o[c].Select(d => d * Math.PI / 180).ToArray()
+                    tess.Orientations is { } o && NeperOrientation.IsSupported(tess.OrientationDescriptor)
+                        ? NeperOrientation.EulerBunge(NeperOrientation.Matrix(tess.OrientationDescriptor!, o[c]))
                         : [0, 0, 0]))
                 .ToArray();
         var lines = File.ReadAllLines(path);

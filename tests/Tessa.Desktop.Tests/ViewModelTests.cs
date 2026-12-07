@@ -321,6 +321,76 @@ public sealed class ViewModelTests : IDisposable
         Assert.Contains(section.Shapes, s => !s.Dimmed);
     }
 
+    private static string NeperFixture(string name) =>
+        Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "neper", name + ".tess");
+
+    // Any Neper .tess file opens on its own: 3D with orientations in any descriptor, 2D,
+    // multiscale and non-cube domains.
+    [Fact]
+    public void TessellationFilesShowAnyNeperTessellation()
+    {
+        var cube = new TessellationViewModel(NeperFixture("cube-rodrigues"));
+        var section = cube.Section;
+        Assert.True(section.HasGeometry);
+        Assert.False(section.IsRun);
+        Assert.True(section.HasOrientations);
+        Assert.Null(section.SymmetryNote); // cubic
+        Assert.Equal(SectionColoring.Orientation, section.Coloring);
+        Assert.Equal("3D · 12 cells", cube.Subtitle);
+        Assert.Equal("3D · 12 cells", TessellationViewModel.Describe(NeperFixture("cube-rodrigues")));
+        Assert.NotEmpty(section.Shapes);
+        Assert.Equal(4, section.Outline.Length);
+        Assert.Equal("z = 0.500", section.PlaneText);
+        // Orientation colours differ between cells (not all the zero-orientation colour).
+        Assert.True(section.Shapes.Select(sh => sh.Fill).Distinct().Count() > 1);
+        int cid = section.Shapes[0].Cid;
+        section.SelectedCid = cid;
+        Assert.Equal(cid.ToString(System.Globalization.CultureInfo.InvariantCulture), section.SelectedRows[0].Value);
+        Assert.Contains(section.SelectedRows, r => r.Label == "Volume");
+        Assert.Contains(section.SelectedRows, r => r.Label == "Euler (Bunge)");
+        section.Mode = SectionMode.ThreeD;
+        Assert.NotEmpty(section.SceneTriangles);
+        Assert.Equal(System.Numerics.Vector3.One, section.SceneBoxMax);
+
+        // Neper writes random triclinic orientations by default: the colours say they are cubic.
+        var square = new TessellationViewModel(NeperFixture("square-2d")).Section;
+        Assert.True(square.Is2D);
+        Assert.True(square.HasOrientations);
+        Assert.Contains("triclinic", square.SymmetryNote);
+        Assert.Equal(10, square.Shapes.Count);
+        Assert.Equal(4, square.Outline.Length);
+
+        // Without orientations: coloured by cell.
+        var lines = File.ReadAllLines(NeperFixture("square-2d")).ToList();
+        int ori = lines.FindIndex(l => l.Trim() == "*ori");
+        lines.RemoveRange(ori, 12); // *ori, the descriptor, 10 rows
+        var plain = Path.Combine(_dir, "plain-2d.tess");
+        File.WriteAllLines(plain, lines);
+        var unoriented = new TessellationViewModel(plain).Section;
+        Assert.False(unoriented.HasOrientations);
+        Assert.Equal(SectionColoring.Grain, unoriented.Coloring);
+        Assert.Equal(10, unoriented.Shapes.Count);
+
+        var multiscale = new TessellationViewModel(NeperFixture("multiscale")).Section;
+        Assert.True(multiscale.IsMultiscale);
+        multiscale.Coloring = SectionColoring.Parent;
+        multiscale.SelectedCid = multiscale.Shapes[0].Cid;
+        Assert.Contains(multiscale.SelectedRows, r => r.Label == "Scale ids");
+
+        // A cylinder: the plane moves through its height and the outline is its section.
+        var cylinder = new TessellationViewModel(NeperFixture("cylinder")).Section;
+        Assert.True(cylinder.Outline.Length > 8);
+        cylinder.Axis = SectionAxis.X;
+        Assert.StartsWith("x = ", cylinder.PlaneText);
+        Assert.NotEmpty(cylinder.Shapes);
+
+        var broken = Path.Combine(_dir, "broken.tess");
+        File.WriteAllText(broken, "***tess\n **format\n   3.5\n***end\n");
+        var bad = new TessellationViewModel(broken);
+        Assert.False(bad.Section.HasGeometry);
+        Assert.Contains("broken.tess", bad.Section.Message);
+    }
+
     // Clicking a header sorts by it (again: reversed), within the filter, keeping the selection.
     [Fact]
     public void GrainsSortByColumnAndKeepTheSelection()

@@ -177,6 +177,18 @@ public sealed class RenderingTests : IDisposable
                 results.ScrollToEnd();
                 Capture("study-distribution");
                 results.ScrollToHome();
+                // Neper tessellation files: a 3D cube with orientations (section and 3D) and a 2D one.
+                var neper = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "neper");
+                vm.OpenTessellation(Path.Combine(neper, "cube-rodrigues.tess"));
+                var tessellation = Assert.IsType<TessellationViewModel>(vm.CurrentPage);
+                tessellation.Section.Mode = SectionMode.Section;
+                Capture("tessellation-section");
+                tessellation.Section.Mode = SectionMode.ThreeD;
+                Capture("tessellation-3d");
+                vm.OpenTessellation(Path.Combine(neper, "square-2d.tess"));
+                Assert.IsType<TessellationViewModel>(vm.CurrentPage);
+                Capture("tessellation-2d");
+
                 vm.Regression.DataPath = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "stats", "synthetic.csv");
                 vm.Regression.CompareFormula = "TSED ~ 0 + epsilon + I(epsilon^2)";
                 vm.Regression.FitCommand.Execute(null);
@@ -221,7 +233,7 @@ public sealed class RenderingTests : IDisposable
             }
         });
 
-        Assert.Equal(2 * (20 + (gmshPath is null ? 0 : 2)) + 1, frames);
+        Assert.Equal(2 * (23 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine
