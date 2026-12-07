@@ -19,10 +19,12 @@ public interface IDialogs
 
 public sealed record SidebarHeader(string Title);
 
-public sealed record SidebarItem(string Title, string? Subtitle, string IconKey, Func<IPage> Page, RunSummary? Run = null)
+public sealed record SidebarItem(string Title, string? Subtitle, string IconKey, Func<IPage> Page, RunSummary? Run = null,
+    string? StudyFile = null)
 {
     public bool HasSubtitle => Subtitle is not null;
     public bool IsModified => Run?.IsReferenceModel == false;
+    public string? Tooltip => Run?.WorkspaceDir ?? StudyFile;
 }
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
@@ -31,6 +33,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly SimulationService _simulation;
     private CancellationTokenSource? _runCancellation;
     private object? _lastSelection;
+    private readonly Dictionary<string, StudyViewModel> _studies = new(StringComparer.Ordinal);
 
     public MainWindowViewModel(SettingsStore settings)
     {
@@ -65,7 +68,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ObservableCollection<object> SidebarItems { get; } = [];
 
     [ObservableProperty] private object? _selectedItem;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector), nameof(IsRunPage), nameof(ShowRunButton))] private IPage? _currentPage;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton))] private IPage? _currentPage;
     [ObservableProperty] private bool _sidebarVisible;
     [ObservableProperty] private bool _inspectorVisible;
 
@@ -77,6 +80,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public object? Inspector => CurrentPage?.Inspector;
     public bool IsRunPage => CurrentPage is RunDetailViewModel;
+    public bool IsStudyPage => CurrentPage is StudyViewModel;
 
     // The Run button belongs to New Run; Stop and the progress stay visible everywhere.
     public bool ShowRunButton => CurrentPage is NewRunViewModel && !IsRunning;
@@ -129,7 +133,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         var folders = _settings.Current.ResultFolders.ToList();
         if (NewRun.Editor.Config is { } config) folders.Add(config.TargetPath);
-        var runs = RunLibrary.Discover(folders.Distinct(StringComparer.Ordinal)).Take(50).ToList();
+        // Runs of a study are shown on its page, not here.
+        var runs = RunLibrary.Discover(folders.Distinct(StringComparer.Ordinal))
+            .Where(r => !IsStudyRun(r.WorkspaceDir))
+            .Take(50).ToList();
 
         var selected = SelectedItem;
         SidebarItems.Clear();
@@ -138,6 +145,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SidebarItems.Add(new SidebarHeader("Runs"));
         foreach (var run in runs)
             SidebarItems.Add(new SidebarItem(run.Name, run.Subtitle, "IconRun", () => new RunDetailViewModel(run), run));
+        var studies = _settings.Current.StudyFiles.Where(File.Exists).ToList();
+        if (studies.Count > 0)
+        {
+            SidebarItems.Add(new SidebarHeader("Studies"));
+            foreach (var file in studies)
+                SidebarItems.Add(StudyItem(file));
+        }
         SidebarItems.Add(new SidebarHeader("Tools"));
         SidebarItems.Add(GrainStructureItem);
         SidebarItems.Add(OrientationsItem);
@@ -147,6 +161,145 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         // Keep the selection on the same run after a refresh.
         if (selected is SidebarItem { Run: { } r })
             SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.Run?.WorkspaceDir == r.WorkspaceDir) ?? NewRunItem;
+        else if (selected is SidebarItem { StudyFile: { } f })
+            SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == f) ?? NewRunItem;
+    }
+
+    // ── Studies ─────────────────────────────────────────────────────────────
+
+    // <study>/runs/<id> next to <study>/study.json.
+    private static bool IsStudyRun(string workspaceDir)
+    {
+        var runs = Path.GetDirectoryName(Path.GetFullPath(workspaceDir));
+        return Path.GetFileName(runs) == "runs" &&
+               File.Exists(Path.Combine(Path.GetDirectoryName(runs)!, "study.json"));
+    }
+
+    private SidebarItem StudyItem(string file)
+    {
+        string? subtitle = _studies.TryGetValue(file, out var open) ? open.Subtitle : StoredProgress(file);
+        return new SidebarItem(Path.GetFileName(Path.GetDirectoryName(file)) ?? file, subtitle, "IconStudy",
+            () => Study(file), StudyFile: file);
+    }
+
+    // "Study · 12 of 40 runs done" from the study's folder (null if it can't be read).
+    private static string? StoredProgress(string file)
+    {
+        try
+        {
+            var definition = Tessa.Studies.StudyDefinition.Load(file);
+            var points = definition.Points().Count;
+            var runs = Directory.Exists(Tessa.Studies.StudyRunner.RunsDirectory(definition))
+                ? Directory.GetDirectories(Tessa.Studies.StudyRunner.RunsDirectory(definition))
+                    .Count(d => File.Exists(Path.Combine(d, "run.json")))
+                : 0;
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"Study · {Math.Min(runs, points * definition.Realizations)} of {points * definition.Realizations} runs done");
+        }
+        catch (Exception ex) when (ex is Tessa.Studies.StudyException or IOException or UnauthorizedAccessException)
+        {
+            return "Study";
+        }
+    }
+
+    // Study pages stay alive while the app runs, so a running study keeps its state.
+    public StudyViewModel Study(string file)
+    {
+        file = Path.GetFullPath(file);
+        if (_studies.TryGetValue(file, out var study)) return study;
+        study = new StudyViewModel(file);
+        study.OpenRunRequested += (_, dir) => OpenRun(dir);
+        study.RegressionRequested += (_, csv) =>
+        {
+            Regression.DataPath = csv;
+            if (study.Definition is { Grid.Count: > 0 } d)
+                Regression.Formula = "vl ~ " + string.Join(" * ", d.Grid.Select(a => Tessa.Studies.StudySummary.ColumnName(a.Key)));
+            SelectedItem = RegressionItem;
+        };
+        study.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IPage.Subtitle)) UpdateStudyItem(study); };
+        _studies[file] = study;
+        return study;
+    }
+
+    private void UpdateStudyItem(StudyViewModel study)
+    {
+        int index = SidebarItems.IndexOf(SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == study.FilePath)!);
+        if (index < 0) return;
+        bool selected = SelectedItem == SidebarItems[index];
+        var item = StudyItem(study.FilePath);
+        SidebarItems[index] = item;
+        if (selected) SelectedItem = item; // the same page
+    }
+
+    public void OpenStudy(string file)
+    {
+        file = Path.GetFullPath(file);
+        _settings.AddStudy(file);
+        RefreshRuns();
+        SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == file);
+    }
+
+    // Opens a run of a study (not listed in the sidebar).
+    public void OpenRun(string workspaceDir)
+    {
+        var run = RunLibrary.Discover([workspaceDir]).FirstOrDefault();
+        if (run is null) return;
+        SelectedItem = null;
+        CurrentPage = new RunDetailViewModel(run);
+    }
+
+    [RelayCommand]
+    private async Task OpenStudyAsync()
+    {
+        if (Dialogs is null) return;
+        var path = await Dialogs.OpenFileAsync("Open Study", ["study.json", "*.json"]);
+        if (path is null) return;
+        try
+        {
+            OpenStudy(path);
+            RunError = null;
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            _settings.RemoveStudy(path);
+            RunError = $"Could not open {path}: {ex.Message}";
+        }
+    }
+
+    // A new study in a folder of its own: study.json with the New Run configuration (if
+    // saved) as its base and ten realizations, as in the paper.
+    [RelayCommand]
+    private async Task NewStudyAsync()
+    {
+        if (Dialogs is null) return;
+        var folder = await Dialogs.PickFolderAsync("Choose a Folder for the Study");
+        if (folder is null) return;
+        var file = Path.Combine(folder, "study.json");
+        if (!File.Exists(file))
+        {
+            var json = new JsonObject
+            {
+                ["base_config"] = NewRun.Editor.FilePath is { } config
+                    ? Path.GetRelativePath(folder, config).Replace('\\', '/')
+                    : "",
+                ["realizations"] = 10,
+                ["grid"] = new JsonObject(),
+            };
+            File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
+        }
+        OpenStudy(file);
+        if (CurrentPage is StudyViewModel study) study.SelectedTab = StudyTab.Definition;
+    }
+
+    [RelayCommand]
+    private void CloseStudy()
+    {
+        if (CurrentPage is not StudyViewModel { IsRunning: false } study) return;
+        _settings.RemoveStudy(study.FilePath);
+        _studies.Remove(study.FilePath);
+        study.Dispose();
+        SelectedItem = NewRunItem;
+        RefreshRuns();
     }
 
     [RelayCommand]
@@ -300,6 +453,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         _runCancellation?.Cancel();
         _runCancellation?.Dispose();
+        foreach (var study in _studies.Values) study.Dispose();
     }
 
     // ── Run actions ─────────────────────────────────────────────────────────
@@ -311,6 +465,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             case RunDetailViewModel run: Shell.Reveal(run.Summary.WorkspaceDir); break;
             case NewRunViewModel { Editor.FilePath: { } path }: Shell.Reveal(path); break;
+            case StudyViewModel study: Shell.Reveal(study.FilePath); break;
         }
     }
 

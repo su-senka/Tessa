@@ -214,7 +214,7 @@ public sealed record StudyDefinition
         return new string(chars.ToArray());
     }
 
-    internal static string Display(JsonNode value) => value.GetValueKind() == JsonValueKind.String
+    public static string Display(JsonNode value) => value.GetValueKind() == JsonValueKind.String
         ? value.GetValue<string>()
         : value.ToJsonString();
 

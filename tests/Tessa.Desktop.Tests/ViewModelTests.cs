@@ -17,6 +17,86 @@ public sealed class ViewModelTests : IDisposable
     private static ConfigField Field(ConfigEditorViewModel editor, string key) =>
         editor.Sections.SelectMany(s => s.Fields).Single(f => f.Key == key);
 
+    // A study edited, saved, run and summarized through its page.
+    [Fact]
+    public async Task StudyPageEditsRunsAndSummarizes()
+    {
+        var file = Path.Combine(_dir, "study", "study.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, $$"""{ "base_config": "{{TinyConfig.Replace("\\", "\\\\")}}", "realizations": 2, "grid": {}, "description": "kept" }""");
+
+        using var study = new StudyViewModel(file);
+        Assert.True(study.IsValid);
+        Assert.Equal(StudyTab.Runs, study.SelectedTab);
+        Assert.Equal("1 grid point × 2 realizations = 2 runs", study.PlanText);
+        Assert.Contains("kappa", study.KnownKeys);
+        Assert.Contains("model.neper_regularization", study.KnownKeys);
+
+        // Editing: a bad value is reported, a good one plans the grid.
+        study.AddGridRowCommand.Execute(null);
+        Assert.Equal("macroscopic_strain", study.GridRows[0].Key);
+        Assert.False(study.IsValid); // no values yet
+        study.GridRows[0].Values = "0.1, 0.2";
+        study.AddGridRowCommand.Execute(null);
+        study.GridRows[1].Values = "0, 20";
+        Assert.True(study.IsDirty);
+        Assert.True(study.IsValid);
+        Assert.Equal("4 grid points × 2 realizations = 8 runs", study.PlanText);
+        study.Realizations = "x";
+        Assert.Contains("realizations", study.DefinitionErrors);
+        study.Realizations = "2";
+        study.Seed = "9";
+        study.Save();
+        Assert.False(study.IsDirty);
+        var saved = JsonNode.Parse(File.ReadAllText(file))!;
+        Assert.Equal("kept", saved["description"]!.GetValue<string>());
+        Assert.Equal("[0.1,0.2]", saved["grid"]!["macroscopic_strain"]!.ToJsonString());
+        Assert.Equal(4, study.Matrix.Count);
+        Assert.Equal("eps = 0.1, kappa = 0", study.Matrix[0].Label);
+
+        await study.RunAsync();
+        Assert.Null(study.Error);
+        Assert.Equal(8, study.DoneCount);
+        Assert.All(study.Matrix.SelectMany(r => r.Cells), c => Assert.True(c.IsDone));
+        Assert.Equal(StudyTab.Results, study.SelectedTab);
+        Assert.Equal("Continue", study.RunButtonText);
+
+        // Results in the paper's layout: ε down, κ across.
+        Assert.True(study.HasResults);
+        Assert.Equal(2, study.ResultRows.Count);
+        Assert.Equal(["kappa = 0", "kappa = 20"], study.Layout!.ColumnLabels);
+        Assert.Matches(@"^0\.\d{4} \(0\.\d{4}\)$", study.ResultRows[0].Cells[0].Mean);
+        study.SelectedMetric = 2;
+        Assert.Matches(@"^\d\.\d{3} ", study.ResultRows[0].Cells[0].Mean);
+
+        // A finished run opens; study.csv goes to Regression.
+        string? opened = null;
+        study.OpenRunRequested += (_, dir) => opened = dir;
+        study.OpenRunCommand.Execute(study.Matrix[1].Cells[0]);
+        Assert.EndsWith("eps-0p1_kappa-20_r01", opened);
+        string? csv = null;
+        study.RegressionRequested += (_, path) => csv = path;
+        study.OpenInRegressionCommand.Execute(null);
+        Assert.Equal(Path.Combine(study.Directory, "study.csv"), csv);
+
+        // Reopened, the page shows the finished study.
+        using var again = new StudyViewModel(file);
+        Assert.Equal(StudyTab.Results, again.SelectedTab);
+        Assert.Equal(8, again.DoneCount);
+    }
+
+    [Theory]
+    [InlineData("0.1, 0.2", "[0.1,0.2]")]
+    [InlineData("[0,0,1], [1,1,0]", "[[0,0,1],[1,1,0]]")]
+    [InlineData("per-grain, single", "[\"per-grain\",\"single\"]")]
+    [InlineData("true, false", "[true,false]")]
+    [InlineData("", "[]")]
+    public void GridValuesParse(string text, string json)
+    {
+        Assert.Equal(json, StudyGridRow.Parse(text).ToJsonString());
+        Assert.Equal(json, StudyGridRow.Parse(StudyGridRow.Format(StudyGridRow.Parse(text))).ToJsonString());
+    }
+
     [Fact]
     public void EditorLoadsAndValidatesTheExampleConfig()
     {

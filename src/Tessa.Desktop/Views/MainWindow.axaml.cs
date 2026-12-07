@@ -81,10 +81,18 @@ public partial class MainWindow : Window, IDialogs
 
     private void OnTab(object? sender, EventArgs e)
     {
-        if (DataContext is MainWindowViewModel { CurrentPage: RunDetailViewModel run } &&
-            sender is NativeMenuItem { CommandParameter: string tab } &&
-            Enum.TryParse<RunTab>(tab, out var value))
-            run.SelectedTab = value;
+        if (sender is not NativeMenuItem { CommandParameter: string tab }) return;
+        switch (DataContext)
+        {
+            case MainWindowViewModel { CurrentPage: RunDetailViewModel run } when Enum.TryParse<RunTab>(tab, out var value):
+                run.SelectedTab = value;
+                break;
+            // ⌘1–⌘3 on a study: Definition, Runs, Results.
+            case MainWindowViewModel { CurrentPage: StudyViewModel study }:
+                var index = Array.IndexOf(Enum.GetNames<RunTab>(), tab);
+                if (index is >= 0 and < 3) study.SelectedTab = (StudyTab)index;
+                break;
+        }
     }
 
     // Edit menu: act on the focused text field.
