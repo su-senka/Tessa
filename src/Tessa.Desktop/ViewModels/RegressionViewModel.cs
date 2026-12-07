@@ -2,14 +2,15 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tessa.Analysis;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
 // Least-squares regression with R formulas (port of linreg.R).
 public sealed partial class RegressionViewModel : ObservableObject, IPage
 {
-    public string Title => "Regression";
-    public string? Subtitle => "Least squares with R-style formulas";
+    public string Title => L.T("Regression");
+    public string? Subtitle => L.T("Least squares with R-style formulas");
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector))] private string _dataPath = "";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector))] private string _formula = "TSED ~ 0 + epsilon:model + I(epsilon^2):model";
@@ -24,15 +25,15 @@ public sealed partial class RegressionViewModel : ObservableObject, IPage
 
     public object? Inspector => new InfoSection[]
     {
-        new("Formulas", [
-            new InfoRow("0 +", "No intercept"),
-            new InfoRow("a:b", "Interaction (a categorical column gives one term per level)"),
-            new InfoRow("I(expr)", "Arithmetic, e.g. I(epsilon^2), I(kappa*epsilon)"),
+        new(L.T("Formulas"), [
+            new InfoRow("0 +", L.T("No intercept")),
+            new InfoRow("a:b", L.T("Interaction (a categorical column gives one term per level)")),
+            new InfoRow("I(expr)", L.T("Arithmetic, e.g. I(epsilon^2), I(kappa*epsilon)")),
         ]),
-        new("Data", Columns.Count == 0
-            ? [new InfoRow("Columns", "Choose a CSV file")]
+        new(L.T("Data"), Columns.Count == 0
+            ? [new InfoRow(L.T("Columns"), L.T("Choose a CSV file"))]
             : Columns.Select(c => new InfoRow(c, Data!.IsNumeric(c) ? "numeric" : "categorical")).ToList()),
-        new("Command", [new InfoRow("tessa", CommandLine)]),
+        new(L.T("Command"), [new InfoRow("tessa", CommandLine)]),
     };
 
     public string CommandLine =>
@@ -65,7 +66,7 @@ public sealed partial class RegressionViewModel : ObservableObject, IPage
         Model = null;
         try
         {
-            if (Data is null) throw new ArgumentException("Choose a CSV file with the data.");
+            if (Data is null) throw new ArgumentException(L.T("Choose a CSV file with the data."));
             var model = LinearModel.Fit(Formula, Data);
             Summary = model.Summary();
             if (CompareFormula.Trim().Length > 0)

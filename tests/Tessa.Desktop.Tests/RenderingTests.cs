@@ -13,7 +13,8 @@ using Tessa.Runner;
 namespace Tessa.Desktop.Tests;
 
 // Renders every page in both appearances (catches binding and layout errors). Set
-// TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review.
+// TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review; TESSA_SCREENSHOT_LANGUAGE=cs
+// renders them in Czech.
 public sealed class RenderingTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("tessa-render-").FullName;
@@ -55,6 +56,8 @@ public sealed class RenderingTests : IDisposable
         var grains = Tessa.Microstructure.PglTessellation.Generate(new Tessa.Microstructure.PglParameters(), seed: 1);
 
         var screenshots = Environment.GetEnvironmentVariable("TESSA_SCREENSHOTS");
+        if (Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_LANGUAGE") is { Length: > 0 } language)
+            Tessa.Desktop.Localization.L.Use(language);
         int frames = 0;
 
         await Headless.Run(() =>
@@ -100,7 +103,7 @@ public sealed class RenderingTests : IDisposable
                 run.SelectedTab = RunTab.Grains;
                 Dispatcher.UIThread.RunJobs();
                 Button Header(string title) => window.GetVisualDescendants().OfType<Button>()
-                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == title);
+                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == Tessa.Desktop.Localization.L.T(title));
                 Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
                 Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
                 Assert.Equal(run.Grains.Max(g => g.Propensity), run.Grains[0].Propensity);

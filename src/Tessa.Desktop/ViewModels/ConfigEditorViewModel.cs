@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tessa.Config;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -144,7 +145,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     public bool HasFile => FilePath is not null;
     public bool IsValid => Config is not null;
     public int ErrorCount => GeneralErrors.Count + _byKey.Values.Count(f => f.HasError);
-    public string DisplayName => (FilePath is null ? "Untitled config" : Path.GetFileName(FilePath)) + (IsDirty ? " — Edited" : "");
+    public string DisplayName => (FilePath is null ? L.T("Untitled config") : Path.GetFileName(FilePath)) + (IsDirty ? L.T(" — Edited") : "");
 
     public event EventHandler? Validated;
 
@@ -153,7 +154,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     public void Load(string path)
     {
         var json = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
-            ?? throw new ConfigException($"{path} is not a JSON object.");
+            ?? throw new ConfigException(L.F("{0} is not a JSON object.", path));
         Load(json, Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFullPath(path));
     }
 
@@ -250,68 +251,68 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             return field;
         }
 
-        Sections.Add(new ConfigSection("Loading", null,
+        Sections.Add(new ConfigSection(L.T("Loading"), null,
         [
-            F("macroscopic_strain", "Macroscopic strain", FieldKind.Number, "Applied strain ε along the loading direction [0 0 1]."),
-            F("solver_backend", "Lamella placement", FieldKind.Choice, null,
-                [new("deterministic", "Deterministic"), new("annealing", "Simulated annealing")]),
-            F("seed", "Random seed", FieldKind.OptionalInteger, "Leave empty for a random seed; run.json records the seed used.", placeholder: "Random"),
+            F("macroscopic_strain", L.T("Macroscopic strain"), FieldKind.Number, L.T("Applied strain ε along the loading direction [0 0 1].")),
+            F("solver_backend", L.T("Lamella placement"), FieldKind.Choice, null,
+                [new("deterministic", L.T("Deterministic")), new("annealing", L.T("Simulated annealing"))]),
+            F("seed", L.T("Random seed"), FieldKind.OptionalInteger, L.T("Leave empty for a random seed; run.json records the seed used."), placeholder: L.T("Random")),
         ]));
-        Sections.Add(new ConfigSection("Lamellae",
-            "Widths and distances are fractions of each grain's Feret length along its twinning normal.",
+        Sections.Add(new ConfigSection(L.T("Lamellae"),
+            L.T("Widths and distances are fractions of each grain's Feret length along its twinning normal."),
         [
-            F("max_lamellae_per_cell", "Maximum per grain", FieldKind.WholeNumber),
-            F("min_lamella_width", "Minimum half-width", FieldKind.Number),
-            F("max_lamella_width", "Maximum half-width", FieldKind.Number),
-            F("min_distance_from_endpoints", "Distance from grain boundary", FieldKind.Number),
-            F("min_distance_among_lamellae", "Distance between lamellae", FieldKind.Number),
-            F("growth_rates", "Growth rates", FieldKind.NumberList, "One rate θ per lamella (comma-separated).", placeholder: "1.0, 1.2, 1.2"),
-            F("critical_propensity_smallest_cell", "Twinning threshold, smallest grain", FieldKind.Number,
-                "Critical propensity ψ of the smallest grain; other grains are interpolated by the Hall–Petch function.", placeholder: "0.4"),
-            F("critical_propensity_largest_cell", "Twinning threshold, largest grain", FieldKind.Number,
-                "Critical propensity ψ of the largest grain.", placeholder: "0.2"),
+            F("max_lamellae_per_cell", L.T("Maximum per grain"), FieldKind.WholeNumber),
+            F("min_lamella_width", L.T("Minimum half-width"), FieldKind.Number),
+            F("max_lamella_width", L.T("Maximum half-width"), FieldKind.Number),
+            F("min_distance_from_endpoints", L.T("Distance from grain boundary"), FieldKind.Number),
+            F("min_distance_among_lamellae", L.T("Distance between lamellae"), FieldKind.Number),
+            F("growth_rates", L.T("Growth rates"), FieldKind.NumberList, L.T("One rate θ per lamella (comma-separated)."), placeholder: "1.0, 1.2, 1.2"),
+            F("critical_propensity_smallest_cell", L.T("Twinning threshold, smallest grain"), FieldKind.Number,
+                L.T("Critical propensity ψ of the smallest grain; other grains are interpolated by the Hall–Petch function."), placeholder: "0.4"),
+            F("critical_propensity_largest_cell", L.T("Twinning threshold, largest grain"), FieldKind.Number,
+                L.T("Critical propensity ψ of the largest grain."), placeholder: "0.2"),
         ]));
-        Sections.Add(new ConfigSection("Inputs", "Relative paths are resolved against the config file's folder.",
+        Sections.Add(new ConfigSection(L.T("Inputs"), L.T("Relative paths are resolved against the config file's folder."),
         [
-            F("tessellation_path", "Tessellation", FieldKind.File, "Generators and Laguerre weights: “id x y z r” per line."),
-            F("orientation_sample_path", "Orientations", FieldKind.File, "Bunge Euler angles (radians), one grain per line."),
-            F("inner_cells_path", "Inner grains", FieldKind.File, "1-based ids of grains away from the boundary."),
-            F("neighbor_matrix_path", "Neighbour matrix", FieldKind.File),
-            F("param_path", "Material data", FieldKind.Folder),
+            F("tessellation_path", L.T("Tessellation"), FieldKind.File, L.T("Generators and Laguerre weights: “id x y z r” per line.")),
+            F("orientation_sample_path", L.T("Orientations"), FieldKind.File, L.T("Bunge Euler angles (radians), one grain per line.")),
+            F("inner_cells_path", L.T("Inner grains"), FieldKind.File, L.T("1-based ids of grains away from the boundary.")),
+            F("neighbor_matrix_path", L.T("Neighbour matrix"), FieldKind.File),
+            F("param_path", L.T("Material data"), FieldKind.Folder),
         ]));
-        Sections.Add(new ConfigSection("Orientation sampling",
-            "Used by Orientation Sampling to generate an orientation file for these grains.",
+        Sections.Add(new ConfigSection(L.T("Orientation sampling"),
+            L.T("Used by Orientation Sampling to generate an orientation file for these grains."),
         [
-            F("kappa", "Texture strength κ", FieldKind.Number),
-            F("us", "Crystal direction u", FieldKind.Vector, placeholder: "0 0 1"),
-            F("vs", "Sample direction v", FieldKind.Vector, placeholder: "1 1 1"),
-            F("use_moving_average", "Average over neighbours", FieldKind.Toggle),
+            F("kappa", L.T("Texture strength κ"), FieldKind.Number),
+            F("us", L.T("Crystal direction u"), FieldKind.Vector, placeholder: "0 0 1"),
+            F("vs", L.T("Sample direction v"), FieldKind.Vector, placeholder: "1 1 1"),
+            F("use_moving_average", L.T("Average over neighbours"), FieldKind.Toggle),
         ]));
-        Sections.Add(new ConfigSection("Model",
-            "Off by default: the reference model. Changes are recorded in run.json.",
+        Sections.Add(new ConfigSection(L.T("Model"),
+            L.T("Off by default: the reference model. Changes are recorded in run.json."),
         [
-            F("model.exact_cell_volume", "Exact grain volumes", FieldKind.Toggle, "Use voro++'s exact volume and all 101 volume-function samples."),
-            F("model.full_precision_geometry", "Full-precision geometry", FieldKind.Toggle, "Don't round Feret values to 6 significant digits."),
-            F("model.canonical_normal_sign", "Canonical normal sign", FieldKind.Toggle, "First non-zero component of each twinning normal positive."),
-            F("model.twin_variant_order", "Twin variant order", FieldKind.Choice,
-                "Decides the sign of each twinning normal. The original order reproduces the paper's normals and Feret intervals.",
-                [new("tessa", "Tessa (reference)"), new("lamella-2.2", "Original Lamella 2.2")]),
-            F("model.placement_rules", "Placement rules", FieldKind.Choice, null,
-                [new("tessa", "Tessa (reference)"), new("lamella-2.2", "Original Lamella 2.2")]),
-            F("model.random_streams", "Random numbers", FieldKind.Choice,
-                "One stream per grain places grains in parallel; a seed then gives a different realisation.",
-                [new("shared", "One stream (reference)"), new("per-grain", "One stream per grain")]),
-            F("model.consistent_neper_export", "Consistent Neper input", FieldKind.Toggle,
-                "Drop very narrow segments from both Neper files. The original export makes Neper crash on some grains."),
-            F("model.neper_regularization", "Neper regularization", FieldKind.Toggle,
-                "The original export's \"-regularization 1\". It merges or removes thin lamellae; use it only to reproduce older runs."),
+            F("model.exact_cell_volume", L.T("Exact grain volumes"), FieldKind.Toggle, L.T("Use voro++'s exact volume and all 101 volume-function samples.")),
+            F("model.full_precision_geometry", L.T("Full-precision geometry"), FieldKind.Toggle, L.T("Don't round Feret values to 6 significant digits.")),
+            F("model.canonical_normal_sign", L.T("Canonical normal sign"), FieldKind.Toggle, L.T("First non-zero component of each twinning normal positive.")),
+            F("model.twin_variant_order", L.T("Twin variant order"), FieldKind.Choice,
+                L.T("Decides the sign of each twinning normal. The original order reproduces the paper's normals and Feret intervals."),
+                [new("tessa", L.T("Tessa (reference)")), new("lamella-2.2", L.T("Original Lamella 2.2"))]),
+            F("model.placement_rules", L.T("Placement rules"), FieldKind.Choice, null,
+                [new("tessa", L.T("Tessa (reference)")), new("lamella-2.2", L.T("Original Lamella 2.2"))]),
+            F("model.random_streams", L.T("Random numbers"), FieldKind.Choice,
+                L.T("One stream per grain places grains in parallel; a seed then gives a different realisation."),
+                [new("shared", L.T("One stream (reference)")), new("per-grain", L.T("One stream per grain"))]),
+            F("model.consistent_neper_export", L.T("Consistent Neper input"), FieldKind.Toggle,
+                L.T("Drop very narrow segments from both Neper files. The original export makes Neper crash on some grains.")),
+            F("model.neper_regularization", L.T("Neper regularization"), FieldKind.Toggle,
+                L.T("The original export's \"-regularization 1\". It merges or removes thin lamellae; use it only to reproduce older runs.")),
         ]));
-        Sections.Add(new ConfigSection("Output", null,
+        Sections.Add(new ConfigSection(L.T("Output"), null,
         [
-            F("target_path", "Results folder", FieldKind.Folder),
-            F("run_workdir_policy", "Layout", FieldKind.Choice, null,
+            F("target_path", L.T("Results folder"), FieldKind.Folder),
+            F("run_workdir_policy", L.T("Layout"), FieldKind.Choice, null,
                 [new("runs_subdir", "results/runs/<run>"), new("target_subdir", "results/<run>")]),
-            F("run_id", "Run name", FieldKind.OptionalText, "Leave empty for a timestamped name.", placeholder: "Automatic"),
+            F("run_id", L.T("Run name"), FieldKind.OptionalText, L.T("Leave empty for a timestamped name."), placeholder: L.T("Automatic")),
         ]));
     }
 }

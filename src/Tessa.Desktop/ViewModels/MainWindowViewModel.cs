@@ -6,6 +6,7 @@ using Tessa.Analysis;
 using Tessa.Config;
 using Tessa.Desktop.Services;
 using Tessa.Runner;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -44,10 +45,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _sidebarVisible = settings.Current.SidebarVisible;
         _inspectorVisible = settings.Current.InspectorVisible;
 
-        NewRunItem = new SidebarItem("New Run", null, "IconNew", () => NewRun);
-        GrainStructureItem = new SidebarItem("Grain Structure", null, "IconGrains", () => GrainStructure);
-        OrientationsItem = new SidebarItem("Orientation Sampling", null, "IconOrientation", () => Orientations);
-        RegressionItem = new SidebarItem("Regression", null, "IconRegression", () => Regression);
+        NewRunItem = new SidebarItem(L.T("New Run"), null, "IconNew", () => NewRun);
+        GrainStructureItem = new SidebarItem(L.T("Grain Structure"), null, "IconGrains", () => GrainStructure);
+        OrientationsItem = new SidebarItem(L.T("Orientation Sampling"), null, "IconOrientation", () => Orientations);
+        RegressionItem = new SidebarItem(L.T("Regression"), null, "IconRegression", () => Regression);
 
         RefreshRuns();
         SelectedItem = NewRunItem;
@@ -107,7 +108,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException)
             {
-                RunError = $"Could not open {item.Title}: {ex.Message}";
+                RunError = L.F("Could not open {0}: {1}", item.Title, ex.Message);
             }
         }
     }
@@ -140,27 +141,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var selected = SelectedItem;
         SidebarItems.Clear();
-        SidebarItems.Add(new SidebarHeader("Simulation"));
+        SidebarItems.Add(new SidebarHeader(L.T("Simulation")));
         SidebarItems.Add(NewRunItem);
-        SidebarItems.Add(new SidebarHeader("Runs"));
+        SidebarItems.Add(new SidebarHeader(L.T("Runs")));
         foreach (var run in runs)
             SidebarItems.Add(new SidebarItem(run.Name, run.Subtitle, "IconRun", () => new RunDetailViewModel(run), run));
         var studies = _settings.Current.StudyFiles.Where(File.Exists).ToList();
         if (studies.Count > 0)
         {
-            SidebarItems.Add(new SidebarHeader("Studies"));
+            SidebarItems.Add(new SidebarHeader(L.T("Studies")));
             foreach (var file in studies)
                 SidebarItems.Add(StudyItem(file));
         }
         var tessellations = _settings.Current.TessellationFiles.Where(File.Exists).ToList();
         if (tessellations.Count > 0)
         {
-            SidebarItems.Add(new SidebarHeader("Tessellations"));
+            SidebarItems.Add(new SidebarHeader(L.T("Tessellations")));
             foreach (var file in tessellations)
                 SidebarItems.Add(new SidebarItem(Path.GetFileName(file), TessellationViewModel.Describe(file), "IconGrains",
                     () => Tessellation(file), TessFile: file));
         }
-        SidebarItems.Add(new SidebarHeader("Tools"));
+        SidebarItems.Add(new SidebarHeader(L.T("Tools")));
         SidebarItems.Add(GrainStructureItem);
         SidebarItems.Add(OrientationsItem);
         SidebarItems.Add(RegressionItem);
@@ -200,7 +201,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task OpenTessellationAsync()
     {
         if (Dialogs is null) return;
-        var path = await Dialogs.OpenFileAsync("Open Tessellation", ["*.tess"]);
+        var path = await Dialogs.OpenFileAsync(L.T("Open Tessellation"), ["*.tess"]);
         if (path is null) return;
         OpenTessellation(path);
     }
@@ -243,12 +244,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 ? Directory.GetDirectories(Tessa.Studies.StudyRunner.RunsDirectory(definition))
                     .Count(d => File.Exists(Path.Combine(d, "run.json")))
                 : 0;
-            return string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                $"Study · {Math.Min(runs, points * definition.Realizations)} of {points * definition.Realizations} runs done");
+            return L.P(points * definition.Realizations, "Study · {0} of {1} runs done", Math.Min(runs, points * definition.Realizations), points * definition.Realizations);
         }
         catch (Exception ex) when (ex is Tessa.Studies.StudyException or IOException or UnauthorizedAccessException)
         {
-            return "Study";
+            return L.T("Study");
         }
     }
 
@@ -302,7 +302,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task OpenStudyAsync()
     {
         if (Dialogs is null) return;
-        var path = await Dialogs.OpenFileAsync("Open Study", ["study.json", "*.json"]);
+        var path = await Dialogs.OpenFileAsync(L.T("Open Study"), ["study.json", "*.json"]);
         if (path is null) return;
         try
         {
@@ -312,7 +312,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException)
         {
             _settings.RemoveStudy(path);
-            RunError = $"Could not open {path}: {ex.Message}";
+            RunError = L.F("Could not open {0}: {1}", path, ex.Message);
         }
     }
 
@@ -322,7 +322,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task NewStudyAsync()
     {
         if (Dialogs is null) return;
-        var folder = await Dialogs.PickFolderAsync("Choose a Folder for the Study");
+        var folder = await Dialogs.PickFolderAsync(L.T("Choose a Folder for the Study"));
         if (folder is null) return;
         var file = Path.Combine(folder, "study.json");
         if (!File.Exists(file))
@@ -382,7 +382,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task OpenConfigAsync()
     {
         if (Dialogs is null) return;
-        var path = await Dialogs.OpenFileAsync("Open Configuration", ["*.json"]);
+        var path = await Dialogs.OpenFileAsync(L.T("Open Configuration"), ["*.json"]);
         if (path is null) return;
         try
         {
@@ -391,7 +391,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex) when (ex is IOException or ConfigException or System.Text.Json.JsonException)
         {
-            RunError = $"Could not open {Path.GetFileName(path)}: {ex.Message}";
+            RunError = L.F("Could not open {0}: {1}", Path.GetFileName(path), ex.Message);
         }
         SelectedItem = NewRunItem;
         RefreshRuns();
@@ -408,7 +408,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task SaveConfigAsAsync()
     {
         if (Dialogs is null) return;
-        var path = await Dialogs.SaveFileAsync("Save Configuration", NewRun.Editor.FilePath is { } p ? Path.GetFileName(p) : "config.json", ["*.json"]);
+        var path = await Dialogs.SaveFileAsync(L.T("Save Configuration"), NewRun.Editor.FilePath is { } p ? Path.GetFileName(p) : "config.json", ["*.json"]);
         if (path is not null) NewRun.Save(path);
     }
 
@@ -432,7 +432,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task OpenResultsFolderAsync()
     {
         if (Dialogs is null) return;
-        var folder = await Dialogs.PickFolderAsync("Add Results Folder");
+        var folder = await Dialogs.PickFolderAsync(L.T("Add Results Folder"));
         if (folder is null) return;
         _settings.AddResultFolder(folder);
         RefreshRuns();
@@ -449,7 +449,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IsRunning = true;
         RunError = null;
         ProgressFraction = 0;
-        ProgressText = "Starting…";
+        ProgressText = L.T("Starting…");
         _runCancellation = new CancellationTokenSource();
 
         // Progress<T> marshals reports back to the UI thread.
@@ -457,15 +457,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             ProgressFraction = p.OverallFraction;
             ProgressText = p.Total > 0
-                ? $"{p.Message} — {p.Completed} of {p.Total} grains"
-                : $"{p.Message} ({p.StageNumber} of {PipelineProgress.StageCount})";
+                ? L.P(p.Total, "{0} — {1} of {2} grains", L.T(p.Message), p.Completed, p.Total)
+                : L.F("{0} ({1} of {2})", L.T(p.Message), p.StageNumber, PipelineProgress.StageCount);
         });
 
         try
         {
             var result = await _simulation.RunAsync(config, null, NewRun.RunNeper, progress, _runCancellation.Token);
-            ProgressText = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                $"Finished {result.RunId} in {result.Duration.TotalSeconds:0.0} s");
+            ProgressText = L.F("Finished {0} in {1:0.0} s", result.RunId, result.Duration.TotalSeconds);
             ProgressFraction = 1;
             _settings.AddResultFolder(config.TargetPath);
             RefreshRuns();
@@ -474,7 +473,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
-            ProgressText = "Run stopped.";
+            ProgressText = L.T("Run stopped.");
         }
         catch (Exception ex)
         {
@@ -493,7 +492,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void Stop()
     {
         _runCancellation?.Cancel();
-        ProgressText = "Stopping…";
+        ProgressText = L.T("Stopping…");
     }
 
     [RelayCommand]
@@ -536,7 +535,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task ExportTablesAsync()
     {
         if (CurrentPage is not RunDetailViewModel run || Dialogs is null) return;
-        var folder = await Dialogs.PickFolderAsync("Export Tables To");
+        var folder = await Dialogs.PickFolderAsync(L.T("Export Tables To"));
         if (folder is null) return;
         try
         {

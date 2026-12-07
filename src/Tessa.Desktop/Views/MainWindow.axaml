@@ -2,9 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Tessa.Desktop.ViewModels"
         xmlns:views="using:Tessa.Desktop.Views"
+             xmlns:l="using:Tessa.Desktop.Localization"
         x:Class="Tessa.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="Tessa"
+        Title="{l:T 'Tessa'}"
         Width="1280" Height="820"
         MinWidth="900" MinHeight="560"
         Background="Transparent"
@@ -16,75 +17,75 @@
   <!-- Every command is in the menu bar; toolbar items repeat the frequent ones. -->
   <NativeMenu.Menu>
     <NativeMenu>
-      <NativeMenuItem Header="File">
+      <NativeMenuItem Header="{l:T 'File'}">
         <NativeMenu>
-          <NativeMenuItem Header="New Run" Gesture="Cmd+N" Command="{Binding ShowNewRunCommand}" />
-          <NativeMenuItem Header="Open Configuration…" Gesture="Cmd+O" Command="{Binding OpenConfigCommand}" />
+          <NativeMenuItem Header="{l:T 'New Run'}" Gesture="Cmd+N" Command="{Binding ShowNewRunCommand}" />
+          <NativeMenuItem Header="{l:T 'Open Configuration…'}" Gesture="Cmd+O" Command="{Binding OpenConfigCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Save Configuration" Gesture="Cmd+S" Command="{Binding SaveConfigCommand}" />
-          <NativeMenuItem Header="Save Configuration As…" Gesture="Shift+Cmd+S" Command="{Binding SaveConfigAsCommand}" />
+          <NativeMenuItem Header="{l:T 'Save Configuration'}" Gesture="Cmd+S" Command="{Binding SaveConfigCommand}" />
+          <NativeMenuItem Header="{l:T 'Save Configuration As…'}" Gesture="Shift+Cmd+S" Command="{Binding SaveConfigAsCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="New Study…" Command="{Binding NewStudyCommand}" />
-          <NativeMenuItem Header="Open Study…" Gesture="Alt+Cmd+O" Command="{Binding OpenStudyCommand}" />
-          <NativeMenuItem Header="Remove Study from Sidebar" Command="{Binding CloseStudyCommand}" />
+          <NativeMenuItem Header="{l:T 'New Study…'}" Command="{Binding NewStudyCommand}" />
+          <NativeMenuItem Header="{l:T 'Open Study…'}" Gesture="Alt+Cmd+O" Command="{Binding OpenStudyCommand}" />
+          <NativeMenuItem Header="{l:T 'Remove Study from Sidebar'}" Command="{Binding CloseStudyCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Open Tessellation…" Command="{Binding OpenTessellationCommand}" />
-          <NativeMenuItem Header="Remove Tessellation from Sidebar" Command="{Binding CloseTessellationCommand}" />
+          <NativeMenuItem Header="{l:T 'Open Tessellation…'}" Command="{Binding OpenTessellationCommand}" />
+          <NativeMenuItem Header="{l:T 'Remove Tessellation from Sidebar'}" Command="{Binding CloseTessellationCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Add Results Folder…" Gesture="Shift+Cmd+O" Command="{Binding OpenResultsFolderCommand}" />
-          <NativeMenuItem Header="Export Tables…" Gesture="Shift+Cmd+E" Command="{Binding ExportTablesCommand}" />
-          <NativeMenuItem Header="Show in Finder" Gesture="Shift+Cmd+R" Command="{Binding RevealCurrentCommand}" />
+          <NativeMenuItem Header="{l:T 'Add Results Folder…'}" Gesture="Shift+Cmd+O" Command="{Binding OpenResultsFolderCommand}" />
+          <NativeMenuItem Header="{l:T 'Export Tables…'}" Gesture="Shift+Cmd+E" Command="{Binding ExportTablesCommand}" />
+          <NativeMenuItem Header="{l:T 'Show in Finder'}" Gesture="Shift+Cmd+R" Command="{Binding RevealCurrentCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Close Window" Gesture="Cmd+W" Click="OnCloseWindow" />
+          <NativeMenuItem Header="{l:T 'Close Window'}" Gesture="Cmd+W" Click="OnCloseWindow" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Edit">
+      <NativeMenuItem Header="{l:T 'Edit'}">
         <NativeMenu>
-          <NativeMenuItem Header="Undo" Gesture="Cmd+Z" Click="OnUndo" />
-          <NativeMenuItem Header="Redo" Gesture="Shift+Cmd+Z" Click="OnRedo" />
+          <NativeMenuItem Header="{l:T 'Undo'}" Gesture="Cmd+Z" Click="OnUndo" />
+          <NativeMenuItem Header="{l:T 'Redo'}" Gesture="Shift+Cmd+Z" Click="OnRedo" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Cut" Gesture="Cmd+X" Click="OnCut" />
-          <NativeMenuItem Header="Copy" Gesture="Cmd+C" Click="OnCopy" />
-          <NativeMenuItem Header="Paste" Gesture="Cmd+V" Click="OnPaste" />
-          <NativeMenuItem Header="Select All" Gesture="Cmd+A" Click="OnSelectAll" />
+          <NativeMenuItem Header="{l:T 'Cut'}" Gesture="Cmd+X" Click="OnCut" />
+          <NativeMenuItem Header="{l:T 'Copy'}" Gesture="Cmd+C" Click="OnCopy" />
+          <NativeMenuItem Header="{l:T 'Paste'}" Gesture="Cmd+V" Click="OnPaste" />
+          <NativeMenuItem Header="{l:T 'Select All'}" Gesture="Cmd+A" Click="OnSelectAll" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Simulation">
+      <NativeMenuItem Header="{l:T 'Simulation'}">
         <NativeMenu>
-          <NativeMenuItem Header="Run" Gesture="Cmd+R" Command="{Binding RunCommand}" />
-          <NativeMenuItem Header="Stop" Gesture="Cmd+OemPeriod" Command="{Binding StopCommand}" />
+          <NativeMenuItem Header="{l:T 'Run', Context=verb}" Gesture="Cmd+R" Command="{Binding RunCommand}" />
+          <NativeMenuItem Header="{l:T 'Stop'}" Gesture="Cmd+OemPeriod" Command="{Binding StopCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Run Again with These Settings" Gesture="Alt+Cmd+R" Command="{Binding RerunCurrentCommand}" />
-          <NativeMenuItem Header="Generate Grain Structure…" Command="{Binding UseConfigForGrainStructureCommand}" />
-          <NativeMenuItem Header="Sample Orientations from Configuration" Command="{Binding UseConfigForSamplingCommand}" />
+          <NativeMenuItem Header="{l:T 'Run Again with These Settings'}" Gesture="Alt+Cmd+R" Command="{Binding RerunCurrentCommand}" />
+          <NativeMenuItem Header="{l:T 'Generate Grain Structure…'}" Command="{Binding UseConfigForGrainStructureCommand}" />
+          <NativeMenuItem Header="{l:T 'Sample Orientations from Configuration'}" Command="{Binding UseConfigForSamplingCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Refresh Runs" Gesture="Cmd+Shift+L" Command="{Binding RefreshRunsCommand}" />
+          <NativeMenuItem Header="{l:T 'Refresh Runs'}" Gesture="Cmd+Shift+L" Command="{Binding RefreshRunsCommand}" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="View">
+      <NativeMenuItem Header="{l:T 'View'}">
         <NativeMenu>
-          <NativeMenuItem Header="Toggle Sidebar" Gesture="Ctrl+Cmd+S" Command="{Binding ToggleSidebarCommand}" />
-          <NativeMenuItem Header="Toggle Inspector" Gesture="Alt+Cmd+I" Command="{Binding ToggleInspectorCommand}" />
+          <NativeMenuItem Header="{l:T 'Toggle Sidebar'}" Gesture="Ctrl+Cmd+S" Command="{Binding ToggleSidebarCommand}" />
+          <NativeMenuItem Header="{l:T 'Toggle Inspector'}" Gesture="Alt+Cmd+I" Command="{Binding ToggleInspectorCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Overview" Gesture="Cmd+D1" Click="OnTab" CommandParameter="Overview" />
-          <NativeMenuItem Header="Grains" Gesture="Cmd+D2" Click="OnTab" CommandParameter="Grains" />
-          <NativeMenuItem Header="Section" Gesture="Cmd+D3" Click="OnTab" CommandParameter="Section" />
-          <NativeMenuItem Header="Charts" Gesture="Cmd+D4" Click="OnTab" CommandParameter="Charts" />
-          <NativeMenuItem Header="Files" Gesture="Cmd+D5" Click="OnTab" CommandParameter="Files" />
-          <NativeMenuItem Header="Log" Gesture="Cmd+D6" Click="OnTab" CommandParameter="Log" />
+          <NativeMenuItem Header="{l:T 'Overview'}" Gesture="Cmd+D1" Click="OnTab" CommandParameter="Overview" />
+          <NativeMenuItem Header="{l:T 'Grains'}" Gesture="Cmd+D2" Click="OnTab" CommandParameter="Grains" />
+          <NativeMenuItem Header="{l:T 'Section'}" Gesture="Cmd+D3" Click="OnTab" CommandParameter="Section" />
+          <NativeMenuItem Header="{l:T 'Charts'}" Gesture="Cmd+D4" Click="OnTab" CommandParameter="Charts" />
+          <NativeMenuItem Header="{l:T 'Files'}" Gesture="Cmd+D5" Click="OnTab" CommandParameter="Files" />
+          <NativeMenuItem Header="{l:T 'Log'}" Gesture="Cmd+D6" Click="OnTab" CommandParameter="Log" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Enter Full Screen" Gesture="Ctrl+Cmd+F" Click="OnFullScreen" />
+          <NativeMenuItem Header="{l:T 'Enter Full Screen'}" Gesture="Ctrl+Cmd+F" Click="OnFullScreen" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Window">
+      <NativeMenuItem Header="{l:T 'Window'}">
         <NativeMenu>
-          <NativeMenuItem Header="Minimize" Gesture="Cmd+M" Click="OnMinimize" />
-          <NativeMenuItem Header="Zoom" Click="OnZoom" />
+          <NativeMenuItem Header="{l:T 'Minimize'}" Gesture="Cmd+M" Click="OnMinimize" />
+          <NativeMenuItem Header="{l:T 'Zoom'}" Click="OnZoom" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Help">
+      <NativeMenuItem Header="{l:T 'Help'}">
         <NativeMenu>
-          <NativeMenuItem Header="Tessa Help" Gesture="Shift+Cmd+OemQuestion" Command="{Binding ShowHelpCommand}" />
+          <NativeMenuItem Header="{l:T 'Tessa Help'}" Gesture="Shift+Cmd+OemQuestion" Command="{Binding ShowHelpCommand}" />
         </NativeMenu>
       </NativeMenuItem>
     </NativeMenu>
@@ -102,7 +103,7 @@
       <ListBox Name="SidebarList" Classes="sidebar" Margin="10,52,10,10"
                ItemsSource="{Binding SidebarItems}"
                SelectedItem="{Binding SelectedItem}"
-               AutomationProperties.Name="Sidebar">
+               AutomationProperties.Name="{l:T 'Sidebar'}">
         <ListBox.DataTemplates>
           <DataTemplate DataType="vm:SidebarHeader">
             <TextBlock Classes="sectionHeader" Text="{Binding Title}" Margin="0,10,0,2" />
@@ -115,7 +116,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                   <Border Classes="badge warning" IsVisible="{Binding IsModified}">
-                    <TextBlock Text="Modified" />
+                    <TextBlock Text="{l:T 'Modified'}" />
                   </Border>
                 </StackPanel>
                 <TextBlock Classes="subheadline secondary" Text="{Binding Subtitle}"
@@ -134,8 +135,8 @@
             Margin="{Binding SidebarVisible, Converter={x:Static views:MainWindow.ToolbarInset}}">
         <ToggleButton Grid.Column="0" Classes="toolbar" Margin="8,0,4,0"
                       IsChecked="{Binding SidebarVisible}"
-                      ToolTip.Tip="Show or hide the sidebar (⌃⌘S)"
-                      AutomationProperties.Name="Sidebar">
+                      ToolTip.Tip="{l:T 'Show or hide the sidebar (⌃⌘S)'}"
+                      AutomationProperties.Name="{l:T 'Sidebar'}">
           <PathIcon Data="{StaticResource IconSidebar}" Width="16" Height="16" />
         </ToggleButton>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0" Spacing="0">
@@ -149,24 +150,24 @@
             <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" IsVisible="{Binding IsRunning}" />
           </StackPanel>
           <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding ShowRunButton}"
-                  ToolTip.Tip="Run the simulation (⌘R)">
+                  ToolTip.Tip="{l:T 'Run the simulation (⌘R)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="White" />
-              <TextBlock Text="Run" Foreground="White" FontWeight="SemiBold" />
+              <TextBlock Text="{l:T 'Run', Context=verb}" Foreground="White" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
-          <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="Stop the run (⌘.)">
+          <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="{l:T 'Stop the run (⌘.)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
-              <TextBlock Text="Stop" />
+              <TextBlock Text="{l:T 'Stop'}" />
             </StackPanel>
           </Button>
           <Button Classes="toolbar" Command="{Binding RevealCurrentCommand}"
-                  ToolTip.Tip="Show in Finder (⇧⌘R)" AutomationProperties.Name="Show in Finder">
+                  ToolTip.Tip="{l:T 'Show in Finder (⇧⌘R)'}" AutomationProperties.Name="{l:T 'Show in Finder'}">
             <PathIcon Data="{StaticResource IconFolder}" Width="16" Height="16" />
           </Button>
           <ToggleButton Classes="toolbar" IsChecked="{Binding InspectorVisible}"
-                        ToolTip.Tip="Show or hide the inspector (⌥⌘I)" AutomationProperties.Name="Inspector">
+                        ToolTip.Tip="{l:T 'Show or hide the inspector (⌥⌘I)'}" AutomationProperties.Name="{l:T 'Inspector'}">
             <PathIcon Data="{StaticResource IconInspector}" Width="16" Height="16" />
           </ToggleButton>
         </StackPanel>
@@ -179,7 +180,7 @@
           <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}"
                     Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
           <SelectableTextBlock Grid.Column="1" Text="{Binding RunError}" TextWrapping="Wrap" />
-          <Button Grid.Column="2" Classes="link" Content="Dismiss" Command="{Binding DismissErrorCommand}" Margin="12,0,0,0" />
+          <Button Grid.Column="2" Classes="link" Content="{l:T 'Dismiss'}" Command="{Binding DismissErrorCommand}" Margin="12,0,0,0" />
         </Grid>
       </Border>
 

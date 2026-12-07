@@ -1,16 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Tessa.Desktop.Localization"
         x:Class="Tessa.Desktop.Views.AboutWindow"
-        Title="About Tessa"
+        Title="{l:T 'About Tessa'}"
         Width="380" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBrush}">
   <StackPanel Margin="28,24" Spacing="10" HorizontalAlignment="Center">
-    <TextBlock Classes="title1" Text="Tessa" HorizontalAlignment="Center" FontWeight="SemiBold" />
+    <TextBlock Classes="title1" Text="{l:T 'Tessa'}" HorizontalAlignment="Center" FontWeight="SemiBold" />
     <TextBlock Name="VersionText" Classes="callout secondary" HorizontalAlignment="Center" />
     <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"
-               Text="Deformation twinning in NiTi polycrystals: twinning analysis, lamella placement and two-scale tessellations." />
+               Text="{l:T 'Deformation twinning in NiTi polycrystals: twinning analysis, lamella placement and two-scale tessellations.'}" />
     <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"
-               Text="Uses voro++ (Chris H. Rycroft, Lawrence Berkeley National Laboratory) and Neper (Romain Quey)." />
+               Text="{l:T 'Uses voro++ (Chris H. Rycroft, Lawrence Berkeley National Laboratory) and Neper (Romain Quey).'}" />
   </StackPanel>
 </Window>

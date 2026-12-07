@@ -4,6 +4,7 @@
              xmlns:sp="using:ScottPlot.Avalonia"
              xmlns:c="using:Tessa.Desktop.Controls"
              xmlns:views="using:Tessa.Desktop.Views"
+             xmlns:l="using:Tessa.Desktop.Localization"
              x:Class="Tessa.Desktop.Views.RunDetailView"
              x:DataType="vm:RunDetailViewModel">
   <Grid RowDefinitions="Auto,*">
@@ -23,26 +24,26 @@
           </Border>
         </WrapPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-          <Button Content="Run Again…" ToolTip.Tip="Open this run's settings in New Run (⌥⌘R)"
+          <Button Content="{l:T 'Run Again…'}" ToolTip.Tip="{l:T 'Open this run’s settings in New Run (⌥⌘R)'}"
                   Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RerunCurrentCommand}"
                   IsEnabled="{Binding HasManifest}" />
-          <Button Content="Export Tables…" ToolTip.Tip="runs.csv, cells.csv, lamellae.csv, cells_local.csv (⇧⌘E)"
+          <Button Content="{l:T 'Export Tables…'}" ToolTip.Tip="{l:T 'runs.csv, cells.csv, lamellae.csv, cells_local.csv (⇧⌘E)'}"
                   Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportTablesCommand}" />
         </StackPanel>
       </Grid>
       <Border Classes="segmentTrack" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal">
-          <RadioButton Classes="segment" GroupName="runtab" Content="Overview" ToolTip.Tip="⌘1"
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Overview'}" ToolTip.Tip="⌘1"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Grains" ToolTip.Tip="⌘2"
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Grains'}" ToolTip.Tip="⌘2"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Section" ToolTip.Tip="⌘3"
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Section'}" ToolTip.Tip="⌘3"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Section}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Charts" ToolTip.Tip="⌘4"
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Charts'}" ToolTip.Tip="⌘4"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Charts}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Files" ToolTip.Tip="⌘5"
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Files'}" ToolTip.Tip="⌘5"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Files}" />
-          <RadioButton Classes="segment" GroupName="runtab" Content="Log" ToolTip.Tip="⌘6"
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Log'}" ToolTip.Tip="⌘6"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Log}" />
         </StackPanel>
       </Border>
@@ -70,7 +71,7 @@
         </ItemsControl>
 
         <StackPanel Spacing="6" IsVisible="{Binding HasStages}">
-          <TextBlock Classes="headline" Text="Time per stage" />
+          <TextBlock Classes="headline" Text="{l:T 'Time per stage'}" />
           <Border Classes="group" Padding="14,10">
             <ItemsControl ItemsSource="{Binding Stages}">
               <ItemsControl.ItemTemplate>
@@ -99,14 +100,14 @@
     <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="24,0,24,24"
           IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}">
       <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
-        <TextBox Width="160" PlaceholderText="Find grain" Text="{Binding GrainSearch}" AutomationProperties.Name="Find grain" />
-        <CheckBox Content="Twinned grains only" IsChecked="{Binding TwinnedOnly}" />
+        <TextBox Width="160" PlaceholderText="{l:T 'Find grain'}" Text="{Binding GrainSearch}" AutomationProperties.Name="{l:T 'Find grain'}" />
+        <CheckBox Content="{l:T 'Twinned grains only'}" IsChecked="{Binding TwinnedOnly}" />
       </StackPanel>
       <Border Grid.Row="1" Classes="group" Padding="0" ClipToBounds="True">
         <!-- TableView (read-only, virtualized): Avalonia's DataGrid is deprecated. It has no
              built-in sorting, so each header is a button that sorts in the view model. -->
         <TableView ItemsSource="{Binding Grains}" SelectedItem="{Binding SelectedGrain}" SelectionMode="Single"
-                   AutomationProperties.Name="Grains">
+                   AutomationProperties.Name="{l:T 'Grains'}">
           <TableView.Columns>
             <TableViewColumn Binding="{Binding Grain}" Width="Auto" HorizontalContentAlignment="Right">
               <TableViewColumn.Header>
@@ -237,10 +238,10 @@
                     </StackPanel>
                     <TextBlock Classes="callout secondary" Text="{Binding Description}" />
                   </StackPanel>
-                  <Button Grid.Column="1" Content="Open" Margin="8,0,0,0" VerticalAlignment="Center"
+                  <Button Grid.Column="1" Content="{l:T 'Open'}" Margin="8,0,0,0" VerticalAlignment="Center"
                           Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).OpenFileCommand}"
                           CommandParameter="{Binding}" />
-                  <Button Grid.Column="2" Content="Show in Finder" Margin="8,0,0,0" VerticalAlignment="Center"
+                  <Button Grid.Column="2" Content="{l:T 'Show in Finder'}" Margin="8,0,0,0" VerticalAlignment="Center"
                           Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).RevealFileCommand}"
                           CommandParameter="{Binding}" />
                 </Grid>

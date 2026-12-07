@@ -6,6 +6,7 @@ using ScottPlot;
 using ScottPlot.Avalonia;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.ViewModels;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Views;
 
@@ -47,10 +48,10 @@ public partial class RunDetailView : UserControl
         var theme = ActualThemeVariant == ThemeVariant.Dark ? ChartTheme.Dark : ChartTheme.Light;
         var run = _vm.Run;
 
-        AddChart("Twinning propensity", "All grains", p => RunCharts.PropensityHistogram(p, run, theme));
-        AddChart("Twin volume fraction", "All grains", p => RunCharts.VolumeFractionHistogram(p, run, theme));
-        AddChart("Propensity and threshold", "Inner grains above the line can twin", p => RunCharts.PropensityVsThreshold(p, run, theme));
-        AddChart("Lamella position and width", "Grains with one lamella", p => RunCharts.LamellaDensity(p, run, theme));
+        AddChart(L.T("Twinning propensity"), L.T("All grains"), p => RunCharts.PropensityHistogram(p, run, theme));
+        AddChart(L.T("Twin volume fraction"), L.T("All grains"), p => RunCharts.VolumeFractionHistogram(p, run, theme));
+        AddChart(L.T("Propensity and threshold"), L.T("Inner grains above the line can twin"), p => RunCharts.PropensityVsThreshold(p, run, theme));
+        AddChart(L.T("Lamella position and width"), L.T("Grains with one lamella"), p => RunCharts.LamellaDensity(p, run, theme));
     }
 
     // A chart card: title, caption, a hover readout and the plot.

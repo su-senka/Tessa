@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Services;
 
@@ -13,7 +14,7 @@ public sealed record RunSummary(
     double? MacroscopicStrain,
     bool? IsReferenceModel)
 {
-    public string CreatedText => Created.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    public string CreatedText => Created.ToLocalTime().ToString(L.T("d MMM yyyy, HH:mm"), System.Globalization.CultureInfo.InvariantCulture);
 
     public string Subtitle
     {
@@ -21,7 +22,7 @@ public sealed record RunSummary(
         {
             var parts = new List<string> { CreatedText };
             if (MacroscopicStrain is { } eps) parts.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ε = {eps:0.###}"));
-            if (Lamellae is { } n) parts.Add($"{n} lamellae");
+            if (Lamellae is { } n) parts.Add(L.P(n, "{0} lamella|{0} lamellae"));
             return string.Join(" · ", parts);
         }
     }

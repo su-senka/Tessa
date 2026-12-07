@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Tessa.Config;
 using Tessa.Microstructure;
 using Tessa.Texture;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -12,8 +13,8 @@ namespace Tessa.Desktop.ViewModels;
 // tessellation, its inner cells, the neighbour matrix and the grain orientations.
 public sealed partial class GrainStructureViewModel : ObservableObject, IPage
 {
-    public string Title => "Grain Structure";
-    public string? Subtitle => "Poisson–Gaussian Laguerre tessellation and orientations";
+    public string Title => L.T("Grain Structure");
+    public string? Subtitle => L.T("Poisson–Gaussian Laguerre tessellation and orientations");
 
     // Thesis, Section 2.2.1.
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector))] private string _intensity = "100";
@@ -38,23 +39,23 @@ public sealed partial class GrainStructureViewModel : ObservableObject, IPage
 
     public IReadOnlyList<StatTile> Tiles => Result is not { } g ? [] :
     [
-        new("Grains", g.Count.ToString(CultureInfo.InvariantCulture), $"{g.InnerCells.Count} inner"),
-        new("Mean grain diameter", g.EquivalentDiameters().Average().ToString("0.000", CultureInfo.InvariantCulture),
-            "Volume-equivalent, in units of the cube"),
-        new("Radii fit", g.Fit.MaxRelativeError.ToString("0.0e+0", CultureInfo.InvariantCulture),
-            $"Max relative volume error after {g.Fit.Iterations} iterations"),
+        new(L.T("Grains"), g.Count.ToString(CultureInfo.InvariantCulture), L.P(g.InnerCells.Count, "{0} inner")),
+        new(L.T("Mean grain diameter"), g.EquivalentDiameters().Average().ToString("0.000", CultureInfo.InvariantCulture),
+            L.T("Volume-equivalent, in units of the cube")),
+        new(L.T("Radii fit"), g.Fit.MaxRelativeError.ToString("0.0e+0", CultureInfo.InvariantCulture),
+            L.F("Max relative volume error after {0} iterations", g.Fit.Iterations)),
     ];
 
     public object? Inspector => new InfoSection[]
     {
-        new("Model", [
-            new InfoRow("Tessellation", "Laguerre tessellation of [−0.5, 1.5]³ (thesis §1.2.2)"),
-            new InfoRow("Generators", "Poisson process with intensity λ0"),
-            new InfoRow("Cell volumes", "Vᵢ ∝ Xᵢ³, Xᵢ ~ N(µ0, σ0) truncated at 0"),
-            new InfoRow("Radii", "Damped Newton fit to the prescribed volumes"),
-            new InfoRow("Inner cells", "Cells that don't touch the boundary of the box"),
+        new(L.T("Model"), [
+            new InfoRow(L.T("Tessellation"), L.T("Laguerre tessellation of [−0.5, 1.5]³ (thesis §1.2.2)")),
+            new InfoRow(L.T("Generators"), L.T("Poisson process with intensity λ0")),
+            new InfoRow(L.T("Cell volumes"), L.T("Vᵢ ∝ Xᵢ³, Xᵢ ~ N(µ0, σ0) truncated at 0")),
+            new InfoRow(L.T("Radii"), L.T("Damped Newton fit to the prescribed volumes")),
+            new InfoRow(L.T("Inner cells"), L.T("Cells that don't touch the boundary of the box")),
         ]),
-        new("Command", [new InfoRow("tessa", CommandLine)]),
+        new(L.T("Command"), [new InfoRow("tessa", CommandLine)]),
     };
 
     public string CommandLine
@@ -120,18 +121,18 @@ public sealed partial class GrainStructureViewModel : ObservableObject, IPage
         ConfirmReplace = false;
         try
         {
-            if (OutputFolder.Length == 0) throw new ArgumentException("Choose a folder for the generated inputs.");
+            if (OutputFolder.Length == 0) throw new ArgumentException(L.T("Choose a folder for the generated inputs."));
             var parameters = new PglParameters
             {
-                Intensity = Number(Intensity, "The intensity λ0"),
+                Intensity = Number(Intensity, L.T("The intensity λ0")),
                 Mu = Number(Mu, "µ0"),
                 Sigma = Number(Sigma, "σ0"),
-                VolumeTolerance = Number(Tolerance, "The volume tolerance"),
+                VolumeTolerance = Number(Tolerance, L.T("The volume tolerance")),
             };
             if (parameters.Validate() is { Count: > 0 } errors)
                 throw new ArgumentException(char.ToUpperInvariant(errors[0][0]) + errors[0][1..] + ".");
             if (!int.TryParse(Seed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed) || seed < 0)
-                throw new ArgumentException("The seed must be a non-negative integer.");
+                throw new ArgumentException(L.T("The seed must be a non-negative integer."));
             var orientations = new OrientationSettings(TextureComponents.Parse(Components), MovingAverage, (uint)seed);
             var paths = InputPaths.In(OutputFolder);
             if (!replace && new[] { paths.Tessellation, paths.InnerCells, paths.NeighborMatrix, paths.Orientations }.Any(File.Exists))
@@ -141,10 +142,10 @@ public sealed partial class GrainStructureViewModel : ObservableObject, IPage
             }
 
             IsBusy = true;
-            ProgressText = "Sampling generators";
+            ProgressText = L.T("Sampling generators");
             var progress = new Progress<PglProgress>(p => ProgressText = double.IsNaN(p.MaxRelativeError)
-                ? p.Message
-                : string.Create(CultureInfo.InvariantCulture, $"Fitting radii: iteration {p.Iteration}, volume error {p.MaxRelativeError:0.0e+0}"));
+                ? ProgressMessage(p.Message)
+                : L.F("Fitting radii: iteration {0}, volume error {1:0.0e+0}", p.Iteration, p.MaxRelativeError));
             var grains = await Task.Run(() =>
             {
                 var g = PglTessellation.Generate(parameters, seed, progress);
@@ -168,7 +169,20 @@ public sealed partial class GrainStructureViewModel : ObservableObject, IPage
 
     private static double Number(string text, string what) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v
-            : throw new FormatException($"{what} must be a number.");
+            : throw new FormatException(L.F("{0} must be a number.", what));
+
+    // The generator's progress messages, in the app's language.
+    private static string ProgressMessage(string message)
+    {
+        if (System.Text.RegularExpressions.Regex.Match(message, @"^Sampled (\d+) generators$") is { Success: true } sampled)
+        {
+            long count = long.Parse(sampled.Groups[1].Value, CultureInfo.InvariantCulture);
+            return L.P(count, "Sampled {0} generators");
+        }
+        if (System.Text.RegularExpressions.Regex.Match(message, @"^Stretching by (.+) along the axis$") is { Success: true } stretch)
+            return L.F("Stretching by {0} along the axis", stretch.Groups[1].Value);
+        return L.T(message);
+    }
 
     private static string Quote(string path) => path.Length == 0 ? "<folder>" : path.Contains(' ') ? $"\"{path}\"" : path;
 }
@@ -178,18 +192,18 @@ internal static class TextureComponents
 {
     public static List<TextureComponent> Parse(IEnumerable<TextureComponentRow> rows) =>
         rows.Select((r, i) => new TextureComponent(
-            Number(r.Kappa, $"κ of component {i + 1}"),
-            Vector(r.U, $"u of component {i + 1}"),
-            Vector(r.V, $"v of component {i + 1}"))).ToList();
+            Number(r.Kappa, L.F("κ of component {0}", i + 1)),
+            Vector(r.U, L.F("u of component {0}", i + 1)),
+            Vector(r.V, L.F("v of component {0}", i + 1)))).ToList();
 
     private static double Number(string text, string what) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v
-            : throw new FormatException($"{what} must be a number.");
+            : throw new FormatException(L.F("{0} must be a number.", what));
 
     private static double[] Vector(string text, string what)
     {
         var parts = text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
         return parts.Length == 3 ? parts.Select(p => Number(p, what)).ToArray()
-            : throw new FormatException($"{what} needs three numbers, e.g. “0 0 1”.");
+            : throw new FormatException(L.F("{0} needs three numbers, e.g. “0 0 1”.", what));
     }
 }

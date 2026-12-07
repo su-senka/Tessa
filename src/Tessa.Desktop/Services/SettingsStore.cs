@@ -17,6 +17,9 @@ public sealed record AppSettings
     // Overrides Neper discovery (TESSA_NEPER, then PATH).
     public string? NeperPath { get; init; }
 
+    // The interface language (a change takes effect after a restart).
+    public Localization.AppLanguage Language { get; init; } = Localization.AppLanguage.System;
+
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;
 }
@@ -29,6 +32,7 @@ public sealed class SettingsStore
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
 
     private readonly string _path;

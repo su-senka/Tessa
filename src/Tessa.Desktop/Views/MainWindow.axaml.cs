@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Views;
 
@@ -61,13 +62,13 @@ public partial class MainWindow : Window, IDialogs
         _applicationItemsAdded = true;
         NativeMenu? Submenu(string header) =>
             menu.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == header)?.Menu;
-        if (Submenu("Edit") is { } edit)
+        if (Submenu(L.T("Edit")) is { } edit)
         {
             edit.Items.Add(new NativeMenuItemSeparator());
-            edit.Items.Add(new NativeMenuItem("Settings…")
+            edit.Items.Add(new NativeMenuItem(L.T("Settings…"))
                 { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Control), Command = vm.ShowSettingsCommand });
         }
-        Submenu("Help")?.Items.Add(new NativeMenuItem("About Tessa") { Command = vm.ShowAboutCommand });
+        Submenu(L.T("Help"))?.Items.Add(new NativeMenuItem(L.T("About Tessa")) { Command = vm.ShowAboutCommand });
     }
 
     // ── IDialogs ────────────────────────────────────────────────────────────

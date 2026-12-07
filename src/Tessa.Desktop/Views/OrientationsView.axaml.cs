@@ -5,6 +5,7 @@ using ScottPlot;
 using Tessa.Analysis;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.ViewModels;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Views;
 
@@ -33,7 +34,7 @@ public partial class OrientationsView : UserControl
         PreviewHost.Children.Clear();
         if (Vm?.Sample is not { Count: > 0 } sample) return;
         var theme = ActualThemeVariant == ThemeVariant.Dark ? ChartTheme.Dark : ChartTheme.Light;
-        PreviewHost.Children.Add(ChartCard.Create("cos Φ of the sample", "Flat for a random texture", plot =>
+        PreviewHost.Children.Add(ChartCard.Create(L.T("cos Φ of the sample"), L.T("Flat for a random texture"), plot =>
         {
             theme.Apply(plot);
             var values = sample.Select(o => Math.Cos(o[1])).ToList();
@@ -46,30 +47,30 @@ public partial class OrientationsView : UserControl
                 FillColor = theme.Series1,
                 LineWidth = 0,
             }).ToList());
-            plot.XLabel("cos Φ");
-            plot.YLabel("Grains");
+            plot.XLabel(L.T("cos Φ"));
+            plot.YLabel(L.T("Grains"));
             plot.Axes.Margins(bottom: 0);
             return new ChartContent(p =>
             {
                 if (p.X is < -1 or > 1) return null;
                 int i = Math.Min(19, (int)((p.X + 1) / 2 * 20));
-                return $"{h.Edges[i]:0.0}–{h.Edges[i + 1]:0.0}: {h.Counts[i]:0} grains";
+                return L.P((long)h.Counts[i], "{0:0.0}–{1:0.0}: {2:0} grain|{0:0.0}–{1:0.0}: {2:0} grains", h.Edges[i], h.Edges[i + 1], h.Counts[i]);
             }, []);
         }, 240));
     }
 
     private async void OnChooseNeighbors(object? sender, RoutedEventArgs e)
     {
-        if (Vm is { } vm && Dialogs is { } d && await d.OpenFileAsync("Neighbour Matrix") is { } path) vm.NeighborsPath = path;
+        if (Vm is { } vm && Dialogs is { } d && await d.OpenFileAsync(L.T("Neighbour Matrix")) is { } path) vm.NeighborsPath = path;
     }
 
     private async void OnChooseInput(object? sender, RoutedEventArgs e)
     {
-        if (Vm is { } vm && Dialogs is { } d && await d.OpenFileAsync("Orientation File") is { } path) vm.InputPath = path;
+        if (Vm is { } vm && Dialogs is { } d && await d.OpenFileAsync(L.T("Orientation File")) is { } path) vm.InputPath = path;
     }
 
     private async void OnChooseOutput(object? sender, RoutedEventArgs e)
     {
-        if (Vm is { } vm && Dialogs is { } d && await d.SaveFileAsync("Save Orientations", "orientations") is { } path) vm.OutputPath = path;
+        if (Vm is { } vm && Dialogs is { } d && await d.SaveFileAsync(L.T("Save Orientations"), "orientations") is { } path) vm.OutputPath = path;
     }
 }

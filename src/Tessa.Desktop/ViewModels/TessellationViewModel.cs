@@ -1,5 +1,6 @@
 using System.Globalization;
 using Tessa.Geometry;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -20,7 +21,7 @@ public sealed class TessellationViewModel : IPage
     public SectionViewModel Section { get; }
 
     public string Title => Path.GetFileName(FilePath);
-    public string? Subtitle => Section.Tessellation is { } t ? Describe(t) : "Can't be read";
+    public string? Subtitle => Section.Tessellation is { } t ? Describe(t) : L.T("Can't be read");
     public object? Inspector { get; }
 
     // "3D · 120 cells", read from the file's header (for the sidebar, without parsing it all).
@@ -38,42 +39,42 @@ public sealed class TessellationViewModel : IPage
                 else if (t == "**cell" && reader.ReadLine() is { } c)
                     int.TryParse(c.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out cells);
             }
-            return cells < 0 ? "Neper tessellation" : $"{dimension}D · {cells} cells";
+            return cells < 0 ? L.T("Neper tessellation") : L.P(cells, "{0}D · {1} cell|{0}D · {1} cells", dimension, cells);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return "Neper tessellation";
+            return L.T("Neper tessellation");
         }
     }
 
-    private static string Describe(Tessellation t) => $"{t.Dimension}D · {t.CellCount} cells";
+    private static string Describe(Tessellation t) => L.P(t.CellCount, "{0}D · {1} cell|{0}D · {1} cells", t.Dimension, t.CellCount);
 
     private InfoSection[] BuildInspector()
     {
-        var file = new InfoSection("File", [new InfoRow("Path", FilePath)]);
+        var file = new InfoSection(L.T("File"), [new InfoRow(L.T("Path"), FilePath)]);
         if (Section.Tessellation is not { } t)
-            return [file, new InfoSection("Tessellation", [new InfoRow("Error", Section.Message ?? "Can't be read")])];
+            return [file, new InfoSection(L.T("Tessellation"), [new InfoRow(L.T("Error"), Section.Message ?? L.T("Can't be read"))])];
         string Num(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
         var (min, max) = t.Bounds;
         var rows = new List<InfoRow>
         {
-            new("Dimension", $"{t.Dimension}D"),
-            new("Cells", t.CellCount.ToString(CultureInfo.InvariantCulture)),
-            new("Vertices", t.Vertices.Count.ToString(CultureInfo.InvariantCulture)),
-            new("Faces", t.Faces.Count.ToString(CultureInfo.InvariantCulture)),
-            new("Extent", t.Dimension == 2
+            new(L.T("Dimension"), $"{t.Dimension}D"),
+            new(L.T("Cells"), t.CellCount.ToString(CultureInfo.InvariantCulture)),
+            new(L.T("Vertices"), t.Vertices.Count.ToString(CultureInfo.InvariantCulture)),
+            new(L.T("Faces"), t.Faces.Count.ToString(CultureInfo.InvariantCulture)),
+            new(L.T("Extent"), t.Dimension == 2
                 ? $"{Num(max.X - min.X)} × {Num(max.Y - min.Y)}"
                 : $"{Num(max.X - min.X)} × {Num(max.Y - min.Y)} × {Num(max.Z - min.Z)}",
-                $"from ({Num(min.X)}, {Num(min.Y)}, {Num(min.Z)})"),
+                L.F("from ({0}, {1}, {2})", Num(min.X), Num(min.Y), Num(min.Z))),
         };
-        if (t.ScaleIds is { Count: > 0 } scale) rows.Add(new InfoRow("Scales", (scale[0].Length).ToString(CultureInfo.InvariantCulture)));
+        if (t.ScaleIds is { Count: > 0 } scale) rows.Add(new InfoRow(L.T("Scales"), (scale[0].Length).ToString(CultureInfo.InvariantCulture)));
         var orientation = new List<InfoRow>
         {
-            new("Descriptor", t.OrientationDescriptor ?? "None"),
-            new("Crystal symmetry", t.CrystalSymmetry ?? "Not given"),
+            new(L.T("Descriptor"), t.OrientationDescriptor ?? L.T("None")),
+            new(L.T("Crystal symmetry"), t.CrystalSymmetry ?? L.T("Not given")),
         };
         if (t.OrientationDescriptor is { } d && !Tessa.Crystallography.NeperOrientation.IsSupported(d))
-            orientation.Add(new InfoRow("Colours", "Not available for this descriptor"));
-        return [file, new InfoSection("Tessellation", rows), new InfoSection("Orientations", orientation)];
+            orientation.Add(new InfoRow(L.T("Colours"), L.T("Not available for this descriptor")));
+        return [file, new InfoSection(L.T("Tessellation"), rows), new InfoSection(L.T("Orientations"), orientation)];
     }
 }

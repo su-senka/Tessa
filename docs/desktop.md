@@ -127,9 +127,27 @@ dotnet run --project src/Tessa.Desktop
 
 ## Settings
 
-*General*: the folders searched for runs (folders you run into are added automatically).
-*Tools*: status of the voro++ library and Neper, and an optional path to the Neper
-executable. Settings are stored in `~/Library/Application Support/Tessa/settings.json`.
+*General*: the interface language, and the folders searched for runs (folders you run into
+are added automatically). *Tools*: status of the voro++ library and Neper, and an optional
+path to the Neper executable. Settings are stored in
+`~/Library/Application Support/Tessa/settings.json`.
+
+## Language
+
+The interface is in English or Czech. *System* (the default) follows the first of macOS's
+preferred languages, or the language chosen for Tessa alone under System Settings ▸ General ▸
+Language & Region ▸ Applications; Settings ▸ General can also fix it to English or Czech. The
+language is applied at start, so a change takes effect after restarting Tessa. Numbers keep the
+decimal point in both languages, as in configs, CSV files and the command line. Messages
+from the command-line tool, config validation errors and the items macOS adds to the app menu
+stay in English.
+
+Translations are in `src/Tessa.Desktop/Localization/cs.json`, keyed by the English text
+(`L.T` in code, `{l:T '…'}` in XAML; plurals list the Czech forms for 1, 2–4 and 5+ separated
+by `|`). `LocalizationTests` fails when an interface string has no translation, when an entry
+is no longer used, or when a translation changes a placeholder.
+`TESSA_SCREENSHOTS=<dir> TESSA_SCREENSHOT_LANGUAGE=cs dotnet test tests/Tessa.Desktop.Tests`
+renders every page in Czech for review.
 
 ## Tests
 

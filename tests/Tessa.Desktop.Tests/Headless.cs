@@ -19,6 +19,7 @@ public static class Headless
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UseSkia()
+            .With(Program.FontOptions)
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
     public static Task Run(Action action) => Session.Value.Dispatch(action, CancellationToken.None);

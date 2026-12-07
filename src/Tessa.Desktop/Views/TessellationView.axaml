@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
              xmlns:views="using:Tessa.Desktop.Views"
+             xmlns:l="using:Tessa.Desktop.Localization"
              x:Class="Tessa.Desktop.Views.TessellationView"
              x:DataType="vm:TessellationViewModel">
   <!-- A Neper .tess file: the section and 3D views of a run, on the file alone. -->
@@ -9,7 +10,7 @@
     <Grid Grid.Row="0" Margin="24,4,24,12">
       <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
         <Border Classes="badge" Margin="0,0,6,4">
-          <TextBlock Text="Neper tessellation" />
+          <TextBlock Text="{l:T 'Neper tessellation'}" />
         </Border>
       </WrapPanel>
     </Grid>

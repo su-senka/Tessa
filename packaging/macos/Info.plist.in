@@ -18,6 +18,15 @@
   <string>@VERSION@</string>
   <key>CFBundleVersion</key>
   <string>@BUILD@</string>
+  <!-- The interface languages; macOS then shows its own panels (Open, Save) in the same
+       language and offers Tessa under Language & Region ▸ Applications. -->
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>cs</string>
+  </array>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>LSMinimumSystemVersion</key>

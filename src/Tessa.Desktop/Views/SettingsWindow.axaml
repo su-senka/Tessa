@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Desktop.Localization"
         x:Class="Tessa.Desktop.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="{Binding WindowTitle}"
@@ -11,32 +12,43 @@
     <!-- Fixed pane toolbar; the selected pane is always indicated. -->
     <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="0,6">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
-        <RadioButton Classes="segment" GroupName="pane" Content="General"
+        <RadioButton Classes="segment" GroupName="pane" Content="{l:T 'General'}"
                      IsChecked="{Binding Pane, Converter={StaticResource EnumEquals}, ConverterParameter=General}" />
-        <RadioButton Classes="segment" GroupName="pane" Content="Tools"
+        <RadioButton Classes="segment" GroupName="pane" Content="{l:T 'Tools'}"
                      IsChecked="{Binding Pane, Converter={StaticResource EnumEquals}, ConverterParameter=Tools}" />
       </StackPanel>
     </Border>
 
     <StackPanel Margin="24,18,24,24" Spacing="8"
                 IsVisible="{Binding Pane, Converter={StaticResource EnumEquals}, ConverterParameter=General}">
-      <TextBlock Classes="headline" Text="Results folders" />
+      <TextBlock Classes="headline" Text="{l:T 'Language'}" />
+      <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" MinWidth="200"
+                AutomationProperties.Name="{l:T 'Language'}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate DataType="vm:SettingsViewModel+LanguageOption">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Classes="callout secondary" TextWrapping="Wrap" IsVisible="{Binding LanguageNeedsRestart}"
+                 Text="{l:T 'The new language is used after restarting Tessa.'}" />
+      <TextBlock Classes="headline" Text="{l:T 'Results folders'}" Margin="0,10,0,0" />
       <TextBlock Classes="callout secondary" TextWrapping="Wrap"
-                 Text="Tessa lists the runs it finds in these folders. Folders you run into are added automatically." />
+                 Text="{l:T 'Tessa lists the runs it finds in these folders. Folders you run into are added automatically.'}" />
       <Border Classes="group" Padding="0" MinHeight="120">
         <ListBox ItemsSource="{Binding ResultFolders}" SelectedItem="{Binding SelectedFolder}" Background="Transparent"
-                 AutomationProperties.Name="Results folders" />
+                 AutomationProperties.Name="{l:T 'Results folders'}" />
       </Border>
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button Content="Add…" Command="{Binding AddFolderCommand}" />
-        <Button Content="Remove" Command="{Binding RemoveFolderCommand}"
+        <Button Content="{l:T 'Add…'}" Command="{Binding AddFolderCommand}" />
+        <Button Content="{l:T 'Remove'}" Command="{Binding RemoveFolderCommand}"
                 IsEnabled="{Binding SelectedFolder, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </StackPanel>
 
     <StackPanel Margin="24,18,24,24" Spacing="8"
                 IsVisible="{Binding Pane, Converter={StaticResource EnumEquals}, ConverterParameter=Tools}">
-      <TextBlock Classes="headline" Text="Status" />
+      <TextBlock Classes="headline" Text="{l:T 'Status'}" />
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding Checks}">
           <ItemsControl.ItemTemplate>
@@ -59,13 +71,13 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </Border>
-      <TextBlock Classes="headline" Text="Neper executable" Margin="0,10,0,0" />
+      <TextBlock Classes="headline" Text="{l:T 'Neper executable'}" Margin="0,10,0,0" />
       <Grid ColumnDefinitions="*,Auto">
-        <TextBox Text="{Binding NeperPath}" PlaceholderText="Found automatically (PATH or TESSA_NEPER)"
-                 AutomationProperties.Name="Neper executable" />
-        <Button Grid.Column="1" Content="Choose…" Command="{Binding BrowseNeperCommand}" Margin="6,0,0,0" />
+        <TextBox Text="{Binding NeperPath}" PlaceholderText="{l:T 'Found automatically (PATH or TESSA_NEPER)'}"
+                 AutomationProperties.Name="{l:T 'Neper executable'}" />
+        <Button Grid.Column="1" Content="{l:T 'Choose…'}" Command="{Binding BrowseNeperCommand}" Margin="6,0,0,0" />
       </Grid>
-      <Button Content="Check Again" Command="{Binding RefreshChecksCommand}" HorizontalAlignment="Left" />
+      <Button Content="{l:T 'Check Again'}" Command="{Binding RefreshChecksCommand}" HorizontalAlignment="Left" />
     </StackPanel>
   </StackPanel>
 </Window>

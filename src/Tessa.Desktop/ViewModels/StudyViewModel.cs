@@ -8,6 +8,7 @@ using Tessa.Analysis;
 using Tessa.Config;
 using Tessa.Desktop.Services;
 using Tessa.Studies;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -70,10 +71,10 @@ public sealed partial class StudyRunCell(PlannedRun run) : ObservableObject
 
     public string Tooltip => State switch
     {
-        StudyRunState.Done => $"{Id}: done (click to open)",
-        StudyRunState.Running => $"{Id}: running",
-        StudyRunState.Failed => $"{Id}: failed — {Error}",
-        _ => $"{Id}: not run yet",
+        StudyRunState.Done => L.F("{0}: done (click to open)", Id),
+        StudyRunState.Running => L.F("{0}: running", Id),
+        StudyRunState.Failed => L.F("{0}: failed — {1}", Id, Error),
+        _ => L.F("{0}: not run yet", Id),
     };
 }
 
@@ -117,8 +118,8 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
 
     public string Title => Name;
     public string? Subtitle => Plan is null
-        ? "Study"
-        : string.Create(CultureInfo.InvariantCulture, $"Study · {DoneCount} of {Plan.Runs.Count} runs done");
+        ? L.T("Study")
+        : L.P(Plan.Runs.Count, "Study · {0} of {1} runs done", DoneCount, Plan.Runs.Count);
 
     [ObservableProperty] private StudyTab _selectedTab = StudyTab.Definition;
 
@@ -217,7 +218,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         try
         {
             var json = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject
-                       ?? throw new InvalidDataException($"{FilePath} is not a JSON object.");
+                       ?? throw new InvalidDataException(L.F("{0} is not a JSON object.", FilePath));
             string Text(string key) => json[key] switch
             {
                 null => "",
@@ -293,8 +294,9 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         if (Definition is { } d)
         {
             int points = d.Points().Count;
-            PlanText = string.Create(CultureInfo.InvariantCulture,
-                $"{points} grid point{(points == 1 ? "" : "s")} × {d.Realizations} realization{(d.Realizations == 1 ? "" : "s")} = {points * d.Realizations} runs");
+            PlanText = L.P(points, "{0} grid point|{0} grid points") + " × " +
+                L.P(d.Realizations, "{0} realization|{0} realizations") + " = " +
+                L.P(points * d.Realizations, "{0} run|{0} runs");
             // The matrix follows the saved definition.
             if (!IsDirty) BuildPlan(d);
         }
@@ -349,10 +351,9 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
 
     public string CountsText => Plan is null
         ? ""
-        : string.Create(CultureInfo.InvariantCulture,
-            $"{DoneCount} done · {RunningCount} running · {FailedCount} failed · {Plan.Runs.Count - DoneCount - RunningCount - FailedCount} to run");
+        : L.F("{0} done · {1} running · {2} failed · {3} to run", DoneCount, RunningCount, FailedCount, Plan.Runs.Count - DoneCount - RunningCount - FailedCount);
 
-    public string RunButtonText => DoneCount > 0 ? "Continue" : "Run Study";
+    public string RunButtonText => DoneCount > 0 ? L.T("Continue") : L.T("Run Study");
 
     private void BuildPlan(StudyDefinition d)
     {
@@ -362,7 +363,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         foreach (var group in Plan.Runs.GroupBy(r => r.Point))
         {
             var label = d.Grid.Count == 0
-                ? "base config"
+                ? L.T("base config")
                 : string.Join(", ", d.Grid.Select((axis, i) => $"{axis.Label} = {StudyDefinition.Display(points[group.Key][i])}"));
             Matrix.Add(new StudyPointRow(label, group.OrderBy(r => r.Realization).Select(r => new StudyRunCell(r)).ToList()));
         }
@@ -404,7 +405,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         if (IsDirty) Save();
         if (Definition is not { } d)
         {
-            Error = "Fix the study definition first.";
+            Error = L.T("Fix the study definition first.");
             SelectedTab = StudyTab.Definition;
             return;
         }
@@ -412,7 +413,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         var plan = Plan!;
         SelectedTab = StudyTab.Runs;
         IsRunning = true;
-        StatusText = "Starting…";
+        StatusText = L.T("Starting…");
         _cancellation = new CancellationTokenSource();
         var cells = Matrix.SelectMany(r => r.Cells).ToDictionary(c => c.Id);
         // Progress<T> reports on the UI thread.
@@ -424,7 +425,8 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
                 cell.Error = p.Error;
                 UpdateCounts();
             }
-            if (p.Message is { } message && p.RunId is not null) StatusText = message;
+            if (p.Message is not null && p.RunId is { } runId)
+                StatusText = p.State == StudyRunState.Failed ? L.F("{0} failed: {1}", runId, p.Error) : L.F("{0} done", runId);
         });
         var options = new StudyRunOptions
         {
@@ -436,9 +438,8 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         {
             var outcome = await Task.Run(() => StudyRunner.Run(plan, options));
             StatusText = outcome.Cancelled
-                ? "Stopped. Unfinished runs run again when you continue."
-                : string.Create(CultureInfo.InvariantCulture,
-                    $"Finished: {outcome.Done} done, {outcome.Failed} failed. Summary written to summary.md.");
+                ? L.T("Stopped. Unfinished runs run again when you continue.")
+                : L.F("Finished: {0} done, {1} failed. Summary written to summary.md.", outcome.Done, outcome.Failed);
         }
         catch (StudyException ex)
         {
@@ -465,7 +466,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
     private void Stop()
     {
         _cancellation?.Cancel();
-        StatusText = "Stopping…";
+        StatusText = L.T("Stopping…");
     }
 
     // Raised to open a finished run (its workspace folder).
@@ -480,7 +481,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
 
     // ── Results ─────────────────────────────────────────────────────────────
 
-    public IReadOnlyList<string> MetricTitles { get; } = StudySummary.Metrics.Select(m => m.Title).ToList();
+    public IReadOnlyList<string> MetricTitles { get; } = StudySummary.Metrics.Select(m => L.T(m.Title)).ToList();
 
     [ObservableProperty] private int _selectedMetric;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResults))] private StudyResults? _results;
@@ -511,7 +512,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         }
         catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException)
         {
-            Error = $"Could not read the runs: {ex.Message}";
+            Error = L.F("Could not read the runs: {0}", ex.Message);
             return;
         }
         BuildResultRows();
@@ -529,14 +530,13 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
                 var s = results.Summaries[(layout.Point(r, c), m)];
                 return s.N switch
                 {
-                    0 => new StudyResultCell("–", "no finished runs", "No finished runs"),
-                    1 => new StudyResultCell(F(s.Mean), "n = 1", "One finished run"),
+                    0 => new StudyResultCell("–", L.T("no finished runs"), L.T("No finished runs")),
+                    1 => new StudyResultCell(F(s.Mean), "n = 1", L.T("One finished run")),
                     _ => new StudyResultCell($"{F(s.Mean)} ({F(s.StandardDeviation)})", $"({F(s.Low)}, {F(s.High)})",
-                        string.Create(CultureInfo.InvariantCulture, $"n = {s.N}; mean (SD), then the 95% t interval for the mean")),
+                        L.F("n = {0}; mean (SD), then the 95% t interval for the mean", s.N)),
                 };
             }).ToList())).ToList();
-        ResultsCaption = string.Create(CultureInfo.InvariantCulture,
-            $"{results.Values.Count} of {results.Plan.Runs.Count} runs. Mean (SD) over the realizations; below, the 95% confidence interval for the mean (Student's t, n − 1 degrees of freedom).");
+        ResultsCaption = L.P(results.Plan.Runs.Count, "{0} of {1} runs. Mean (SD) over the realizations; below, the 95% confidence interval for the mean (Student's t, n − 1 degrees of freedom).", results.Values.Count, results.Plan.Runs.Count);
         ResultsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -563,7 +563,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
     {
         if (Plan is null) return;
         var files = StudySummary.Write(Plan);
-        StatusText = $"Wrote {string.Join(", ", files.Select(Path.GetFileName))}.";
+        StatusText = L.F("Wrote {0}.", string.Join(", ", files.Select(Path.GetFileName)));
         ComputeResults();
     }
 
@@ -575,27 +575,25 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
     {
         if (Plan is null) return "";
         var missing = StudyPackage.Missing(Plan);
-        int notMeshed = missing.Count(m => m.Reason == "not meshed"), notRun = missing.Count - notMeshed;
+        int notMeshed = missing.Count(m => m.Reason == L.T("not meshed")), notRun = missing.Count - notMeshed;
         return missing.Count == 0
-            ? $"All {Plan.Runs.Count} runs are meshed."
-            : string.Create(CultureInfo.InvariantCulture,
-                $"{Plan.Runs.Count - missing.Count} of {Plan.Runs.Count} runs are meshed ({notRun} not run, {notMeshed} not meshed); the package will hold those and list the rest as missing.");
+            ? L.F("All {0} runs are meshed.", Plan.Runs.Count)
+            : L.P(Plan.Runs.Count, "{0} of {1} runs are meshed ({2} not run, {3} not meshed); the package will hold those and list the rest as missing.", Plan.Runs.Count - missing.Count, Plan.Runs.Count, notRun, notMeshed);
     }
 
     public async Task PackageAsync(string zipPath)
     {
         if (Plan is not { } plan || IsPackaging) return;
         IsPackaging = true;
-        PackageText = "Packing…";
+        PackageText = L.T("Packing…");
         try
         {
             var outcome = await Task.Run(() => StudyPackage.Write(plan, zipPath, finishedOnly: true));
-            PackageText = string.Create(CultureInfo.InvariantCulture,
-                $"Wrote {Path.GetFileName(outcome.ZipPath)}: {outcome.Runs} of {plan.Runs.Count} runs, {outcome.Bytes / 1e6:F1} MB.");
+            PackageText = L.P(plan.Runs.Count, "Wrote {0}: {1} of {2} runs, {3:F1} MB.", Path.GetFileName(outcome.ZipPath), outcome.Runs, plan.Runs.Count, outcome.Bytes / 1e6);
         }
         catch (Exception ex) when (ex is StudyException or IOException or UnauthorizedAccessException)
         {
-            PackageText = $"Could not write the package: {ex.Message}";
+            PackageText = L.F("Could not write the package: {0}", ex.Message);
         }
         finally
         {
@@ -611,31 +609,31 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         {
             var study = new List<InfoRow>
             {
-                new("Folder", Directory),
-                new("Base config", Definition?.BaseConfigPath ?? BaseConfig),
+                new(L.T("Folder"), Directory),
+                new(L.T("Base config"), Definition?.BaseConfigPath ?? BaseConfig),
             };
             if (Plan is { } plan)
             {
-                study.Add(new InfoRow("Seed", plan.SeedWasRandom
-                    ? plan.Seed.ToString(CultureInfo.InvariantCulture) + " (random, recorded)"
+                study.Add(new InfoRow(L.T("Seed"), plan.SeedWasRandom
+                    ? plan.Seed.ToString(CultureInfo.InvariantCulture) + L.T(" (random, recorded)")
                     : plan.Seed.ToString(CultureInfo.InvariantCulture)));
-                study.Add(new InfoRow("Geometry", plan.Definition.Geometry == StudyGeometry.Fixed
-                    ? "Fixed (the base config's tessellation)"
-                    : "Regenerated per realization"));
-                study.Add(new InfoRow("Neper", plan.Definition.RunNeper ? "In every run" : "Off"));
+                study.Add(new InfoRow(L.T("Geometry"), plan.Definition.Geometry == StudyGeometry.Fixed
+                    ? L.T("Fixed (the base config's tessellation)")
+                    : L.T("Regenerated per realization")));
+                study.Add(new InfoRow(L.T("Neper"), plan.Definition.RunNeper ? L.T("In every run") : L.T("Off")));
             }
-            var sections = new List<InfoSection> { new("Study", study) };
+            var sections = new List<InfoSection> { new(L.T("Study"), study) };
             if (Plan is not null)
-                sections.Add(new InfoSection("Runs",
+                sections.Add(new InfoSection(L.T("Runs"),
                 [
-                    new InfoRow("Planned", PlanText),
-                    new InfoRow("State", CountsText),
-                    new InfoRow("Folder names", "Grid values, then the realization: " + Plan.Runs[0].Id),
+                    new InfoRow(L.T("Planned"), PlanText),
+                    new InfoRow(L.T("State"), CountsText),
+                    new InfoRow(L.T("Folder names"), L.T("Grid values, then the realization: ") + Plan.Runs[0].Id),
                 ]));
-            sections.Add(new InfoSection("Paired design",
+            sections.Add(new InfoSection(L.T("Paired design"),
             [
-                new InfoRow("Realization", "All grid points of a realization share its orientation sample (per texture), its solver seed and, regenerated, its tessellation."),
-                new InfoRow("Command", $"tessa study {FilePath}"),
+                new InfoRow(L.T("Realization"), L.T("All grid points of a realization share its orientation sample (per texture), its solver seed and, regenerated, its tessellation.")),
+                new InfoRow(L.T("Command"), $"tessa study {FilePath}"),
             ]));
             return sections;
         }

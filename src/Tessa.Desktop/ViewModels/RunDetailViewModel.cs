@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tessa.Analysis;
 using Tessa.Desktop.Services;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -26,7 +27,7 @@ public sealed record GrainRow(
     double Volume, double FeretLength, int Lamellae)
 {
     public bool Twinned => Lamellae > 0;
-    public string InnerText => Inner ? "Yes" : "No";
+    public string InnerText => Inner ? L.T("Yes") : L.T("No");
 }
 
 // A sortable column header of the grains table. Clicking it sorts by the column; clicking
@@ -52,8 +53,8 @@ public sealed partial class GrainColumn(string title, Comparison<GrainRow> compa
 
     // For screen readers: the header button's name says what clicking does.
     public string AccessibleName => Direction == ListSortDirection.Ascending
-        ? $"{Title}, sorted ascending; sort descending"
-        : $"{Title}{(Direction is null ? "" : ", sorted descending")}; sort ascending";
+        ? L.F("{0}, sorted ascending; sort descending", Title)
+        : Direction is null ? L.F("{0}; sort ascending", Title) : L.F("{0}, sorted descending; sort ascending", Title);
 
     partial void OnDirectionChanged(ListSortDirection? value)
     {
@@ -83,12 +84,12 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         var inner = Run.Cells.Where(c => c.IsInner).ToList();
         Tiles =
         [
-            new("Grains", Run.Cells.Count.ToString(CultureInfo.InvariantCulture), $"{inner.Count} inner"),
-            new("Twinned grains", inner.Count(c => c.Lamellae.Count > 0).ToString(CultureInfo.InvariantCulture),
-                inner.Count == 0 ? null : Invariant($"{100.0 * inner.Count(c => c.Lamellae.Count > 0) / inner.Count:0}% of inner grains")),
-            new("Lamellae", Run.Cells.Sum(c => c.Lamellae.Count).ToString(CultureInfo.InvariantCulture)),
-            new("Twinned volume fraction", inner.Count == 0 ? "–" : Invariant($"{Statistics.LamellaVolumeFraction(inner):0.000}"),
-                "Lamella volume / inner-grain volume"),
+            new(L.T("Grains"), Run.Cells.Count.ToString(CultureInfo.InvariantCulture), L.P(inner.Count, "{0} inner")),
+            new(L.T("Twinned grains"), inner.Count(c => c.Lamellae.Count > 0).ToString(CultureInfo.InvariantCulture),
+                inner.Count == 0 ? null : L.F("{0:0}% of inner grains", 100.0 * inner.Count(c => c.Lamellae.Count > 0) / inner.Count)),
+            new(L.T("Lamellae"), Run.Cells.Sum(c => c.Lamellae.Count).ToString(CultureInfo.InvariantCulture)),
+            new(L.T("Twinned volume fraction"), inner.Count == 0 ? "–" : Invariant($"{Statistics.LamellaVolumeFraction(inner):0.000}"),
+                L.T("Lamella volume / inner-grain volume")),
         ];
 
         var stages = Manifest?["stages"]?.AsArray()
@@ -105,7 +106,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         Inspector = BuildInspector();
         LogText = File.Exists(Path.Combine(summary.WorkspaceDir, "logs", "run.log"))
             ? File.ReadAllText(Path.Combine(summary.WorkspaceDir, "logs", "run.log"))
-            : "No run log (runs made before Tessa 0.2 have none).";
+            : L.T("No run log (runs made before Tessa 0.2 have none).");
     }
 
     public RunSummary Summary { get; }
@@ -125,12 +126,27 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     public bool HasManifest => Manifest is not null;
 
     public bool IsReferenceModel => Manifest?["model"]?["is_reference_model"]?.GetValue<bool>() ?? true;
-    public string ModelLabel => Manifest is null ? "Legacy run" : IsReferenceModel ? "Reference model" : "Modified model";
+    public string ModelLabel => Manifest is null ? L.T("Legacy run") : IsReferenceModel ? L.T("Reference model") : L.T("Modified model");
     public string SolverLabel => Manifest?["solver"]?["backend"]?.GetValue<string>() is { } b
-        ? char.ToUpperInvariant(b[0]) + b[1..] + " placement"
+        ? b switch
+        {
+            "deterministic" => L.T("Deterministic placement"),
+            "annealing" => L.T("Simulated annealing placement"),
+            _ => L.F("{0} placement", b),
+        }
         : "";
+    // A config choice as the config editor names it.
+    private static string Choice(string value) => value switch
+    {
+        "tessa" => L.T("Tessa (reference)"),
+        "lamella-2.2" => L.T("Original Lamella 2.2"),
+        "deterministic" => L.T("Deterministic"),
+        "annealing" => L.T("Simulated annealing"),
+        _ => value,
+    };
+
     public string SeedLabel => Manifest?["seed"] is { } seed
-        ? $"Seed {seed.GetValue<int>()}" + (Manifest["seed_was_random"]?.GetValue<bool>() == true ? " (random)" : "")
+        ? L.F("Seed {0}", seed.GetValue<int>()) + (Manifest["seed_was_random"]?.GetValue<bool>() == true ? L.T(" (random)") : "")
         : "";
 
     [ObservableProperty] private RunTab _selectedTab = RunTab.Overview;
@@ -162,14 +178,14 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     // Feret length, Lamellae. The table starts sorted by grain.
     public IReadOnlyList<GrainColumn> GrainColumns { get; } =
     [
-        new("Grain", (a, b) => a.Grain.CompareTo(b.Grain)) { Direction = ListSortDirection.Ascending },
-        new("Inner", (a, b) => a.Inner.CompareTo(b.Inner), numeric: false),
-        new("Propensity", (a, b) => a.Propensity.CompareTo(b.Propensity)),
-        new("Threshold", (a, b) => a.Threshold.CompareTo(b.Threshold)),
-        new("Vol. fraction", (a, b) => a.VolumeFraction.CompareTo(b.VolumeFraction)),
-        new("Volume", (a, b) => a.Volume.CompareTo(b.Volume)),
-        new("Feret length", (a, b) => a.FeretLength.CompareTo(b.FeretLength)),
-        new("Lamellae", (a, b) => a.Lamellae.CompareTo(b.Lamellae)),
+        new(L.T("Grain"), (a, b) => a.Grain.CompareTo(b.Grain)) { Direction = ListSortDirection.Ascending },
+        new(L.T("Inner"), (a, b) => a.Inner.CompareTo(b.Inner), numeric: false),
+        new(L.T("Propensity"), (a, b) => a.Propensity.CompareTo(b.Propensity)),
+        new(L.T("Threshold"), (a, b) => a.Threshold.CompareTo(b.Threshold)),
+        new(L.T("Vol. fraction"), (a, b) => a.VolumeFraction.CompareTo(b.VolumeFraction)),
+        new(L.T("Volume"), (a, b) => a.Volume.CompareTo(b.Volume)),
+        new(L.T("Feret length"), (a, b) => a.FeretLength.CompareTo(b.FeretLength)),
+        new(L.T("Lamellae"), (a, b) => a.Lamellae.CompareTo(b.Lamellae)),
     ];
 
     [RelayCommand]
@@ -224,13 +240,13 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         var artifacts = Path.Combine(Summary.WorkspaceDir, "artifacts");
         (string Name, string Description, string Path)[] candidates =
         [
-            ("results.json", "Twinning, thresholds and lamellae of every grain", Path.Combine(artifacts, "results.json")),
-            ("2scale.tess", "Neper: grains split into twin lamellae", Path.Combine(artifacts, "2scale.tess")),
-            ("small.tess", "Neper: grains clipped to the unit cube", Path.Combine(artifacts, "small.tess")),
-            ("run.json", "Manifest: version, seed, config, inputs, timings", Path.Combine(Summary.WorkspaceDir, "run.json")),
-            ("run.log", "Run log", Path.Combine(Summary.WorkspaceDir, "logs", "run.log")),
-            ("neper/", "Neper input files", Path.Combine(artifacts, "neper")),
-            ("data/", "Intermediate data (normals, Feret intervals, volume functions)", Path.Combine(artifacts, "data")),
+            ("results.json", L.T("Twinning, thresholds and lamellae of every grain"), Path.Combine(artifacts, "results.json")),
+            ("2scale.tess", L.T("Neper: grains split into twin lamellae"), Path.Combine(artifacts, "2scale.tess")),
+            ("small.tess", L.T("Neper: grains clipped to the unit cube"), Path.Combine(artifacts, "small.tess")),
+            ("run.json", L.T("Manifest: version, seed, config, inputs, timings"), Path.Combine(Summary.WorkspaceDir, "run.json")),
+            ("run.log", L.T("Run log"), Path.Combine(Summary.WorkspaceDir, "logs", "run.log")),
+            ("neper/", L.T("Neper input files"), Path.Combine(artifacts, "neper")),
+            ("data/", L.T("Intermediate data (normals, Feret intervals, volume functions)"), Path.Combine(artifacts, "data")),
         ];
         return candidates
             .Where(c => File.Exists(c.Path) || Directory.Exists(c.Path))
@@ -242,7 +258,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     private InfoSection[] BuildInspector()
     {
         if (Manifest is not { } m)
-            return [new("Run", [new InfoRow("Folder", Summary.WorkspaceDir), new InfoRow("Manifest", "None (made before Tessa 0.2)")])];
+            return [new(L.T("Run"), [new InfoRow(L.T("Folder"), Summary.WorkspaceDir), new InfoRow(L.T("Manifest"), L.T("None (made before Tessa 0.2)"))])];
 
         var config = m["config"]!;
         var model = m["model"]!;
@@ -251,46 +267,46 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
 
         var modelRows = new List<InfoRow>
         {
-            new("Status", model["is_reference_model"]!.GetValue<bool>() ? "Reference model" : "Modified"),
+            new(L.T("Status"), model["is_reference_model"]!.GetValue<bool>() ? L.T("Reference model") : L.T("Modified")),
             // Runs without a twin_variant_order entry predate the option: they used tessa.
-            new("Twin variant order", model["twin_variant_order"]?.GetValue<string>() ?? "tessa"),
-            new("Placement rules", model["placement_rules"]!.GetValue<string>()),
+            new(L.T("Twin variant order"), Choice(model["twin_variant_order"]?.GetValue<string>() ?? "tessa")),
+            new(L.T("Placement rules"), Choice(model["placement_rules"]!.GetValue<string>())),
             // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
-            new("Random numbers", model["random_streams"]?.GetValue<string>() == "per-grain" ? "One stream per grain" : "One stream"),
-            new("Neper input", model["consistent_neper_export"]?.GetValue<bool>() == true ? "Consistent" : "As the original code"),
+            new(L.T("Random numbers"), model["random_streams"]?.GetValue<string>() == "per-grain" ? L.T("One stream per grain") : L.T("One stream")),
+            new(L.T("Neper input"), model["consistent_neper_export"]?.GetValue<bool>() == true ? L.T("Consistent") : L.T("As the original code")),
             // Older runs have no neper_regularization entry: they used it.
-            new("Neper regularization", model["neper_regularization"]?.GetValue<bool>() ?? true ? "On (original)" : "Off"),
+            new(L.T("Neper regularization"), model["neper_regularization"]?.GetValue<bool>() ?? true ? L.T("On (original)") : L.T("Off")),
         };
-        foreach (var (key, label) in new[] { ("exact_cell_volume", "Exact grain volumes"), ("full_precision_geometry", "Full-precision geometry"), ("canonical_normal_sign", "Canonical normal sign") })
-            modelRows.Add(new InfoRow(label, model[key]!.GetValue<bool>() ? "On" : "Off"));
+        foreach (var (key, label) in new[] { ("exact_cell_volume", L.T("Exact grain volumes")), ("full_precision_geometry", L.T("Full-precision geometry")), ("canonical_normal_sign", L.T("Canonical normal sign")) })
+            modelRows.Add(new InfoRow(label, model[key]!.GetValue<bool>() ? L.T("On") : L.T("Off")));
 
         return
         [
-            new("Run",
+            new(L.T("Run"),
             [
-                new InfoRow("Started", Summary.CreatedText),
-                new InfoRow("Duration", Invariant($"{m["duration_seconds"]!.GetValue<double>():0.00} s")),
-                new InfoRow("Seed", SeedLabel.Replace("Seed ", "", StringComparison.Ordinal)),
+                new InfoRow(L.T("Started"), Summary.CreatedText),
+                new InfoRow(L.T("Duration"), Invariant($"{m["duration_seconds"]!.GetValue<double>():0.00} s")),
+                new InfoRow(L.T("Seed"), SeedLabel.Replace(L.F("Seed {0}", ""), "", StringComparison.Ordinal)),
                 new InfoRow("Tessa", m["tessa_version"]!.GetValue<string>()),
             ]),
-            new("Parameters",
+            new(L.T("Parameters"),
             [
-                new InfoRow("Macroscopic strain", Num(config["macroscopic_strain"])),
-                new InfoRow("Solver", config["solver_backend"]!.GetValue<string>()),
-                new InfoRow("Max lamellae / grain", config["max_lamellae_per_cell"]!.ToJsonString()),
-                new InfoRow("Half-width", $"{Num(config["min_lamella_width"])} – {Num(config["max_lamella_width"])}"),
-                new InfoRow("Growth rates", string.Join(", ", config["growth_rates"]!.AsArray().Select(Num))),
+                new InfoRow(L.T("Macroscopic strain"), Num(config["macroscopic_strain"])),
+                new InfoRow(L.T("Solver"), Choice(config["solver_backend"]!.GetValue<string>())),
+                new InfoRow(L.T("Max lamellae / grain"), config["max_lamellae_per_cell"]!.ToJsonString()),
+                new InfoRow(L.T("Half-width"), $"{Num(config["min_lamella_width"])} – {Num(config["max_lamella_width"])}"),
+                new InfoRow(L.T("Growth rates"), string.Join(", ", config["growth_rates"]!.AsArray().Select(Num))),
                 // Older runs have no entry: they used 0.4 (smallest) and 0.2 (largest).
-                new InfoRow("Twinning threshold", $"{Num(config["critical_propensity_smallest_cell"] ?? 0.4)} (smallest grain) – {Num(config["critical_propensity_largest_cell"] ?? 0.2)} (largest)"),
+                new InfoRow(L.T("Twinning threshold"), L.F("{0} (smallest grain) – {1} (largest)", Num(config["critical_propensity_smallest_cell"] ?? 0.4), Num(config["critical_propensity_largest_cell"] ?? 0.2))),
             ]),
-            new("Model", modelRows),
-            new("Inputs", m["inputs"]!.AsArray().Select(i => new InfoRow(
+            new(L.T("Model"), modelRows),
+            new(L.T("Inputs"), m["inputs"]!.AsArray().Select(i => new InfoRow(
                 Path.GetFileName(i!["path"]!.GetValue<string>()), Short(i["sha256"]?.GetValue<string>()),
                 i["path"]!.GetValue<string>())).ToList()),
-            new("Platform",
+            new(L.T("Platform"),
             [
-                new InfoRow("System", m["platform"]!["os"]!.GetValue<string>()),
-                new InfoRow("Architecture", m["platform"]!["architecture"]!.GetValue<string>()),
+                new InfoRow(L.T("System"), m["platform"]!["os"]!.GetValue<string>()),
+                new InfoRow(L.T("Architecture"), m["platform"]!["architecture"]!.GetValue<string>()),
                 new InfoRow(".NET", m["platform"]!["dotnet"]!.GetValue<string>()),
             ]),
         ];
@@ -300,13 +316,13 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
 
     private static string StageLabel(string stage) => stage switch
     {
-        "reading_inputs" => "Reading inputs",
-        "twinning_analysis" => "Twinning analysis",
-        "feret_geometry" => "Feret geometry (voro++)",
-        "placing_lamellae" => "Placing lamellae",
-        "writing_results" => "Writing results",
-        "exact_geometry" => "Exact nested geometry",
-        "two_scale_tessellation" => "Neper tessellation",
+        "reading_inputs" => L.T("Reading inputs"),
+        "twinning_analysis" => L.T("Twinning analysis"),
+        "feret_geometry" => L.T("Feret geometry (voro++)"),
+        "placing_lamellae" => L.T("Placing lamellae"),
+        "writing_results" => L.T("Writing results"),
+        "exact_geometry" => L.T("Exact nested geometry"),
+        "two_scale_tessellation" => L.T("Neper tessellation"),
         _ => stage,
     };
 

@@ -1,5 +1,6 @@
 using ScottPlot;
 using Tessa.Analysis;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Charts;
 
@@ -9,11 +10,11 @@ public static class RunCharts
 {
     public static Func<Coordinates, string?> PropensityHistogram(Plot plot, RunData run, ChartTheme theme) =>
         HistogramChart(plot, run.Cells.Select(c => c.TwinningPropensity).ToList(), 0, 0.5, 25,
-            "Twinning propensity (Schmid factor)", theme, "grains");
+            L.T("Twinning propensity (Schmid factor)"), theme);
 
     public static Func<Coordinates, string?> VolumeFractionHistogram(Plot plot, RunData run, ChartTheme theme) =>
         HistogramChart(plot, run.Cells.Select(c => c.VolumeFraction).ToList(), 0, 1, 25,
-            "Twin volume fraction", theme, "grains");
+            L.T("Twin volume fraction"), theme);
 
     // Inner grains: twinning propensity against the Hall–Petch threshold. Grains above
     // the diagonal can twin; the solver gives them lamellae.
@@ -21,7 +22,7 @@ public static class RunCharts
     {
         theme.Apply(plot);
         var inner = run.Cells.Where(c => c.IsInner && !double.IsNaN(c.TwinningThreshold)).ToList();
-        if (inner.Count == 0) return Empty(plot, "No inner grains", theme);
+        if (inner.Count == 0) return Empty(plot, L.T("No inner grains"), theme);
 
         double lo = Math.Min(inner.Min(c => c.TwinningThreshold), inner.Min(c => c.TwinningPropensity));
         double hi = Math.Max(inner.Max(c => c.TwinningThreshold), inner.Max(c => c.TwinningPropensity));
@@ -41,26 +42,26 @@ public static class RunCharts
             m.MarkerStyle.OutlineColor = theme.Surface;
             m.MarkerStyle.OutlineWidth = 2;
         }
-        Series(inner.Where(c => c.Lamellae.Count > 0), theme.Series1, "Twinned");
-        Series(inner.Where(c => c.Lamellae.Count == 0), theme.Series2, "Not twinned");
+        Series(inner.Where(c => c.Lamellae.Count > 0), theme.Series1, L.T("Twinned"));
+        Series(inner.Where(c => c.Lamellae.Count == 0), theme.Series2, L.T("Not twinned"));
 
-        plot.XLabel("Hall–Petch threshold");
-        plot.YLabel("Twinning propensity");
+        plot.XLabel(L.T("Hall–Petch threshold"));
+        plot.YLabel(L.T("Twinning propensity"));
         plot.Axes.SetLimits(lo - pad, hi + pad, lo - pad, hi + pad);
 
         var legend = new LegendEntry[]
         {
-            new("Twinned", theme.Series1),
-            new("Not twinned", theme.Series2),
-            new("Propensity = threshold", theme.Reference, IsLine: true),
+            new(L.T("Twinned"), theme.Series1),
+            new(L.T("Not twinned"), theme.Series2),
+            new(L.T("Propensity = threshold"), theme.Reference, IsLine: true),
         };
         return new ChartContent(p =>
         {
             var nearest = inner.MinBy(c => Math.Pow(c.TwinningThreshold - p.X, 2) + Math.Pow(c.TwinningPropensity - p.Y, 2))!;
             double tolerance = (hi - lo + 2 * pad) * 0.025;
             return Math.Abs(nearest.TwinningThreshold - p.X) < tolerance && Math.Abs(nearest.TwinningPropensity - p.Y) < tolerance
-                ? $"Grain {nearest.Cid} · propensity {nearest.TwinningPropensity:0.000} · threshold {nearest.TwinningThreshold:0.000} · " +
-                  (nearest.Lamellae.Count > 0 ? $"{nearest.Lamellae.Count} lamellae" : "not twinned")
+                ? L.F("Grain {0} · propensity {1:0.000} · threshold {2:0.000} · ", nearest.Cid, nearest.TwinningPropensity, nearest.TwinningThreshold) +
+                  (nearest.Lamellae.Count > 0 ? L.P(nearest.Lamellae.Count, "{0} lamella|{0} lamellae") : L.T("not twinned"))
                 : null;
         }, legend);
     }
@@ -73,7 +74,7 @@ public static class RunCharts
         var points = run.Cells.Where(c => c.Rho > 0 && c.Lamellae.Count == 1)
             .Select(c => (X: Math.Abs(c.Lamellae[0].Center - c.A) / c.Rho, Y: c.Lamellae[0].Width / c.Rho))
             .ToList();
-        if (points.Count < 3) return Empty(plot, "Needs at least 3 grains with one lamella", theme);
+        if (points.Count < 3) return Empty(plot, L.T("Needs at least 3 grains with one lamella"), theme);
 
         double yMax = Math.Max(0.1, points.Max(p => p.Y) * 1.1);
         GaussianKde2D? kde = null;
@@ -86,7 +87,7 @@ public static class RunCharts
             heatmap.FlipVertically = true;
             heatmap.Smooth = true;
             var bar = plot.Add.ColorBar(heatmap);
-            bar.Label = "Density";
+            bar.Label = L.T("Density");
             bar.Axis.Label.ForeColor = theme.TextSecondary;
             bar.Axis.Label.Bold = false;
             bar.Axis.Label.FontSize = 12;
@@ -101,17 +102,17 @@ public static class RunCharts
             MarkerShape.FilledCircle, 6, theme.TextPrimary.WithAlpha(0.55));
         markers.MarkerStyle.OutlineColor = theme.Surface;
         markers.MarkerStyle.OutlineWidth = 1;
-        plot.XLabel("Lamella centre (fraction of Feret length)");
-        plot.YLabel("Half-width (fraction of Feret length)");
+        plot.XLabel(L.T("Lamella centre (fraction of Feret length)"));
+        plot.YLabel(L.T("Half-width (fraction of Feret length)"));
         plot.Axes.SetLimits(0, 1, 0, yMax);
 
         return p => p.X is >= 0 and <= 1 && p.Y >= 0 && p.Y <= yMax && kde is not null
-            ? $"centre {p.X:0.00} · half-width {p.Y:0.000} · density {kde.Evaluate(p.X, p.Y):0.0}"
+            ? L.F("centre {0:0.00} · half-width {1:0.000} · density {2:0.0}", p.X, p.Y, kde.Evaluate(p.X, p.Y))
             : null;
     }
 
     private static Func<Coordinates, string?> HistogramChart(
-        Plot plot, IReadOnlyList<double> values, double lo, double hi, int bins, string xLabel, ChartTheme theme, string unit)
+        Plot plot, IReadOnlyList<double> values, double lo, double hi, int bins, string xLabel, ChartTheme theme)
     {
         theme.Apply(plot);
         var histogram = Histogram.Compute(values, bins, lo, hi);
@@ -126,7 +127,7 @@ public static class RunCharts
         }).ToList();
         plot.Add.Bars(bars);
         plot.XLabel(xLabel);
-        plot.YLabel("Grains");
+        plot.YLabel(L.T("Grains"));
         // Small padding so the end tick labels and the tallest bar's label aren't clipped.
         double pad = (hi - lo) * 0.03;
         plot.Axes.SetLimits(lo - pad, hi + pad, 0, (histogram.Counts.Length == 0 ? 1 : histogram.Counts.Max()) * 1.15);
@@ -135,7 +136,8 @@ public static class RunCharts
         {
             if (p.X < lo || p.X > hi) return null;
             int i = Math.Min(bins - 1, (int)((p.X - lo) / (hi - lo) * bins));
-            return $"{histogram.Edges[i]:0.000}–{histogram.Edges[i + 1]:0.000}: {histogram.Counts[i]:0} {unit}";
+            return L.P((long)histogram.Counts[i], "{0:0.000}–{1:0.000}: {2:0} grain|{0:0.000}–{1:0.000}: {2:0} grains",
+                histogram.Edges[i], histogram.Edges[i + 1], histogram.Counts[i]);
         };
     }
 
