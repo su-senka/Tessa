@@ -40,8 +40,10 @@ internal static class PlotCommand
                 "lamella-counts" => LamellaCounts(flags, outPrefix, study),
                 "disorientations" => Disorientations(args[1..], flags, outPrefix, study),
                 "boundaries" => Boundaries(args[1..], outPrefix, study),
+                "tsed-lin" => TsedLin(args[1..], flags, outPrefix, study),
+                "marking-tests" => MarkingTestsFigure(args[1..], flags, outPrefix, study),
                 "grains" => Grains(flags, outPrefix),
-                var other => throw new ArgumentException($"Unknown figure '{other}'. Use distributions, lamellae, lamella-counts or grains."),
+                var other => throw new ArgumentException($"Unknown figure '{other}'. Use distributions, lamellae, lamella-counts, disorientations, boundaries, tsed-lin, marking-tests or grains."),
             };
             if (study is not null && written.Count > 0)
             {
@@ -243,19 +245,20 @@ internal static class PlotCommand
         if (panels.Count == 0) throw new ArgumentException("Give --run <run dir>... or --study.");
 
         var csv = new System.Text.StringBuilder(
-            "panel,run,boundaries,twinned_pairs,pairs_with_overlap,pooled_overlap,mean_trace_angle_deg,boundary_area,lamella_on_both_sides_area\n");
+            "panel,run,boundaries,twinned_pairs,pairs_with_overlap,pooled_overlap,mean_trace_angle_deg,boundary_area,lamella_on_both_sides_area,mismatch_mean_square,mismatch_uniform,mismatch_fluctuation\n");
         var figure = new List<(string, double[], double[], double[], double)>();
         foreach (var (label, runs) in panels)
         {
             var all = new List<Tessa.Geometry.BoundaryLamellae.Contact>();
             foreach (var (id, dir) in runs)
             {
-                var contacts = Pipeline.BoundaryContacts(dir);
+                var (contacts, mismatches) = Pipeline.BoundaryAnalysis(dir);
+                var (ms, uniform, fluctuation) = Tessa.Geometry.BoundaryMismatch.Pooled(mismatches);
                 all.AddRange(contacts);
                 var twinned = contacts.Where(c => double.IsFinite(c.TraceAngle)).ToList();
                 double meanAngle = twinned.Sum(c => c.Area) is var w && w > 0 ? twinned.Sum(c => c.TraceAngle * c.Area) / w : double.NaN;
                 csv.Append(CultureInfo.InvariantCulture,
-                    $"\"{label}\",{id},{contacts.Count},{twinned.Count},{contacts.Count(c => double.IsFinite(c.Overlap))},{Tessa.Geometry.BoundaryLamellae.PooledOverlap(contacts):R},{meanAngle:R},{contacts.Sum(c => c.Area):R},{contacts.Sum(c => c.Both):R}\n");
+                    $"\"{label}\",{id},{contacts.Count},{twinned.Count},{contacts.Count(c => double.IsFinite(c.Overlap))},{Tessa.Geometry.BoundaryLamellae.PooledOverlap(contacts):R},{meanAngle:R},{contacts.Sum(c => c.Area):R},{contacts.Sum(c => c.Both):R},{ms:R},{uniform:R},{fluctuation:R}\n");
             }
             var t = all.Where(c => double.IsFinite(c.TraceAngle)).ToList();
             figure.Add((label, t.Select(c => c.TraceAngle).ToArray(), t.Select(c => c.Area).ToArray(),
@@ -265,6 +268,79 @@ internal static class PlotCommand
         var csvPath = outPrefix + "-boundaries.csv";
         File.WriteAllText(csvPath, csv.ToString());
         return [Figures.BoundaryLamellae(figure, outPrefix + "-boundaries.png"), csvPath];
+    }
+
+    // TSED-lin (Tessa.Runner.LinearTsed) of each run next to its boundary mismatch:
+    // <prefix>-tsed-lin.csv, one row per run.
+    private static List<string> TsedLin(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix, StudyArgs? study)
+    {
+        var panels = study is not null
+            ? study.Groups().Select(g => (g.Label, g.Group.Runs.Select(r => (r.Id, StudyRunner.RunDirectory(study.Plan.Definition, r))).ToList())).ToList()
+            : ArgParser.GetAll(args, "--run").Select(path => (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
+                new List<(string, string)> { (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path) })).ToList();
+        if (panels.Count == 0) throw new ArgumentException("Give --run <run dir>... or --study.");
+        var options = new LinearTsed.Options();
+        if (ArgParser.GetString(flags, "--grid") is { } grid)
+            options = options with { Grid = int.Parse(grid, CultureInfo.InvariantCulture) };
+        foreach (var (flag, apply) in new (string, Func<LinearTsed.Options, double, LinearTsed.Options>)[]
+                 {
+                     ("--c11", (o, v) => o with { C11 = v }), ("--c12", (o, v) => o with { C12 = v }), ("--c44", (o, v) => o with { C44 = v }),
+                 })
+            if (ArgParser.GetString(flags, flag) is { } value)
+                options = apply(options, double.Parse(value, CultureInfo.InvariantCulture));
+
+        var csv = new System.Text.StringBuilder(
+            "panel,run,grid,iterations,converged,lamella_fraction,tsed_lin,tsed_lin_lamella,tsed_lin_matrix,core_tsed_lin,core_tsed_lin_lamella,core_tsed_lin_matrix,mismatch_mean_square,mismatch_uniform,mismatch_fluctuation\n");
+        foreach (var (label, runs) in panels)
+            foreach (var (id, dir) in runs)
+            {
+                var r = LinearTsed.Compute(dir, options);
+                var (_, mismatches) = Pipeline.BoundaryAnalysis(dir);
+                var (ms, uniform, fluctuation) = Tessa.Geometry.BoundaryMismatch.Pooled(mismatches);
+                csv.Append(CultureInfo.InvariantCulture,
+                    $"\"{label}\",{id},{r.Grid},{r.Iterations},{r.Converged},{r.LamellaFraction:R},{r.Total:R},{r.Lamella:R},{r.Matrix:R},{r.CoreTotal:R},{r.CoreLamella:R},{r.CoreMatrix:R},{ms:R},{uniform:R},{fluctuation:R}\n");
+            }
+        var csvPath = outPrefix + "-tsed-lin.csv";
+        File.WriteAllText(csvPath, csv.ToString());
+        return [csvPath];
+    }
+
+    // Tests of independent and conditionally independent marking (Pawlas, Karafiátová & Heller
+    // 2020; MarkingTests) of each run's inner grains: <prefix>-marking-tests.csv, one row per
+    // run, number of volume groups k (--groups 1,10,…; 1 = independent marking) and weight.
+    private static List<string> MarkingTestsFigure(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix, StudyArgs? study)
+    {
+        int permutations = ArgParser.GetInt(flags, "--permutations") ?? 1999;
+        int seed = ArgParser.GetInt(flags, "--seed") ?? 1;
+        var groups = (ArgParser.GetString(flags, "--groups") ?? "1").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(g => int.Parse(g, CultureInfo.InvariantCulture)).ToArray();
+        var panels = study is not null
+            ? study.Groups().Select(g => (g.Label, g.Group.Runs.Select(r => (r.Id, StudyRunner.RunDirectory(study.Plan.Definition, r))).ToList())).ToList()
+            : ArgParser.GetAll(args, "--run").Select(path => (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
+                new List<(string, string)> { (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path) })).ToList();
+        if (panels.Count == 0) throw new ArgumentException("Give --run <run dir>... or --study.");
+
+        var csv = new System.Text.StringBuilder(
+            "panel,run,cells,pairs,groups,weight,mean_disorientation_deg,null_mean,null_sd,p_avg,p_erl,permutations\n");
+        foreach (var (label, runs) in panels)
+            foreach (var (id, dir) in runs)
+            {
+                var (orientations, volumes, pairs) = Pipeline.MarkedTessellation(dir);
+                foreach (int k in groups)
+                    foreach (var r in MarkingTests.Run(orientations, volumes, pairs, permutations, seed, k))
+                        csv.Append(CultureInfo.InvariantCulture,
+                            $"\"{label}\",{id},{orientations.Count},{pairs.Count},{k},{WeightName(r.Weight)},{r.MeanDisorientation:R},{r.NullMean:R},{r.NullSd:R},{r.AvgPValue:R},{r.ErlPValue:R},{permutations}\n");
+            }
+        var csvPath = outPrefix + "-marking-tests.csv";
+        File.WriteAllText(csvPath, csv.ToString());
+        return [csvPath];
+
+        static string WeightName(MarkingTests.Weight w) => w switch
+        {
+            MarkingTests.Weight.Binary => "b",
+            MarkingTests.Weight.VolumeRatio => "v",
+            _ => "a",
+        };
     }
 
     private static List<string> Grains(IReadOnlyDictionary<string, string?> flags, string outPrefix)

@@ -443,6 +443,41 @@ public class CrystallographyTests
         Assert.Equal(r1.Propensities, r2.Propensities);
     }
 
+    // The sample-frame lamella eigenstrain is sym(b ⊗ n) with n the grain's twinning normal: no
+    // in-plane strain on the twinning plane (compatible across it), and its zz component (the
+    // loading direction) is the twinning strain that sets the volume fraction, ε / E (Eq. 3.5).
+    [Fact]
+    public void LamellaEigenstrainIsCompatibleAcrossTheTwinningPlane()
+    {
+        var orientations = new List<IReadOnlyList<double>>
+        {
+            new double[] { 0.1, 0.5, 0.2 },
+            new double[] { 0.3, 0.8, 0.4 },
+            new double[] { 1.2, 0.3, 0.7 },
+            new double[] { 2.5, 1.1, 5.9 },
+        };
+        const double epsilon = 0.03;
+        var result = TwinningService.GenerateTwinParameters(epsilon, orientations, "StrainSymGLTwin");
+        Assert.Equal(orientations.Count, result.LamellaEigenstrains.Count);
+        for (int i = 0; i < orientations.Count; i++)
+        {
+            var e = result.LamellaEigenstrains[i];
+            var E = Matrix<double>.Build.DenseOfArray(new[,]
+            {
+                { e[0], e[5], e[4] },
+                { e[5], e[1], e[3] },
+                { e[4], e[3], e[2] },
+            });
+            var n = Vector<double>.Build.DenseOfEnumerable(result.Normals[i]).Normalize(2);
+            var P = Matrix<double>.Build.DenseIdentity(3) - n.OuterProduct(n);
+            Assert.True((P * E * P).FrobeniusNorm() < 1e-12, $"grain {i}: in-plane eigenstrain {(P * E * P).FrobeniusNorm()}");
+            Assert.True(E.FrobeniusNorm() > 0.01);
+            double fraction = result.VolumeFractions[i];
+            if (fraction is > 0 and < 1)
+                Assert.Equal(epsilon, fraction * e[2], 12);
+        }
+    }
+
     [Fact]
     public void TwinSystemCatalogIsComputedOnce()
     {

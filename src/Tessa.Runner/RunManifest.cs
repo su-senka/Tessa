@@ -37,6 +37,9 @@ internal sealed class RunManifest
     // Summary of the exact nested geometry (GeometryStage.Summary), written as "geometry".
     public JsonObject? Geometry { get; set; }
 
+    // MismatchSearch.Result, written as "mismatch_search" when the search ran.
+    public JsonObject? MismatchSearch { get; set; }
+
     public void RecordStage(PipelineStage stage, TimeSpan elapsed) => _stages.Add((stage, elapsed));
 
     public string Write(
@@ -92,6 +95,9 @@ internal sealed class RunManifest
                 .Where(kv => kv.Value.Length > 0 && (File.Exists(kv.Value) || Directory.Exists(kv.Value)))
                 .Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)Workspace.Relative(kv.Value)))),
         };
+
+        if (MismatchSearch is not null)
+            json["mismatch_search"] = MismatchSearch;
 
         return Filesystem.WriteText(
             Path.Combine(Workspace.WorkspaceDir, "run.json"),

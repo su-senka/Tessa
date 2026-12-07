@@ -307,20 +307,14 @@ public sealed class DeterministicSolver : Solver
 {
     public override string Backend => "deterministic";
 
-    public override SolverResult Solve(SolverRequest request)
+    public override Func<Cell, Xoshiro256StarStar, List<Lamella>> Placement(IReadOnlyList<Cell> cells, SolverSettings settings)
     {
-        var cells = request.Cells;
-        if (cells.Count == 0)
-            return new SolverResult(SolverBackend.Deterministic, "ok", "Deterministic solver: no cells provided");
-
-        var settings = request.Settings;
-        double maxFeret = cells.Max(c => c.VolumeFraction);
+        double maxFeret = cells.Count == 0 ? 0 : cells.Max(c => c.VolumeFraction);
         // D2: outer attempt budget.
         int maxAttempts = settings.PlacementRules == PlacementRules.Tessa
             ? settings.MaxLamellaePerCell * 100
             : SolverConstants.Lamella22MaxIteration;
-
-        PlaceAll(request, (cell, rng) => cell.Lamellae = !cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold
+        return (cell, rng) => !Twins(cell)
             ? []
             : DeterministicHelpers.Grow(
                 cell,
@@ -330,7 +324,17 @@ public sealed class DeterministicSolver : Solver
                 maxFeret: maxFeret,
                 solutionTolerance: 0.05,
                 fixedNumPoints: true,
-                rules: settings.PlacementRules));
+                rules: settings.PlacementRules);
+    }
+
+    public override SolverResult Solve(SolverRequest request)
+    {
+        var cells = request.Cells;
+        if (cells.Count == 0)
+            return new SolverResult(SolverBackend.Deterministic, "ok", "Deterministic solver: no cells provided");
+
+        var place = Placement(cells, request.Settings);
+        PlaceAll(request, (cell, rng) => cell.Lamellae = place(cell, rng));
 
         int totalLamellae = cells.Sum(c => c.NumberOfLamellae());
         return new SolverResult(

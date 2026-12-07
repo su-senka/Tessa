@@ -9,6 +9,7 @@
     <ProjectReference Include="..\Tessa.Neper\Tessa.Neper.csproj" />
     <ProjectReference Include="..\Tessa.Solver\Tessa.Solver.csproj" />
     <ProjectReference Include="..\Tessa.Crystallography\Tessa.Crystallography.csproj" />
+    <ProjectReference Include="..\Tessa.Elasticity\Tessa.Elasticity.csproj" />
   </ItemGroup>
 
 </Project>

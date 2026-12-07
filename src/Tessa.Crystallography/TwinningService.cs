@@ -58,7 +58,14 @@ public static class TwinningService
             td.TwinVolFrac.Add(frac);
         }
 
-        return BuildTwinningParameters(td, strainKey, canonicalNormalSign);
+        return BuildTwinningParameters(td, strainKey, canonicalNormalSign) with
+        {
+            LamellaEigenstrains = orientationMatrices.Select((g, i) =>
+            {
+                var e = g.Transpose() * td.StrainSymGL[i] * g;
+                return (IReadOnlyList<double>)[e[0, 0], e[1, 1], e[2, 2], e[1, 2], e[2, 0], e[0, 1]];
+            }).ToList(),
+        };
     }
 
     // K1 and −K1 describe the same twinning plane; which one a variant carries depends on

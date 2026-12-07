@@ -58,6 +58,13 @@ public sealed record ModelOptions
     // Only 2scale.tess changes, not the simulation results.
     public bool NeperRegularization { get; init; }
 
+    // Min-TSED search. After the solver has placed every grain's lamellae independently,
+    // simulated annealing re-places single grains' lamellae (with the solver's own per-grain
+    // model) to lower the eigenstrain mismatch on the grain boundaries, a geometric proxy for
+    // the stored elastic energy (see docs/model-options.md). The value is the number of
+    // sweeps: moves per twinning grain. 0 (default) leaves the lamellae as placed.
+    public int MismatchSearchSweeps { get; init; }
+
     // True when the options give the reference simulation results (results.json); the
     // Neper export options don't affect them.
     public bool IsReferenceModel =>
