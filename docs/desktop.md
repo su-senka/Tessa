@@ -12,8 +12,9 @@ dotnet run --project src/Tessa.Desktop
 ## Layout
 
 - **Sidebar** — *Simulation*: New Run · *Runs*: every run found in your results folders,
-  newest first (a "Modified" badge marks runs that used non-reference model options) ·
-  *Tools*: Grain Structure, Orientation Sampling, Regression.
+  newest first (a "Modified" badge marks runs that used non-reference model options; runs of
+  a study are listed on its page instead) · *Studies*: the studies you opened, with their
+  progress · *Tools*: Grain Structure, Orientation Sampling, Regression.
 - **Toolbar** — the page title, run progress (stage and grain count; visible on every page
   while a run is going), Run / Stop, Show in Finder, inspector toggle.
 - **Inspector** — details of the current page: a run's manifest (version, seed, parameters,
@@ -64,6 +65,23 @@ dotnet run --project src/Tessa.Desktop
   ring when there are at most 300 of them (they are often too small to see otherwise).
   Shift-drag or right-drag pans; scrolling zooms towards the pointer. The view is rendered on the CPU (no GPU needed); a
   200-grain specimen with its 386k-element mesh renders in a few milliseconds per frame.
+- **Study** — `tessa study` (see [studies.md](studies.md)). *File → New Study…* creates
+  `study.json` in a folder of your choice (based on the New Run configuration, if saved);
+  *Open Study…* opens an existing one. Three tabs:
+  - *Definition* — the base configuration, realizations, seed (empty: random, then
+    recorded), fixed or regenerated geometry, Neper, and the parameter grid: a config key
+    (suggestions from the base configuration and the `model.` options) and its values,
+    comma-separated (numbers, `true`/`false`, `[0,0,1]` vectors or words). Problems show as you
+    type; *Save* writes study.json, and running saves first.
+  - *Runs* — one square per run, grid points down and realizations across: done (click to
+    open the run), running, failed (with its error below) or still to run. *Run Study* /
+    *Continue* runs what isn't done, *Runs at a time* in parallel; *Stop* stops the runs in
+    progress at their next step, and they run again when you continue. A running study keeps
+    going when you switch pages.
+  - *Results* — per quantity, the table in the paper's layout (the other parameters down, the
+    last one across; mean (SD) above the 95% t interval) and a chart of the means with their
+    intervals (up to six table rows). *Update Tables* rereads the runs and writes study.csv,
+    summary.csv and summary.md; *Fit in Regression* opens study.csv in Regression.
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
   and **Use in New Run** points the configuration at the new files. Replacing existing inputs
@@ -86,6 +104,8 @@ dotnet run --project src/Tessa.Desktop
 | Refresh Runs | ⇧⌘L |
 | Toggle Sidebar / Inspector | ⌃⌘S / ⌥⌘I |
 | Overview, Grains, Section, Charts, Files, Log | ⌘1 … ⌘6 |
+| Study: Definition, Runs, Results | ⌘1 … ⌘3 |
+| Open Study… | ⌥⌘O |
 | Settings… | ⌘, |
 | Enter Full Screen | ⌃⌘F |
 

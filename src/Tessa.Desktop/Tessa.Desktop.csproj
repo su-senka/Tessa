@@ -25,6 +25,7 @@
     <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
     <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />
     <ProjectReference Include="..\Tessa.Analysis\Tessa.Analysis.csproj" />
+    <ProjectReference Include="..\Tessa.Studies\Tessa.Studies.csproj" />
     <ProjectReference Include="..\Tessa.Texture\Tessa.Texture.csproj" />
     <ProjectReference Include="..\Tessa.Microstructure\Tessa.Microstructure.csproj" />
   </ItemGroup>

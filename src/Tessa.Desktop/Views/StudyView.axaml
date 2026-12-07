@@ -1,0 +1,377 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             x:Class="Tessa.Desktop.Views.StudyView"
+             x:DataType="vm:StudyViewModel">
+  <UserControl.Styles>
+    <!-- Run matrix: one square per run; state by fill and, for failed runs, a mark. -->
+    <Style Selector="Button.runCell">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,3,0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.runCell.done">
+      <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style Selector="Button.runCell.running">
+      <Setter Property="Background" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+    <Style Selector="Button.runCell.failed">
+      <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.runCell:pointerover /template/ ContentPresenter">
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <StackPanel Grid.Row="0" Margin="24,4,24,12" Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Border Classes="badge" IsVisible="{Binding HasPlan}">
+            <TextBlock Text="{Binding PlanText}" />
+          </Border>
+          <Border Classes="badge warning" IsVisible="{Binding IsDirty}">
+            <TextBlock Text="Unsaved changes" />
+          </Border>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Runs at a time" VerticalAlignment="Center" Classes="callout secondary" />
+          <NumericUpDown Value="{Binding Jobs}" Minimum="1" Maximum="64" Increment="1" FormatString="0" Width="96"
+                         IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Runs at a time"
+                         ToolTip.Tip="Runs in parallel; each run also uses several cores in parts of its pipeline." />
+          <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding IsIdle}"
+                  ToolTip.Tip="Save the study and run the runs that aren't done">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="White" />
+              <TextBlock Text="{Binding RunButtonText}" Foreground="White" FontWeight="SemiBold" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
+                  ToolTip.Tip="Stop; runs in progress stop at their next step and run again when you continue">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
+              <TextBlock Text="Stop" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+      <Border Classes="segmentTrack" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Classes="segment" GroupName="studytab" Content="Definition" ToolTip.Tip="⌘1"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Definition}" />
+          <RadioButton Classes="segment" GroupName="studytab" Content="Runs" ToolTip.Tip="⌘2"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}" />
+          <RadioButton Classes="segment" GroupName="studytab" Content="Results" ToolTip.Tip="⌘3"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="Auto,*">
+          <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}"
+                    Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+          <SelectableTextBlock Grid.Column="1" Text="{Binding Error}" TextWrapping="Wrap" />
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <!-- Definition -->
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Definition}">
+      <StackPanel MaxWidth="900" Margin="24,0,24,32" Spacing="6">
+        <TextBlock Classes="headline" Text="Study" Margin="4,0" />
+        <Border Classes="group">
+          <StackPanel>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="180,*,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="Base configuration" />
+                  <TextBlock Classes="subheadline secondary" Text="Every run starts from it" />
+                </StackPanel>
+                <TextBox Grid.Column="1" Text="{Binding BaseConfig}" PlaceholderText="config.json, relative to the study folder"
+                         AutomationProperties.Name="Base configuration" />
+                <Button Grid.Column="2" Content="Choose…" Margin="6,0,0,0" Click="OnChooseBaseConfig" />
+              </Grid>
+            </Border>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="180,*">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="Realizations" />
+                  <TextBlock Classes="subheadline secondary" Text="Runs per grid point" />
+                </StackPanel>
+                <TextBox Grid.Column="1" Width="100" HorizontalAlignment="Left" Text="{Binding Realizations}"
+                         AutomationProperties.Name="Realizations" />
+              </Grid>
+            </Border>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="180,*">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="Seed" />
+                  <TextBlock Classes="subheadline secondary" Text="Empty: random, then recorded" />
+                </StackPanel>
+                <TextBox Grid.Column="1" Width="160" HorizontalAlignment="Left" Text="{Binding Seed}" PlaceholderText="random"
+                         AutomationProperties.Name="Study seed" />
+              </Grid>
+            </Border>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="180,*">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="Geometry" />
+                  <TextBlock Classes="subheadline secondary" Text="What a realization draws" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <RadioButton GroupName="geometry" Content="Fixed: the base configuration's tessellation; orientations and seeds vary"
+                               IsChecked="{Binding !Regenerate}" />
+                  <RadioButton GroupName="geometry" Content="Regenerate: a new tessellation per realization (thesis model)"
+                               IsChecked="{Binding Regenerate}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Classes="row" IsVisible="{Binding Regenerate}">
+              <Grid ColumnDefinitions="180,*">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="Tessellation" />
+                  <TextBlock Classes="subheadline secondary" Text="Empty: the thesis defaults" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <TextBox Width="90" Text="{Binding Intensity}" PlaceholderText="λ0 = 100" AutomationProperties.Name="Intensity" />
+                  <TextBox Width="90" Text="{Binding Mu}" PlaceholderText="µ0 = 5.1" AutomationProperties.Name="Mu" />
+                  <TextBox Width="90" Text="{Binding Sigma}" PlaceholderText="σ0 = 1.3" AutomationProperties.Name="Sigma" />
+                  <TextBox Width="110" Text="{Binding Tolerance}" PlaceholderText="tolerance 0.01" AutomationProperties.Name="Volume tolerance" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="180,*">
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="Neper" />
+                  <TextBlock Classes="subheadline secondary" Text="tessa mesh doesn't need it" />
+                </StackPanel>
+                <CheckBox Grid.Column="1" Content="Run Neper's two-scale tessellation in every run" IsChecked="{Binding RunNeper}" />
+              </Grid>
+            </Border>
+            <Border Classes="row last">
+              <Grid ColumnDefinitions="180,*">
+                <TextBlock Text="Description" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="Optional" AutomationProperties.Name="Description" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="*,Auto" Margin="4,14,0,0">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="headline" Text="Parameter grid" />
+            <TextBlock Classes="subheadline secondary" TextWrapping="Wrap"
+                       Text="Every combination of the values runs once per realization. The last parameter goes across the summary tables." />
+          </StackPanel>
+          <Button Grid.Column="1" Content="Add Parameter" Command="{Binding AddGridRowCommand}" VerticalAlignment="Bottom" />
+        </Grid>
+        <Border Classes="group">
+          <StackPanel>
+            <TextBlock Classes="callout secondary" Margin="0,10" IsVisible="{Binding !HasGridRows}"
+                       Text="No parameters: the study repeats the base configuration." />
+            <ItemsControl ItemsSource="{Binding GridRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StudyGridRow">
+                  <Border Classes="row">
+                    <Grid ColumnDefinitions="220,*,Auto">
+                      <AutoCompleteBox Text="{Binding Key}" ItemsSource="{Binding Owner.KnownKeys}" FilterMode="Contains"
+                                       MinimumPrefixLength="0" Watermark="config key" Classes="mono"
+                                       AutomationProperties.Name="Parameter" />
+                      <TextBox Grid.Column="1" Margin="8,0,0,0" Classes="mono" Text="{Binding Values}"
+                               PlaceholderText="values, e.g. 0.15, 0.2, 0.25" AutomationProperties.Name="Values" />
+                      <Button Grid.Column="2" Classes="link" Content="Remove" Margin="8,0,0,0"
+                              Command="{Binding Owner.RemoveGridRowCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="message warning" Margin="0,8,0,0"
+                IsVisible="{Binding DefinitionErrors, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="Auto,*">
+            <PathIcon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}"
+                      Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding DefinitionErrors}" TextWrapping="Wrap" />
+          </Grid>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+          <Button Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}" ToolTip.Tip="Write study.json" />
+          <Button Content="Revert" Command="{Binding RevertCommand}" IsEnabled="{Binding IsDirty}" />
+          <TextBlock Classes="callout secondary" VerticalAlignment="Center" Text="{Binding FilePath}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Runs -->
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
+                  IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}">
+      <StackPanel Margin="24,0,24,32" Spacing="10">
+        <TextBlock Classes="callout secondary" Text="Save a valid definition to plan the runs." IsVisible="{Binding !HasPlan}" />
+        <StackPanel Spacing="4" IsVisible="{Binding HasPlan}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="callout" Text="{Binding CountsText}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="link" Content="Refresh" Command="{Binding RefreshStatesCommand}" />
+          </Grid>
+          <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" AutomationProperties.Name="Study progress" />
+          <TextBlock Classes="subheadline secondary" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <Border Classes="group" Padding="14,10" IsVisible="{Binding HasPlan}">
+          <StackPanel Spacing="4">
+            <!-- Legend: state by fill, named in text. -->
+            <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0">
+                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource SuccessBrush}" />
+                <TextBlock Classes="callout" Text="Done (click to open)" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0">
+                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource AccentTextBrush}" />
+                <TextBlock Classes="callout" Text="Running" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0">
+                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource DangerBrush}" />
+                <TextBlock Classes="callout" Text="Failed" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource TrackBrush}" />
+                <TextBlock Classes="callout" Text="To run" />
+              </StackPanel>
+            </WrapPanel>
+            <Grid ColumnDefinitions="260,*">
+              <TextBlock Classes="sectionHeader" Text="Grid point" VerticalAlignment="Bottom" />
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding RealizationLabels}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Width="21" Classes="subheadline secondary" Text="{Binding}" TextAlignment="Center" Padding="0,0,3,0" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Matrix}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StudyPointRow">
+                  <Grid ColumnDefinitions="260,*" Margin="0,2">
+                    <TextBlock Classes="mono" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Label}" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:StudyRunCell">
+                          <Button Classes="runCell" Classes.done="{Binding IsDone}" Classes.running="{Binding IsRunning}"
+                                  Classes.failed="{Binding IsFailed}" ToolTip.Tip="{Binding Tooltip}"
+                                  AutomationProperties.Name="{Binding Tooltip}"
+                                  Command="{Binding $parent[UserControl].((vm:StudyViewModel)DataContext).OpenRunCommand}"
+                                  CommandParameter="{Binding}">
+                            <PathIcon Data="{StaticResource IconError}" Width="10" Height="10" Foreground="White"
+                                      IsVisible="{Binding IsFailed}" />
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasFailed}">
+          <TextBlock Classes="headline" Text="Failed runs" Margin="4,6,0,0" />
+          <Border Classes="group" Padding="14,8">
+            <ItemsControl ItemsSource="{Binding FailedRuns}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:StudyRunCell">
+                  <StackPanel Spacing="1" Margin="0,4">
+                    <TextBlock Classes="mono" Text="{Binding Id}" />
+                    <SelectableTextBlock Classes="subheadline secondary" Text="{Binding Error}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <TextBlock Classes="subheadline secondary" Text="Continue the study to run them again." Margin="4,0" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Results -->
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
+                  IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}">
+      <StackPanel Margin="24,0,24,32" Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <ComboBox ItemsSource="{Binding MetricTitles}" SelectedIndex="{Binding SelectedMetric}" MinWidth="280" MaxWidth="320"
+                    HorizontalAlignment="Left" AutomationProperties.Name="Quantity" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+            <Button Content="Update Tables" Command="{Binding WriteTablesCommand}"
+                    ToolTip.Tip="Read the finished runs again and write study.csv, summary.csv and summary.md" />
+            <Button Content="Open summary.md" Command="{Binding OpenSummaryCommand}" />
+            <Button Content="Fit in Regression" Command="{Binding OpenInRegressionCommand}"
+                    ToolTip.Tip="Open study.csv in the Regression tool (one row per run)" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Classes="callout secondary" Text="No finished runs yet." IsVisible="{Binding !HasResults}" />
+        <StackPanel Spacing="10" IsVisible="{Binding HasResults}">
+          <TextBlock Classes="subheadline secondary" Text="{Binding ResultsCaption}" TextWrapping="Wrap" />
+          <!-- The paper's layout: the other parameters down, the last one across. -->
+          <Border Classes="group" Padding="14,8" HorizontalAlignment="Left">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Width="200" Classes="sectionHeader" Text="{Binding Layout.RowHeader}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                <ItemsControl ItemsSource="{Binding Layout.ColumnLabels}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Width="170" Classes="sectionHeader" Text="{Binding}" TextAlignment="Right" Margin="0,0,0,6" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding ResultRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:StudyResultRow">
+                    <Border Classes="row">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Width="200" Classes="mono" Text="{Binding Label}" VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Cells}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:StudyResultCell">
+                              <StackPanel Width="170" Spacing="1" ToolTip.Tip="{Binding Tooltip}">
+                                <TextBlock Classes="mono" Text="{Binding Mean}" TextAlignment="Right" />
+                                <TextBlock Classes="mono subheadline secondary" Text="{Binding Interval}" TextAlignment="Right" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <ContentControl Name="ChartHost" Width="680" HorizontalAlignment="Left" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

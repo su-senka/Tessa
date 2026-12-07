@@ -38,6 +38,18 @@ public sealed class RenderingTests : IDisposable
         if (gmshPath is not null)
             MeshStage.MeshRun(RunLibrary.Discover([_dir]).Single().WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath));
 
+        // A study to show: κ × ε on the tiny example, three realizations.
+        var studyFile = Path.Combine(_dir, "study", "study.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(studyFile)!);
+        File.WriteAllText(studyFile, new System.Text.Json.Nodes.JsonObject
+        {
+            ["base_config"] = Path.Combine(Headless.RepoRoot, "examples", "tiny", "config.json"),
+            ["realizations"] = 3,
+            ["seed"] = 5,
+            ["grid"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "kappa": [0, 20], "macroscopic_strain": [0.1, 0.15, 0.2] }"""),
+        }.ToJsonString());
+        Tessa.Studies.StudyRunner.Run(Tessa.Studies.StudyRunner.Plan(Tessa.Studies.StudyDefinition.Load(studyFile)));
+
         // A grain structure to show (generated off the UI thread, before the window exists).
         var grains = Tessa.Microstructure.PglTessellation.Generate(new Tessa.Microstructure.PglParameters(), seed: 1);
 
@@ -48,6 +60,7 @@ public sealed class RenderingTests : IDisposable
         {
             var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
             settings.AddResultFolder(_dir);
+            settings.AddStudy(studyFile);
             using var vm = new MainWindowViewModel(settings);
             // TESSA_SCREENSHOT_HEIGHT: a taller window to review content below the fold.
             double height = double.TryParse(Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_HEIGHT"), out var h) ? h : 820;
@@ -136,6 +149,14 @@ public sealed class RenderingTests : IDisposable
 
                 vm.SelectedItem = vm.OrientationsItem;
                 Capture("orientations");
+
+                vm.OpenStudy(studyFile);
+                var study = Assert.IsType<StudyViewModel>(vm.CurrentPage);
+                foreach (var tab in Enum.GetValues<StudyTab>())
+                {
+                    study.SelectedTab = tab;
+                    Capture($"study-{tab.ToString().ToLowerInvariant()}");
+                }
                 vm.Regression.DataPath = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "stats", "synthetic.csv");
                 vm.Regression.CompareFormula = "TSED ~ 0 + epsilon + I(epsilon^2)";
                 vm.Regression.FitCommand.Execute(null);
@@ -159,7 +180,7 @@ public sealed class RenderingTests : IDisposable
             window.Close();
         });
 
-        Assert.Equal(2 * (15 + (gmshPath is null ? 0 : 2)), frames);
+        Assert.Equal(2 * (18 + (gmshPath is null ? 0 : 2)), frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

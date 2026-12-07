@@ -8,6 +8,9 @@ public sealed record AppSettings
     public List<string> ResultFolders { get; init; } = [];
     public string? LastConfigPath { get; init; }
 
+    // study.json files shown in the sidebar, most recent first.
+    public List<string> StudyFiles { get; init; } = [];
+
     // Overrides Neper discovery (TESSA_NEPER, then PATH).
     public string? NeperPath { get; init; }
 
@@ -62,6 +65,15 @@ public sealed class SettingsStore
         if (Current.ResultFolders.Contains(full, StringComparer.Ordinal)) return;
         Update(s => s with { ResultFolders = [.. s.ResultFolders, full] });
     }
+
+    public void AddStudy(string studyFile)
+    {
+        var full = Path.GetFullPath(studyFile);
+        Update(s => s with { StudyFiles = [full, .. s.StudyFiles.Where(f => !string.Equals(f, full, StringComparison.Ordinal))] });
+    }
+
+    public void RemoveStudy(string studyFile) =>
+        Update(s => s with { StudyFiles = [.. s.StudyFiles.Where(f => !string.Equals(f, Path.GetFullPath(studyFile), StringComparison.Ordinal))] });
 
     private AppSettings Load()
     {

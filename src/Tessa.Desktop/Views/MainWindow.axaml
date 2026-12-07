@@ -24,6 +24,10 @@
           <NativeMenuItem Header="Save Configuration" Gesture="Cmd+S" Command="{Binding SaveConfigCommand}" />
           <NativeMenuItem Header="Save Configuration As…" Gesture="Shift+Cmd+S" Command="{Binding SaveConfigAsCommand}" />
           <NativeMenuItemSeparator />
+          <NativeMenuItem Header="New Study…" Command="{Binding NewStudyCommand}" />
+          <NativeMenuItem Header="Open Study…" Gesture="Alt+Cmd+O" Command="{Binding OpenStudyCommand}" />
+          <NativeMenuItem Header="Remove Study from Sidebar" Command="{Binding CloseStudyCommand}" />
+          <NativeMenuItemSeparator />
           <NativeMenuItem Header="Add Results Folder…" Gesture="Shift+Cmd+O" Command="{Binding OpenResultsFolderCommand}" />
           <NativeMenuItem Header="Export Tables…" Gesture="Shift+Cmd+E" Command="{Binding ExportTablesCommand}" />
           <NativeMenuItem Header="Show in Finder" Gesture="Shift+Cmd+R" Command="{Binding RevealCurrentCommand}" />
@@ -98,7 +102,7 @@
             <TextBlock Classes="sectionHeader" Text="{Binding Title}" Margin="0,10,0,2" />
           </DataTemplate>
           <DataTemplate DataType="vm:SidebarItem">
-            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Run.WorkspaceDir}">
+            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Tooltip}">
               <PathIcon Grid.Column="0" Data="{Binding IconKey, Converter={StaticResource Icon}}"
                         VerticalAlignment="Top" Margin="0,2,8,0" />
               <StackPanel Grid.Column="1" Spacing="1">
@@ -180,6 +184,7 @@
           <DataTemplate DataType="vm:GrainStructureViewModel"><views:GrainStructureView /></DataTemplate>
           <DataTemplate DataType="vm:OrientationsViewModel"><views:OrientationsView /></DataTemplate>
           <DataTemplate DataType="vm:RegressionViewModel"><views:RegressionView /></DataTemplate>
+          <DataTemplate DataType="vm:StudyViewModel"><views:StudyView /></DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
     </Grid>

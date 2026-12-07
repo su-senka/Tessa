@@ -16,7 +16,9 @@ namespace Tessa.Studies;
 
 public enum StudyRunState { Pending, Running, Done, Failed }
 
-public sealed record StudyProgress(int Done, int Failed, int Total, string? Message);
+// Reported when a run starts or ends (RunId and State set) and at the start and end.
+public sealed record StudyProgress(int Done, int Failed, int Total, string? Message,
+    string? RunId = null, StudyRunState? State = null, string? Error = null);
 
 public sealed record StudyRunOptions
 {
@@ -80,6 +82,21 @@ public static class StudyRunner
         var dir = RunDirectory(definition, run);
         if (File.Exists(Path.Combine(dir, "run.json"))) return StudyRunState.Done;
         return StudyRunState.Pending;
+    }
+
+    // The state of every run as stored: done (run.json), failed (recorded in the manifest,
+    // with its error) or pending.
+    public static IReadOnlyDictionary<string, (StudyRunState State, string? Error)> States(StudyPlan plan)
+    {
+        var failed = new Dictionary<string, string?>();
+        if (ReadManifest(plan.Definition)?["runs"] is JsonArray recorded)
+            foreach (var entry in recorded.OfType<JsonObject>())
+                if (entry["status"]?.GetValue<string>() == "failed" && entry["id"]?.GetValue<string>() is { } id)
+                    failed[id] = entry["error"]?.GetValue<string>();
+        return plan.Runs.ToDictionary(r => r.Id, r =>
+            StateOf(plan.Definition, r) == StudyRunState.Done ? (StudyRunState.Done, (string?)null)
+            : failed.TryGetValue(r.Id, out var error) ? (StudyRunState.Failed, error)
+            : (StudyRunState.Pending, null));
     }
 
     // Checks the plan before anything runs: every run's config is valid, and every done run
@@ -178,8 +195,9 @@ public static class StudyRunner
 
         int total = plan.Runs.Count;
         int Count(StudyRunState s) => states.Values.Count(v => v.State == s);
-        void Report(string? message) =>
-            options.Progress?.Report(new StudyProgress(Count(StudyRunState.Done), Count(StudyRunState.Failed), total, message));
+        void Report(string? message, PlannedRun? run = null) =>
+            options.Progress?.Report(new StudyProgress(Count(StudyRunState.Done), Count(StudyRunState.Failed), total, message,
+                run?.Id, run is null ? null : states[run.Id].State, run is null ? null : states[run.Id].Error));
 
         SaveManifest("running");
         Report(null);
@@ -198,6 +216,7 @@ public static class StudyRunner
                 var dir = RunDirectory(d, run);
                 if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); // unfinished earlier
                 states[run.Id] = (StudyRunState.Running, null, null);
+                Report(null, run);
                 var clock = Stopwatch.StartNew();
                 try
                 {
@@ -207,11 +226,12 @@ public static class StudyRunner
                         neper: d.RunNeper ? options.Neper?.Invoke() : null,
                         cancellationToken: options.CancellationToken);
                     states[run.Id] = (StudyRunState.Done, null, clock.Elapsed.TotalSeconds);
-                    Report($"{run.Id} done");
+                    Report($"{run.Id} done", run);
                 }
                 catch (OperationCanceledException)
                 {
                     states[run.Id] = (StudyRunState.Pending, null, null);
+                    Report(null, run);
                     throw;
                 }
 #pragma warning disable CA1031 // one failed run must not stop the others; it is recorded
@@ -219,7 +239,7 @@ public static class StudyRunner
 #pragma warning restore CA1031
                 {
                     states[run.Id] = (StudyRunState.Failed, ex.Message, clock.Elapsed.TotalSeconds);
-                    Report($"{run.Id} failed: {ex.Message}");
+                    Report($"{run.Id} failed: {ex.Message}", run);
                 }
                 SaveManifest("running");
             });

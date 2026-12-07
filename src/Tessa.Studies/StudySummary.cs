@@ -40,39 +40,47 @@ public static class StudySummary
     private static double Number(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue(out double d) ? d : double.NaN;
 
-    public static IReadOnlyList<string> Write(StudyPlan plan)
+    // Reads the finished runs of a study and summarizes them per grid point.
+    public static StudyResults Compute(StudyPlan plan)
     {
         var d = plan.Definition;
         var values = new Dictionary<string, double[]>();
+        var states = StudyRunner.States(plan);
         var status = new Dictionary<string, string>();
         foreach (var run in plan.Runs)
         {
-            var dir = StudyRunner.RunDirectory(d, run);
-            var results = Path.Combine(dir, "artifacts", "results.json");
-            if (StudyRunner.StateOf(d, run) != StudyRunState.Done || !File.Exists(results))
+            var (state, _) = states[run.Id];
+            var results = Path.Combine(StudyRunner.RunDirectory(d, run), "artifacts", "results.json");
+            if (state == StudyRunState.Done && File.Exists(results))
             {
-                status[run.Id] = Directory.Exists(dir) ? "incomplete" : "pending";
-                continue;
+                var data = RunData.Load(results, run.Id);
+                var manifest = data.Manifest ?? new JsonObject();
+                values[run.Id] = Metrics.Select(m => m.Value(data, manifest)).ToArray();
+                status[run.Id] = "done";
             }
-            var data = RunData.Load(results, run.Id);
-            var manifest = data.Manifest ?? new JsonObject();
-            values[run.Id] = Metrics.Select(m => m.Value(data, manifest)).ToArray();
-            status[run.Id] = "done";
+            else status[run.Id] = state == StudyRunState.Failed ? "failed"
+                : Directory.Exists(StudyRunner.RunDirectory(d, run)) ? "incomplete" : "pending";
         }
-        // Failed runs recorded by the runner.
-        if (StudyRunner.ReadManifest(d)?["runs"] is JsonArray recorded)
-            foreach (var entry in recorded.OfType<JsonObject>())
-                if (entry["id"]?.GetValue<string>() is { } id && status.TryGetValue(id, out var s) && s != "done" &&
-                    entry["status"]?.GetValue<string>() == "failed")
-                    status[id] = "failed";
+        var summaries = new Dictionary<(int, int), MeanSummary>();
+        foreach (var group in plan.Runs.GroupBy(r => r.Point))
+            for (int m = 0; m < Metrics.Count; m++)
+                summaries[(group.Key, m)] = Statistics.Summarize(group
+                    .Where(r => values.ContainsKey(r.Id))
+                    .Select(r => values[r.Id][m]));
+        return new StudyResults(plan, values, status, summaries);
+    }
 
-        var files = new List<string>
-        {
-            Filesystem.WriteText(Path.Combine(d.Directory, RunsCsv), RunsTable(plan, values, status)),
-            Filesystem.WriteText(Path.Combine(d.Directory, SummaryCsv), SummaryTable(plan, values)),
-            Filesystem.WriteText(Path.Combine(d.Directory, SummaryMd), Markdown(plan, values)),
-        };
-        return files;
+    public static IReadOnlyList<string> Write(StudyPlan plan) => Write(Compute(plan));
+
+    public static IReadOnlyList<string> Write(StudyResults results)
+    {
+        var d = results.Plan.Definition;
+        return
+        [
+            Filesystem.WriteText(Path.Combine(d.Directory, RunsCsv), RunsTable(results)),
+            Filesystem.WriteText(Path.Combine(d.Directory, SummaryCsv), SummaryTable(results)),
+            Filesystem.WriteText(Path.Combine(d.Directory, SummaryMd), Markdown(results)),
+        ];
     }
 
     private static string F(double v) => double.IsNaN(v) ? "" : v.ToString("R", CultureInfo.InvariantCulture);
@@ -84,10 +92,11 @@ public static class StudySummary
     private static IEnumerable<string> GridColumns(StudyDefinition d) => d.Grid.Select(a => ColumnName(a.Key));
 
     // Column names usable in `tessa fit` formulas (model.x → model_x).
-    internal static string ColumnName(string key) => key.Replace('.', '_');
+    public static string ColumnName(string key) => key.Replace('.', '_');
 
-    private static string RunsTable(StudyPlan plan, Dictionary<string, double[]> values, Dictionary<string, string> status)
+    private static string RunsTable(StudyResults results)
     {
+        var (plan, values, status) = (results.Plan, results.Values, results.Status);
         var d = plan.Definition;
         var sb = new StringBuilder();
         sb.AppendJoin(',', ["run", "point", "realization", .. GridColumns(d), "seed", "status", .. Metrics.Select(m => m.Column)])
@@ -106,22 +115,10 @@ public static class StudySummary
 
     private static string Str(int i) => i.ToString(CultureInfo.InvariantCulture);
 
-    // Per grid point and metric, over its done runs.
-    private static Dictionary<(int Point, int Metric), MeanSummary> Summaries(StudyPlan plan, Dictionary<string, double[]> values)
+    private static string SummaryTable(StudyResults results)
     {
-        var result = new Dictionary<(int, int), MeanSummary>();
-        foreach (var group in plan.Runs.GroupBy(r => r.Point))
-            for (int m = 0; m < Metrics.Count; m++)
-                result[(group.Key, m)] = Statistics.Summarize(group
-                    .Where(r => values.ContainsKey(r.Id))
-                    .Select(r => values[r.Id][m]));
-        return result;
-    }
-
-    private static string SummaryTable(StudyPlan plan, Dictionary<string, double[]> values)
-    {
-        var d = plan.Definition;
-        var summaries = Summaries(plan, values);
+        var d = results.Plan.Definition;
+        var summaries = results.Summaries;
         var points = d.Points();
         var sb = new StringBuilder();
         sb.AppendJoin(',', ["point", .. GridColumns(d), "quantity", "n", "mean", "sd", "ci_low", "ci_high"]).Append('\n');
@@ -135,42 +132,29 @@ public static class StudySummary
         return sb.ToString();
     }
 
-    private static string Markdown(StudyPlan plan, Dictionary<string, double[]> values)
+    private static string Markdown(StudyResults results)
     {
+        var plan = results.Plan;
         var d = plan.Definition;
-        var summaries = Summaries(plan, values);
-        var points = d.Points();
-        int done = values.Count;
+        var layout = SummaryLayout.Of(d);
         var sb = new StringBuilder();
         sb.Append("# Study ").Append(d.Name).Append("\n\n");
         sb.Append(CultureInfo.InvariantCulture,
-            $"{done} of {plan.Runs.Count} runs done ({points.Count} grid points × {d.Realizations} realizations, " +
+            $"{results.Values.Count} of {plan.Runs.Count} runs done ({plan.PointCount} grid points × {d.Realizations} realizations, " +
             $"study seed {plan.Seed}). Each cell: mean (SD) over the realizations, then the 95% confidence " +
             $"interval for the mean from Student's t with n − 1 degrees of freedom.\n");
-
-        // Rows: the combinations of all keys but the last; columns: the last key's values. A
-        // single key goes down the rows.
-        var columnAxis = d.Grid.Count >= 2 ? d.Grid[^1] : null;
-        int columns = columnAxis?.Values.Count ?? 1;
-        int rows = points.Count / columns;
-        var rowAxes = columnAxis is null ? d.Grid.ToList() : d.Grid.Take(d.Grid.Count - 1).ToList();
 
         for (int m = 0; m < Metrics.Count; m++)
         {
             var metric = Metrics[m];
             sb.Append("\n## ").Append(metric.Title).Append("\n\n");
-            var header = rowAxes.Count > 0 ? string.Join(", ", rowAxes.Select(a => a.Key)) : "runs";
-            var cols = columnAxis is null ? ["mean (SD), 95% CI"] : columnAxis.Values.Select(v => $"{columnAxis.Key} = {StudyDefinition.Display(v)}").ToList();
-            sb.Append("| ").Append(header).Append(" | ").AppendJoin(" | ", cols).Append(" |\n");
-            sb.Append("|---|").Append(string.Concat(Enumerable.Repeat("---|", cols.Count))).Append('\n');
-            for (int r = 0; r < rows; r++)
+            sb.Append("| ").Append(layout.RowHeader).Append(" | ").AppendJoin(" | ", layout.ColumnLabels).Append(" |\n");
+            sb.Append("|---|").Append(string.Concat(Enumerable.Repeat("---|", layout.Columns))).Append('\n');
+            for (int r = 0; r < layout.Rows; r++)
             {
-                var label = rowAxes.Count > 0
-                    ? string.Join(", ", points[r * columns].Take(rowAxes.Count).Select(StudyDefinition.Display))
-                    : "all";
-                sb.Append("| ").Append(label);
-                for (int c = 0; c < columns; c++)
-                    sb.Append(" | ").Append(Cell(summaries[(r * columns + c, m)], metric.Digits));
+                sb.Append("| ").Append(layout.RowLabels[r]);
+                for (int c = 0; c < layout.Columns; c++)
+                    sb.Append(" | ").Append(Cell(results.Summaries[(layout.Point(r, c), m)], metric.Digits));
                 sb.Append(" |\n");
             }
         }
@@ -183,5 +167,41 @@ public static class StudySummary
         if (s.N == 0) return "–";
         if (s.N == 1) return N(s.Mean) + " (n = 1)";
         return $"{N(s.Mean)} ({N(s.StandardDeviation)})<br>({N(s.Low)}, {N(s.High)})";
+    }
+}
+
+// The finished runs' quantities (by run id), every run's status and the summary per
+// (grid point, metric index).
+public sealed record StudyResults(
+    StudyPlan Plan,
+    IReadOnlyDictionary<string, double[]> Values,
+    IReadOnlyDictionary<string, string> Status,
+    IReadOnlyDictionary<(int Point, int Metric), MeanSummary> Summaries);
+
+// The paper's table layout: the combinations of all grid keys but the last down, the last
+// key's values across (a single key goes down, with one column).
+public sealed record SummaryLayout(
+    string RowHeader, IReadOnlyList<string> RowLabels, IReadOnlyList<string> ColumnLabels, GridAxis? ColumnAxis)
+{
+    public int Rows => RowLabels.Count;
+    public int Columns => ColumnLabels.Count;
+    public int Point(int row, int column) => row * Columns + column;
+
+    public static SummaryLayout Of(StudyDefinition d)
+    {
+        var points = d.Points();
+        var columnAxis = d.Grid.Count >= 2 ? d.Grid[^1] : null;
+        int columns = columnAxis?.Values.Count ?? 1;
+        var rowAxes = columnAxis is null ? d.Grid.ToList() : d.Grid.Take(d.Grid.Count - 1).ToList();
+        var rowLabels = Enumerable.Range(0, points.Count / columns)
+            .Select(r => rowAxes.Count > 0
+                ? string.Join(", ", points[r * columns].Take(rowAxes.Count).Select(StudyDefinition.Display))
+                : "all")
+            .ToList();
+        var columnLabels = columnAxis is null
+            ? ["mean (SD), 95% CI"]
+            : columnAxis.Values.Select(v => $"{columnAxis.Key} = {StudyDefinition.Display(v)}").ToList();
+        return new SummaryLayout(rowAxes.Count > 0 ? string.Join(", ", rowAxes.Select(a => a.Key)) : "runs",
+            rowLabels, columnLabels, columnAxis);
     }
 }

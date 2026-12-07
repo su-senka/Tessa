@@ -6,7 +6,7 @@ namespace Tessa.Desktop.Charts;
 // palette validator: categorical slots 1–2 pass CVD and contrast checks on these surfaces).
 public sealed record ChartTheme(
     Color Surface, Color TextPrimary, Color TextSecondary, Color Grid, Color Axis,
-    Color Series1, Color Series2, Color Reference, Color[] Sequential)
+    Color Series1, Color Series2, Color Reference, Color[] Sequential, Color[] Categorical)
 {
     public static ChartTheme Light { get; } = new(
         Surface: Color.FromHex("#FFFFFF"),
@@ -19,6 +19,11 @@ public sealed record ChartTheme(
         Reference: Color.FromHex("#8E8E93"),
         // Sequential blue 100 → 700: near-zero recedes toward the light surface.
         Sequential: new[] { "#FFFFFF", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b" }
+            .Select(Color.FromHex).ToArray(),
+        // Six categorical slots in fixed order (validated: CVD and normal-vision separation
+        // pass; slots 3–5 are below 3:1 on white, so charts using them carry a legend and a
+        // table of the same numbers).
+        Categorical: new[] { "#2a78d6", "#eb6834", "#00b894", "#f2a600", "#ee7fac", "#008a17" }
             .Select(Color.FromHex).ToArray());
 
     public static ChartTheme Dark { get; } = new(
@@ -32,6 +37,8 @@ public sealed record ChartTheme(
         Reference: Color.FromHex("#8E8E93"),
         // Same blue hue stepped for the dark surface: near-zero recedes toward the surface.
         Sequential: new[] { "#2A2A2D", "#104281", "#184f95", "#1c5cab", "#2a78d6", "#5598e7", "#86b6ef", "#cde2fb" }
+            .Select(Color.FromHex).ToArray(),
+        Categorical: new[] { "#3987e5", "#d95926", "#00a888", "#d28e05", "#e24d8b", "#0aac23" }
             .Select(Color.FromHex).ToArray());
 
     // Recessive chrome: thin axes, light solid grid, secondary-ink labels.

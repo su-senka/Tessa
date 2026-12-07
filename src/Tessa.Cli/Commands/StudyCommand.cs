@@ -99,6 +99,7 @@ internal static class StudyCommand
         private readonly object _lock = new();
         public void Report(StudyProgress p)
         {
+            if (p.State == StudyRunState.Running || (p.RunId is not null && p.Message is null)) return;
             lock (_lock)
                 Console.Error.WriteLine(p.Message is null
                     ? $"[{p.Done}/{p.Total}]"
