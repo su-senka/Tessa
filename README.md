@@ -56,6 +56,7 @@ tessa generate-inputs (--config <path> | --out <dir>) [--seed <n>] [--intensity 
                       [--aspect <a> --axis "x y z"] [--size-correlation <ρ>] [--force]
 tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--kappa k1,k2 --u "x y z;…" --v "x y z;…"]
                           [--moving-average] [--input <orientation file>] [--seed <n>]
+                          [--interaction <θ> --tessellation <path> [--weights w0|w1|w2] [--sweeps <n>]]
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
 tessa geometry <run dir>...
 tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [--no-improve] [--gmsh <path>]
@@ -83,7 +84,9 @@ tessa doctor
   uniformly random or textured (κ, u, v components), optionally averaged over each grain's
   neighbours. With the default seed 42 it reproduces the original's output exactly
   (moving average: to within 1e-14). Without options it uses the config's `kappa`, `us`, `vs`,
-  `use_moving_average` and `neighbor_matrix_path`.
+  `use_moving_average` and `neighbor_matrix_path`. `--interaction θ` samples from the pairwise
+  interaction model of Karafiátová et al. (2023) instead (see
+  [docs/generating-inputs.md](docs/generating-inputs.md#interaction-model)).
 - `export` writes the analysis tables of one or more runs (searched recursively): `runs.csv`
   (incl. the twinned volume fraction `VL_from_results`), `cells.csv`, `lamellae.csv` (positions
   normalised by the Feret length) and `cells_local.csv`. Run metadata comes from `run.json`;
