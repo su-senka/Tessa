@@ -31,6 +31,19 @@ public sealed record RunData(string Name, string ResultsPath, IReadOnlyList<Cell
 
     private double? ConfigValue(string key) => Manifest?["config"]?[key]?.GetValue<double>();
 
+    // Several runs as one: their cells together (for histograms pooled over realizations).
+    public static RunData Pool(string name, IEnumerable<RunData> runs) =>
+        new(name, "", runs.SelectMany(r => r.Cells).ToList(), null);
+
+    // The share of inner grains with exactly k = 1 … kMax lamellae (the paper's p̂_k).
+    public double[] LamellaCountShares(int kMax)
+    {
+        var inner = Cells.Where(c => c.IsInner).ToList();
+        return Enumerable.Range(1, kMax)
+            .Select(k => inner.Count == 0 ? double.NaN : inner.Count(c => c.Lamellae.Count == k) / (double)inner.Count)
+            .ToArray();
+    }
+
     public static RunData Load(string resultsPath, string? name = null)
     {
         var cells = JsonNode.Parse(File.ReadAllText(resultsPath))!.AsArray()
