@@ -1,3 +1,4 @@
+using Tessa.Geometry;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -233,6 +234,11 @@ public static class Pipeline
     // can't be rebuilt faithfully. Returns the geometry summary.
     public static JsonObject RebuildGeometry(string runDirectory) =>
         GeometryStage.Write(LoadGeometry(runDirectory), Path.Combine(runDirectory, "artifacts"));
+
+    // How the lamellae of neighbouring grains meet on their boundaries (BoundaryLamellae),
+    // from the run's rebuilt exact geometry.
+    public static IReadOnlyList<BoundaryLamellae.Contact> BoundaryContacts(string runDirectory) =>
+        BoundaryLamellae.Compute(LoadGeometry(runDirectory).Geometry);
 
     // The exact nested geometry of a finished run, rebuilt as RebuildGeometry describes.
     internal static GeometryStage.Result LoadGeometry(string runDirectory)

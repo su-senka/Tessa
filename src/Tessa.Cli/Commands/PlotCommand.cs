@@ -1,5 +1,6 @@
 using System.Globalization;
 using Tessa.Analysis;
+using Tessa.Crystallography;
 using Tessa.Plotting;
 using Tessa.Runner;
 using Tessa.Studies;
@@ -37,6 +38,8 @@ internal static class PlotCommand
                 "distributions" => Distributions(args[1..], outPrefix, study),
                 "lamellae" => Lamellae(flags, outPrefix, study),
                 "lamella-counts" => LamellaCounts(flags, outPrefix, study),
+                "disorientations" => Disorientations(args[1..], flags, outPrefix, study),
+                "boundaries" => Boundaries(args[1..], outPrefix, study),
                 "grains" => Grains(flags, outPrefix),
                 var other => throw new ArgumentException($"Unknown figure '{other}'. Use distributions, lamellae, lamella-counts or grains."),
             };
@@ -179,6 +182,91 @@ internal static class PlotCommand
         return [Figures.LamellaCounts(panels, xAxis.Key, outPrefix + "-lamella-counts.png")];
     }
 
+    // Neighbour disorientations per panel (inner grains sharing a face, from the run's
+    // neighbour matrix) against random pairs and Mackenzie, and per run the random-labelling
+    // tests (OrientationStatistics) in <prefix>-orientation-tests.csv.
+    private static List<string> Disorientations(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix,
+        StudyArgs? study)
+    {
+        int permutations = ArgParser.GetInt(flags, "--permutations") ?? 999;
+        int seed = ArgParser.GetInt(flags, "--seed") ?? 1;
+        var panels = study is not null
+            ? study.Groups().Select(g => (g.Label, g.Group.Runs.Select(study.Load).ToList())).ToList()
+            : ArgParser.GetAll(args, "--run").Select(spec =>
+            {
+                var run = RunDiscovery.Find([spec]).FirstOrDefault() ?? throw new ArgumentException($"No results.json under {spec}.");
+                return (run.Name, new List<RunData> { run });
+            }).ToList();
+        if (panels.Count == 0) throw new ArgumentException("Give --run <run>... or --study.");
+
+        var matrices = new Dictionary<string, int[,]>(StringComparer.Ordinal);
+        var csv = new System.Text.StringBuilder("panel,run,inner_grains,neighbour_pairs,statistic,observed,null_mean,null_sd,p_value,permutations\n");
+        var figure = new List<(string, double[], double[])>();
+        foreach (var (label, runs) in panels)
+        {
+            var neighbors = new List<double>();
+            var randomPairs = new List<double>();
+            foreach (var run in runs)
+            {
+                var mPath = run.Manifest?["config"]?["neighbor_matrix_path"]?.GetValue<string>()
+                            ?? throw new ArgumentException($"{run.Name}: run.json names no neighbor_matrix_path.");
+                if (!matrices.TryGetValue(mPath, out var m))
+                    matrices[mPath] = m = OrientationSampling.ReadNeighborMatrix(mPath);
+                var inner = run.Cells.Where(c => c.IsInner && c.Orientation.Count == 3).ToList();
+                var g = inner.Select(c => CubicDisorientation.Matrix(c.Orientation)).ToList();
+                var pairs = new List<(int, int)>();
+                for (int i = 0; i < inner.Count; i++)
+                    for (int j = i + 1; j < inner.Count; j++)
+                        if (m[inner[i].Cid - 1, inner[j].Cid - 1] != 0) pairs.Add((i, j));
+                neighbors.AddRange(OrientationStatistics.PairAngles(g, pairs).Select(a => a * 180 / Math.PI));
+                randomPairs.AddRange(OrientationStatistics.RandomPairAngles(g, 20 * Math.Max(pairs.Count, 1), seed).Select(a => a * 180 / Math.PI));
+                foreach (var t in OrientationStatistics.RandomLabelling(g, pairs, permutations, seed))
+                    csv.Append(CultureInfo.InvariantCulture,
+                        $"\"{label}\",{run.Name},{inner.Count},{pairs.Count},\"{t.Statistic}\",{t.Observed:R},{t.NullMean:R},{t.NullSd:R},{t.PValue:R},{t.Permutations}\n");
+            }
+            figure.Add((label, neighbors.ToArray(), randomPairs.ToArray()));
+        }
+        var mackenzie = CubicDisorientation.MackenzieSample(200_000, seed).Select(a => a * 180 / Math.PI).ToArray();
+        var csvPath = outPrefix + "-orientation-tests.csv";
+        File.WriteAllText(csvPath, csv.ToString());
+        return [Figures.Disorientations(figure, mackenzie, outPrefix + "-disorientations.png"), csvPath];
+    }
+
+    // Lamellae across grain boundaries from each run's rebuilt exact geometry
+    // (Tessa.Geometry.BoundaryLamellae): figure per panel, and per run <prefix>-boundaries.csv.
+    private static List<string> Boundaries(string[] args, string outPrefix, StudyArgs? study)
+    {
+        var panels = study is not null
+            ? study.Groups().Select(g => (g.Label, g.Group.Runs.Select(r => (r.Id, StudyRunner.RunDirectory(study.Plan.Definition, r))).ToList())).ToList()
+            : ArgParser.GetAll(args, "--run").Select(path => (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
+                new List<(string, string)> { (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path) })).ToList();
+        if (panels.Count == 0) throw new ArgumentException("Give --run <run dir>... or --study.");
+
+        var csv = new System.Text.StringBuilder(
+            "panel,run,boundaries,twinned_pairs,pairs_with_overlap,pooled_overlap,mean_trace_angle_deg,boundary_area,lamella_on_both_sides_area\n");
+        var figure = new List<(string, double[], double[], double[], double)>();
+        foreach (var (label, runs) in panels)
+        {
+            var all = new List<Tessa.Geometry.BoundaryLamellae.Contact>();
+            foreach (var (id, dir) in runs)
+            {
+                var contacts = Pipeline.BoundaryContacts(dir);
+                all.AddRange(contacts);
+                var twinned = contacts.Where(c => double.IsFinite(c.TraceAngle)).ToList();
+                double meanAngle = twinned.Sum(c => c.Area) is var w && w > 0 ? twinned.Sum(c => c.TraceAngle * c.Area) / w : double.NaN;
+                csv.Append(CultureInfo.InvariantCulture,
+                    $"\"{label}\",{id},{contacts.Count},{twinned.Count},{contacts.Count(c => double.IsFinite(c.Overlap))},{Tessa.Geometry.BoundaryLamellae.PooledOverlap(contacts):R},{meanAngle:R},{contacts.Sum(c => c.Area):R},{contacts.Sum(c => c.Both):R}\n");
+            }
+            var t = all.Where(c => double.IsFinite(c.TraceAngle)).ToList();
+            figure.Add((label, t.Select(c => c.TraceAngle).ToArray(), t.Select(c => c.Area).ToArray(),
+                all.Where(c => double.IsFinite(c.Overlap)).Select(c => Math.Log2(Math.Max(c.Overlap, 1.0 / 16))).ToArray(),
+                Tessa.Geometry.BoundaryLamellae.PooledOverlap(all)));
+        }
+        var csvPath = outPrefix + "-boundaries.csv";
+        File.WriteAllText(csvPath, csv.ToString());
+        return [Figures.BoundaryLamellae(figure, outPrefix + "-boundaries.png"), csvPath];
+    }
+
     private static List<string> Grains(IReadOnlyDictionary<string, string?> flags, string outPrefix)
     {
         var tessellation = ArgParser.GetString(flags, "--tessellation") ?? throw new ArgumentException("--tessellation is required.");
@@ -231,6 +319,11 @@ internal static class PlotCommand
         Console.WriteLine("  lamella-counts --study <s> --x <key> [--k-max <n>]");
         Console.WriteLine("                                          Share of inner grains with 1, 2, … lamellae against a");
         Console.WriteLine("                                          grid key, mean and 95% CI over the realizations.");
+        Console.WriteLine("  disorientations --run <run>... [--permutations <n>] [--seed <n>]");
+        Console.WriteLine("                                          Neighbour disorientations vs random pairs and Mackenzie;");
+        Console.WriteLine("                                          random-labelling tests per run (orientation-tests.csv).");
+        Console.WriteLine("  boundaries --run <run>...               Lamellae across grain boundaries (exact geometry): trace");
+        Console.WriteLine("                                          angles and overlap on shared faces; boundaries.csv per run.");
         Console.WriteLine("  grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>]");
         Console.WriteLine("                                          Neighbour counts and volumes of the inner grains.");
         Console.WriteLine();

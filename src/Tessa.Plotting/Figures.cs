@@ -123,6 +123,122 @@ public static class Figures
         return SaveColumns([qq, rf], path, 1200, 500);
     }
 
+    // Lamellae across grain boundaries, one row per group: left, the angle between the two
+    // twin planes' traces on the shared face (pairs of twinned grains, weighted by face area)
+    // with the uniform distribution of independent isotropic planes; right, per pair the
+    // overlap ratio (log₂; 0 = lamellae meet as often as independent covering gives; pairs whose
+    // lamellae don't meet at all are drawn at −4).
+    public static string BoundaryLamellae(
+        IReadOnlyList<(string Label, double[] Angles, double[] AngleWeights, double[] Log2Overlap, double Pooled)> panels,
+        string path)
+    {
+        var palette = new ScottPlot.Palettes.Category10();
+        var plots = new List<Plot>();
+        foreach (var (label, angles, weights, overlap, pooled) in panels)
+        {
+            const int bins = 18;
+            double width = 90.0 / bins, total = weights.Sum();
+            var density = new double[bins];
+            for (int i = 0; i < angles.Length; i++)
+                density[Math.Clamp((int)(angles[i] / width), 0, bins - 1)] += weights[i];
+            var left = new Plot();
+            var bars = left.Add.Bars(Enumerable.Range(0, bins).Select(i => (i + 0.5) * width).ToArray(),
+                density.Select(d => total > 0 ? d / (total * width) : 0).ToArray());
+            foreach (var b in bars.Bars) { b.Size = width * 0.9; b.FillColor = palette.GetColor(0).WithAlpha(0.5); b.LineWidth = 0; }
+            bars.LegendText = $"twinned neighbours ({angles.Length} pairs, area-weighted)";
+            var uniform = left.Add.HorizontalLine(1.0 / 90, 1.5f, Colors.Black, LinePattern.Dashed);
+            uniform.LegendText = "independent isotropic planes";
+            left.Title(label, 14);
+            left.XLabel("Angle between twin-plane traces (°)", 13);
+            left.YLabel("Density (1/°)", 13);
+            left.Axes.Margins(bottom: 0);
+            left.Axes.SetLimitsX(0, 90);
+            left.ShowLegend(Alignment.UpperLeft);
+
+            var right = new Plot();
+            var finite = overlap.Where(double.IsFinite).ToArray();
+            if (finite.Length > 0)
+            {
+                var h = Histogram.Compute(finite, 30, -4, 4, density: true);
+                AddHistogram(right, h, palette.GetColor(1).WithAlpha(0.8));
+            }
+            var zero = right.Add.VerticalLine(0, 1.5f, Colors.Black, LinePattern.Dashed);
+            zero.LegendText = "independent covering";
+            right.Title(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{label}: pooled overlap {pooled:F3} ({finite.Length} pairs)"), 14);
+            right.XLabel("log₂ overlap ratio on the shared face", 13);
+            right.YLabel("Density", 13);
+            right.Axes.SetLimitsX(-4, 4);
+            right.HideLegend();
+            plots.Add(left);
+            plots.Add(right);
+        }
+        return SaveGrid(plots, 2, path, 1300, 380 * panels.Count);
+    }
+
+    // Disorientation angles (degrees) between neighbouring grains as a density histogram,
+    // with the same grains' random pairs (the texture's uncorrelated distribution) and
+    // Mackenzie's distribution for uniform orientations as outlines; one panel per group.
+    public static string Disorientations(
+        IReadOnlyList<(string Label, double[] Neighbors, double[] RandomPairs)> panels, double[] mackenzie, string path)
+    {
+        const double lo = 0, hi = 65;
+        const int bins = 26;
+        double width = (hi - lo) / bins;
+        double[] Density(double[] v)
+        {
+            var counts = new double[bins];
+            foreach (var x in v)
+            {
+                int b = (int)Math.Floor((x - lo) / width);
+                if (b >= 0 && b < bins) counts[b]++;
+            }
+            return counts.Select(c => v.Length == 0 ? 0 : c / (v.Length * width)).ToArray();
+        }
+        (double[] X, double[] Y) Steps(double[] density)
+        {
+            var xs = new List<double>(); var ys = new List<double>();
+            for (int i = 0; i < bins; i++)
+            {
+                xs.Add(lo + i * width); ys.Add(density[i]);
+                xs.Add(lo + (i + 1) * width); ys.Add(density[i]);
+            }
+            return (xs.ToArray(), ys.ToArray());
+        }
+        var palette = new ScottPlot.Palettes.Category10();
+        var centers = Enumerable.Range(0, bins).Select(i => lo + (i + 0.5) * width).ToArray();
+        var mk = Steps(Density(mackenzie));
+        var plots = panels.Select((panel, index) =>
+        {
+            var plot = new Plot();
+            var bars = plot.Add.Bars(centers, Density(panel.Neighbors));
+            foreach (var b in bars.Bars)
+            {
+                b.Size = width * 0.9;
+                b.FillColor = palette.GetColor(0).WithAlpha(0.45);
+                b.LineWidth = 0;
+            }
+            bars.LegendText = $"neighbouring grains ({panel.Neighbors.Length} pairs)";
+            var random = Steps(Density(panel.RandomPairs));
+            var r = plot.Add.ScatterLine(random.X, random.Y, palette.GetColor(1));
+            r.LineWidth = 2;
+            r.LegendText = "random pairs of the same grains";
+            var m = plot.Add.ScatterLine(mk.X, mk.Y, Colors.Black);
+            m.LineWidth = 1.5f;
+            m.LinePattern = LinePattern.Dashed;
+            m.LegendText = "Mackenzie (uniform)";
+            plot.Title(panel.Label, 15);
+            plot.YLabel("Density (1/°)", 15);
+            plot.XLabel("Disorientation angle (°)", 15);
+            plot.Axes.Margins(bottom: 0);
+            plot.Axes.SetLimitsX(lo, hi);
+            if (index == 0) plot.ShowLegend(Alignment.UpperLeft);
+            else plot.HideLegend();
+            return plot;
+        }).ToList();
+        return SaveRows(plots, path, 800, 340 * plots.Count);
+    }
+
     // Fig. 7 of the paper: the share of inner grains with k = 1 … k_max lamellae against a
     // swept parameter, one panel per group; per x the mean over the realizations with its
     // 95% t interval. Line styles as the paper's (k = 1 solid, 2 dashed, 3 dotted where the
@@ -319,6 +435,10 @@ public static class Figures
 
     private static string SaveRows(IReadOnlyList<Plot> plots, string path, int width, int height) =>
         SaveMultiplot(plots, new ScottPlot.MultiplotLayouts.Rows(), path, width, height);
+
+    // Row by row, `columns` plots per row.
+    private static string SaveGrid(IReadOnlyList<Plot> plots, int columns, string path, int width, int height) =>
+        SaveMultiplot(plots, new ScottPlot.MultiplotLayouts.Grid((plots.Count + columns - 1) / columns, columns), path, width, height);
 
     private static string SaveColumns(IReadOnlyList<Plot> plots, string path, int width, int height) =>
         SaveMultiplot(plots, new ScottPlot.MultiplotLayouts.Columns(), path, width, height);

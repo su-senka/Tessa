@@ -128,6 +128,8 @@ realizations of each panel:
 tessa plot distributions --study S --where eps=0.1 --by kappa --out fig      # Figs. 5 and 6
 tessa plot lamella-counts --study S --by kappa --x eps --out fig            # Fig. 7
 tessa plot lamellae --study S --where kappa=0 --where eps=0.2 --out fig     # Fig. 8
+tessa plot disorientations --study S --where eps=0.1 --by kappa --out fig   # orientation statistics
+tessa plot boundaries --study S --where eps=0.2 --by kappa --out fig        # lamellae across boundaries
 ```
 
 `--where key=value` keeps runs with that grid value (repeatable; grid keys or their short
@@ -136,3 +138,39 @@ names), `--by key` makes one panel per value, `--labels` renames the panels.
 mean over the realizations with its 95% t interval. Each figure also gets
 `<prefix>-<figure>-provenance.json`: the command, the Tessa version, the SHA-256 of
 study.json and study_manifest.json, and of every used run's run.json and results.json.
+
+### Orientation statistics
+
+`disorientations` compares the disorientation angles between neighbouring inner grains
+(sharing a face in the run's neighbour matrix) with random pairs of the same grains — the
+misorientation distribution the texture alone gives — and with Mackenzie's distribution
+for uniform orientations (Monte Carlo, 200 000 pairs). The disorientation is the smallest
+rotation angle over the 24 rotations of the cube (`CubicDisorientation`; at most 62.8°).
+
+Per run, `<prefix>-orientation-tests.csv` holds a random-labelling test of independent
+marking: the mean neighbour disorientation, and the mean of the inner product
+inn(g₁, g₂) = Σᵢⱼ (G₁ᵢ·G₂ⱼ)⁴ − 9/5 of Karafiátová et al. (Spatial Statistics 55, 2023),
+compared with their values after random permutations of the orientations among the inner
+grains (`--permutations`, default 999); two-sided p = 2 (1 + smaller tail count) / (1 + n).
+On the paper's tessellation, 200 samples of i.i.d. orientations (κ = 0 and 20) gave
+p < 0.05 in 2.5 % and 1 % of the samples (the test is slightly conservative), and
+moving-average marking was detected in every sample.
+
+### Lamellae across grain boundaries
+
+`boundaries` rebuilds each run's exact geometry, where every grain-boundary face is split
+along both grains' layers (`Tessa.Geometry.BoundaryLamellae`). For each pair of grains
+sharing a boundary inside the cube it measures the shared area |F|, the area that is lamella
+on each side (A, B) and on both sides (A∩B), and
+
+- the overlap ratio (A∩B)·|F| / (A·B): 1 when the two grains' lamellae cover the face
+  independently of each other, above 1 when lamellae continue across the boundary more
+  often, below 1 when they avoid each other;
+- the angle between the two twin planes' traces on the face (0–90°); for independent
+  isotropic planes it is uniform.
+
+The figure shows the trace angles (pairs of twinned grains, weighted by face area) and the
+overlap ratios per panel; `<prefix>-boundaries.csv` gives per run the number of pairs, the
+pooled (area-weighted) overlap Σ A∩B / Σ (A·B/|F|) and the mean trace angle. Tessa places
+lamellae independently per grain, so these statistics are the baseline for a
+neighbour-aware lamella model.
