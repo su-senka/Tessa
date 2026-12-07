@@ -6,6 +6,7 @@ using Tessa.Analysis;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Views;
 
@@ -42,7 +43,7 @@ public partial class GrainStructureView : UserControl
         var diameters = grains.InnerCells.Select(i => all[i]).ToList();
         if (diameters.Count == 0) return;
 
-        PreviewHost.Children.Add(ChartCard.Create("Grain size", "Volume-equivalent diameter of the inner grains", plot =>
+        PreviewHost.Children.Add(ChartCard.Create(L.T("Grain size"), L.T("Volume-equivalent diameter of the inner grains"), plot =>
         {
             theme.Apply(plot);
             double max = diameters.Max();
@@ -55,21 +56,21 @@ public partial class GrainStructureView : UserControl
                 FillColor = theme.Series1,
                 LineWidth = 0,
             }).ToList());
-            plot.XLabel("Diameter (cube edge = 1)");
-            plot.YLabel("Grains");
+            plot.XLabel(L.T("Diameter (cube edge = 1)"));
+            plot.YLabel(L.T("Grains"));
             plot.Axes.Margins(bottom: 0);
             return new ChartContent(p =>
             {
                 if (p.X < 0 || p.X > max) return null;
                 int i = Math.Min(Bins - 1, (int)(p.X / max * Bins));
-                return $"{h.Edges[i]:0.000}–{h.Edges[i + 1]:0.000}: {h.Counts[i]:0} grains";
+                return L.P((long)h.Counts[i], "{0:0.000}–{1:0.000}: {2:0} grain|{0:0.000}–{1:0.000}: {2:0} grains", h.Edges[i], h.Edges[i + 1], h.Counts[i]);
             }, []);
         }, 240));
     }
 
     private async void OnChooseFolder(object? sender, RoutedEventArgs e)
     {
-        if (Vm is { } vm && Dialogs is { } d && await d.PickFolderAsync("Folder for Generated Inputs") is { } path)
+        if (Vm is { } vm && Dialogs is { } d && await d.PickFolderAsync(L.T("Folder for Generated Inputs")) is { } path)
             vm.OutputFolder = path;
     }
 

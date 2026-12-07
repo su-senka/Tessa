@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Desktop.Localization"
              x:Class="Tessa.Desktop.Views.NewRunView"
              x:DataType="vm:NewRunViewModel">
   <ScrollViewer>
@@ -12,11 +13,11 @@
           <TextBlock Classes="title2" Text="{Binding Editor.DisplayName}" />
           <TextBlock Classes="callout secondary" Text="{Binding Editor.FilePath}" TextTrimming="CharacterEllipsis"
                      IsVisible="{Binding Editor.HasFile}" />
-          <TextBlock Classes="callout secondary" Text="Not saved — loaded from a run or edited." IsVisible="{Binding !Editor.HasFile}" />
+          <TextBlock Classes="callout secondary" Text="{l:T 'Not saved — loaded from a run or edited.'}" IsVisible="{Binding !Editor.HasFile}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="Open…" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenConfigCommand}" />
-          <Button Content="Save As…" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SaveConfigAsCommand}" />
+          <Button Content="{l:T 'Open…'}" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenConfigCommand}" />
+          <Button Content="{l:T 'Save As…'}" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SaveConfigAsCommand}" />
         </StackPanel>
       </Grid>
 
@@ -25,7 +26,7 @@
           <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}" Width="14" Height="14"
                     VerticalAlignment="Top" Margin="0,2,8,0" />
           <StackPanel Grid.Column="1" Spacing="3">
-            <TextBlock FontWeight="SemiBold" Text="Fix the highlighted settings to run." />
+            <TextBlock FontWeight="SemiBold" Text="{l:T 'Fix the highlighted settings to run.'}" />
             <ItemsControl ItemsSource="{Binding Editor.GeneralErrors}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
@@ -72,7 +73,7 @@
                               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsPath}">
                                 <TextBox Width="300" Classes.invalid="{Binding HasError}" Text="{Binding Text}"
                                          AutomationProperties.Name="{Binding Label}" />
-                                <Button Content="Choose…"
+                                <Button Content="{l:T 'Choose…'}"
                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BrowseFieldCommand}"
                                         CommandParameter="{Binding}" />
                               </StackPanel>
@@ -115,17 +116,17 @@
       </ItemsControl>
 
       <StackPanel Spacing="6" Margin="0,12,0,0">
-        <TextBlock Classes="headline" Text="Tessellation" Margin="4,0" />
+        <TextBlock Classes="headline" Text="{l:T 'Tessellation'}" Margin="4,0" />
         <Border Classes="group">
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="1">
-                <TextBlock Text="Run Neper" />
+                <TextBlock Text="{l:T 'Run Neper'}" />
                 <TextBlock Classes="subheadline secondary" TextWrapping="Wrap"
-                           Text="Builds small.tess and 2scale.tess. When off, only Neper's input files are written." />
+                           Text="{l:T 'Builds small.tess and 2scale.tess. When off, only Neper’s input files are written.'}" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding RunNeper}" OnContent="" OffContent=""
-                            AutomationProperties.Name="Run Neper" VerticalAlignment="Center" />
+                            AutomationProperties.Name="{l:T 'Run Neper'}" VerticalAlignment="Center" />
             </Grid>
           </Border>
         </Border>

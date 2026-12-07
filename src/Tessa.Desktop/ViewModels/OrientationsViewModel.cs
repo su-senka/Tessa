@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Tessa.Config;
 using Tessa.Infra;
 using Tessa.Texture;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -19,8 +20,8 @@ public sealed partial class TextureComponentRow : ObservableObject
 // averaged over grain neighbours.
 public sealed partial class OrientationsViewModel : ObservableObject, IPage
 {
-    public string Title => "Orientation Sampling";
-    public string? Subtitle => "One orientation per grain, written as Bunge Euler angles";
+    public string Title => L.T("Orientation Sampling");
+    public string? Subtitle => L.T("One orientation per grain, written as Bunge Euler angles");
 
     public ObservableCollection<TextureComponentRow> Components { get; } = [new()];
 
@@ -36,11 +37,11 @@ public sealed partial class OrientationsViewModel : ObservableObject, IPage
 
     public object? Inspector => new InfoSection[]
     {
-        new("About", [
-            new InfoRow("Method", "Rejection sampling with exp(Σ κ·tilt(g, v, u))"),
-            new InfoRow("Reproducibility", "NumPy-compatible random stream; seed 42 reproduces the original osamp.py"),
+        new(L.T("About"), [
+            new InfoRow(L.T("Method"), L.T("Rejection sampling with exp(Σ κ·tilt(g, v, u))")),
+            new InfoRow(L.T("Reproducibility"), L.T("NumPy-compatible random stream; seed 42 reproduces the original osamp.py")),
         ]),
-        new("Command", [new InfoRow("tessa", CommandLine)]),
+        new(L.T("Command"), [new InfoRow("tessa", CommandLine)]),
     };
 
     public string CommandLine
@@ -94,10 +95,10 @@ public sealed partial class OrientationsViewModel : ObservableObject, IPage
         Status = null;
         try
         {
-            if (NeighborsPath.Length == 0) throw new ArgumentException("Choose the neighbour matrix (it sets the number of grains).");
-            if (OutputPath.Length == 0) throw new ArgumentException("Choose where to save the orientations.");
+            if (NeighborsPath.Length == 0) throw new ArgumentException(L.T("Choose the neighbour matrix (it sets the number of grains)."));
+            if (OutputPath.Length == 0) throw new ArgumentException(L.T("Choose where to save the orientations."));
             if (!uint.TryParse(Seed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed))
-                throw new ArgumentException("The seed must be a non-negative integer.");
+                throw new ArgumentException(L.T("The seed must be a non-negative integer."));
 
             var components = TextureComponents.Parse(Components);
             var request = new SamplingRequest
@@ -113,7 +114,7 @@ public sealed partial class OrientationsViewModel : ObservableObject, IPage
             var sample = await Task.Run(() => OrientationSampling.Run(request));
             Filesystem.WriteText(OutputPath, OrientationSampling.Format(sample));
             Sample = sample;
-            Status = $"Wrote {sample.Count} orientations to {Path.GetFileName(OutputPath)}.";
+            Status = L.P(sample.Count, "Wrote {0} orientation to {1}.|Wrote {0} orientations to {1}.", sample.Count, Path.GetFileName(OutputPath));
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or IOException or InvalidOperationException)
         {

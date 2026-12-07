@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Services;
 
@@ -17,7 +18,7 @@ public static partial class PlatformUi
     public static bool IsMac => OverrideIsMac ?? OperatingSystem.IsMacOS();
 
     public static string FileManager =>
-        IsMac ? "Finder" : OperatingSystem.IsWindows() ? "Explorer" : "the file manager";
+        IsMac ? "Finder" : OperatingSystem.IsWindows() ? "Explorer" : L.T("the file manager");
 
     // ⌘R → Ctrl+R, ⇧⌘E → Ctrl+Shift+E, ⌥⌘I → Ctrl+Alt+I; ⌃⌘S → Ctrl+Alt+S (Ctrl+Shift+S is
     // Save As); ⌃⌘F (full screen) → F11.

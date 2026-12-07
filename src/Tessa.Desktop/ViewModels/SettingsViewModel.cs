@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Tessa.Desktop.Localization;
 using Tessa.Desktop.Services;
 using Tessa.Neper;
 using Tessa.Voronoi;
@@ -12,7 +13,7 @@ public enum SettingsPane { General, Tools }
 public sealed record ToolCheck(string Name, bool Ok, string Detail)
 {
     public string IconKey => Ok ? "IconCheck" : "IconWarning";
-    public string Status => Ok ? "Available" : "Not available";
+    public string Status => Ok ? L.T("Available") : L.T("Not available");
 }
 
 public sealed partial class SettingsViewModel : ObservableObject
@@ -31,6 +32,31 @@ public sealed partial class SettingsViewModel : ObservableObject
         RefreshChecks();
     }
 
+    // Language: each name in its own language; System says which one it resolves to.
+    public sealed record LanguageOption(AppLanguage Value, string Name);
+
+    public IReadOnlyList<LanguageOption> Languages { get; } =
+    [
+        new(AppLanguage.System, L.F("System ({0})", L.SystemLanguage() == "cs" ? "Čeština" : "English")),
+        new(AppLanguage.English, "English"),
+        new(AppLanguage.Czech, "Čeština"),
+    ];
+
+    public LanguageOption SelectedLanguage
+    {
+        get => Languages.First(l => l.Value == _store.Current.Language);
+        set
+        {
+            if (value is null || value.Value == _store.Current.Language) return;
+            _store.Update(s => s with { Language = value.Value });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LanguageNeedsRestart));
+        }
+    }
+
+    // The language is applied at startup.
+    public bool LanguageNeedsRestart => L.Resolve(_store.Current.Language) != L.Language;
+
     public ObservableCollection<string> ResultFolders { get; } = [];
     public ObservableCollection<ToolCheck> Checks { get; } = [];
 
@@ -38,7 +64,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string? _selectedFolder;
     [ObservableProperty] private string _neperPath;
 
-    public string WindowTitle => Pane == SettingsPane.General ? "General" : "Tools";
+    public string WindowTitle => Pane == SettingsPane.General ? L.T("General") : L.T("Tools");
 
     partial void OnPaneChanged(SettingsPane value) => s_lastPane = value;
 
@@ -52,7 +78,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task AddFolderAsync()
     {
         if (_main.Dialogs is null) return;
-        var folder = await _main.Dialogs.PickFolderAsync("Add Results Folder");
+        var folder = await _main.Dialogs.PickFolderAsync(L.T("Add Results Folder"));
         if (folder is null) return;
         _store.AddResultFolder(folder);
         if (!ResultFolders.Contains(Path.GetFullPath(folder))) ResultFolders.Add(Path.GetFullPath(folder));
@@ -72,7 +98,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task BrowseNeperAsync()
     {
         if (_main.Dialogs is null) return;
-        if (await _main.Dialogs.OpenFileAsync("Choose the Neper executable") is { } path) NeperPath = path;
+        if (await _main.Dialogs.OpenFileAsync(L.T("Choose the Neper executable")) is { } path) NeperPath = path;
     }
 
     [RelayCommand]
@@ -81,11 +107,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         Checks.Clear();
         try
         {
-            Checks.Add(new ToolCheck("voro++ library", true, $"libtessa_voro, ABI version {FeretGeometry.EnsureNativeLibrary()}"));
+            Checks.Add(new ToolCheck(L.T("voro++ library"), true, L.F("libtessa_voro, ABI version {0}", FeretGeometry.EnsureNativeLibrary())));
         }
         catch (GeometryException ex)
         {
-            Checks.Add(new ToolCheck("voro++ library", false, ex.Message));
+            Checks.Add(new ToolCheck(L.T("voro++ library"), false, ex.Message));
         }
 
         var neper = _store.Current.NeperPath is { Length: > 0 } p
@@ -93,6 +119,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             : NeperExecutable.Discover();
         Checks.Add(neper is not null
             ? new ToolCheck("Neper", true, neper)
-            : new ToolCheck("Neper", false, "Not found. Install Neper or choose its executable below; without it, runs write Neper's input files only."));
+            : new ToolCheck("Neper", false, L.T("Not found. Install Neper or choose its executable below; without it, runs write Neper's input files only.")));
     }
 }

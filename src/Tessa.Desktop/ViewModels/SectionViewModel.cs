@@ -10,6 +10,7 @@ using Tessa.Desktop.Rendering;
 using Tessa.Geometry;
 using Tessa.Meshing;
 using Vector3 = System.Numerics.Vector3;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -96,18 +97,18 @@ public sealed partial class SectionViewModel : ObservableObject
     public bool Is2D => _tess?.Dimension == 2;
     public bool Is3DGeometry => !Is2D;
     public bool IsMultiscale => !IsRun && _tess?.ScaleIds is not null;
-    public string GrainLabel => IsRun ? "Grain" : "Cell";
-    public string SelectedTitle => IsRun ? "Selected grain" : "Selected cell";
-    public string SelectedOnlyLabel => IsRun ? "Only the selected grain" : "Only the selected cell";
-    public string ExplodeLabel => IsRun ? "Explode grains and lamellae" : "Explode cells";
-    public string PositionLabel => IsRun ? "Position through the cube" : "Position through the domain";
+    public string GrainLabel => IsRun ? L.T("Grain") : L.T("Cell");
+    public string SelectedTitle => IsRun ? L.T("Selected grain") : L.T("Selected cell");
+    public string SelectedOnlyLabel => IsRun ? L.T("Only the selected grain") : L.T("Only the selected cell");
+    public string ExplodeLabel => IsRun ? L.T("Explode grains and lamellae") : L.T("Explode cells");
+    public string PositionLabel => IsRun ? L.T("Position through the cube") : L.T("Position through the domain");
 
     // Orientation colours need orientations (runs always have them).
     [ObservableProperty] private bool _hasOrientations = true;
 
     // The IPF colours use cubic symmetry; a file of another symmetry says so.
     public string? SymmetryNote => !IsRun && HasOrientations && _tess?.CrystalSymmetry is { } sym && sym != "cubic"
-        ? $"The colours use cubic symmetry; the file's crystal symmetry is {sym}."
+        ? L.F("The colours use cubic symmetry; the file's crystal symmetry is {0}.", sym)
         : null;
     public bool HasSymmetryNote => SymmetryNote is not null && ShowsIpfReference;
 
@@ -160,14 +161,14 @@ public sealed partial class SectionViewModel : ObservableObject
 
     // Mesh options (quality colouring, worst elements) apply to the mesh in 3D.
     public bool ShowsMeshOptions => Is3D && ShowMesh && _mesh is not null;
-    public string WorstText => Invariant($"Only elements below {WorstThreshold:0}° (whole cube)");
+    public string WorstText => L.F("Only elements below {0:0}° (whole cube)", WorstThreshold);
 
     public bool Is3D => Mode == SectionMode.ThreeD;
     public bool ShowsSection => HasGeometry && !Is3D;
     public bool Shows3D => HasGeometry && Is3D;
-    public string MeshCaption => IsLoadingMesh ? "Loading the mesh…"
-        : HasMesh ? "The elements of 2scale.inp with a centroid on the near side, with their edges."
-        : "No mesh yet: run tessa mesh on this run.";
+    public string MeshCaption => IsLoadingMesh ? L.T("Loading the mesh…")
+        : HasMesh ? L.T("The elements of 2scale.inp with a centroid on the near side, with their edges.")
+        : L.T("No mesh yet: run tessa mesh on this run.");
 
     public bool IsOblique => Axis == SectionAxis.Oblique;
     public double PropensityMinimum => _minPropensity;
@@ -194,14 +195,14 @@ public sealed partial class SectionViewModel : ObservableObject
 
     public string LegendTitle => Coloring switch
     {
-        SectionColoring.Propensity => "Twinning propensity",
-        SectionColoring.FractionError => "Twin fraction in the cube vs target",
-        SectionColoring.ElementQuality => "Smallest dihedral angle of the element",
-        SectionColoring.Phase => "Phase",
+        SectionColoring.Propensity => L.T("Twinning propensity"),
+        SectionColoring.FractionError => L.T("Twin fraction in the cube vs target"),
+        SectionColoring.ElementQuality => L.T("Smallest dihedral angle of the element"),
+        SectionColoring.Phase => L.T("Phase"),
         SectionColoring.Orientation => IpfReference switch
         {
-            IpfReference.SectionNormal => "Orientation (IPF, section normal)",
-            _ => $"Orientation (IPF {IpfReference})",
+            IpfReference.SectionNormal => L.T("Orientation (IPF, section normal)"),
+            _ => L.F("Orientation (IPF {0})", IpfReference),
         },
         _ => "",
     };
@@ -225,7 +226,7 @@ public sealed partial class SectionViewModel : ObservableObject
             if (Is3D && HoveredTag >= 0 && _mesh is { } mesh && HoveredTag < mesh.ElementIds.Length)
             {
                 int cell = mesh.SubCells[HoveredTag];
-                string element = Invariant($"Element {mesh.ElementIds[HoveredTag]} · smallest dihedral {mesh.MinDihedralDegrees[HoveredTag]:0.0}°");
+                string element = L.F("Element {0} · smallest dihedral {1:0.0}°", mesh.ElementIds[HoveredTag], mesh.MinDihedralDegrees[HoveredTag]);
                 return cell >= 0 && cell < _subCells.Length
                     ? element + " · " + Describe(_subCells[cell].Cid, _subCells[cell].Layer, _subCells[cell].IsLamella)
                     : element;
@@ -233,17 +234,19 @@ public sealed partial class SectionViewModel : ObservableObject
             if (Is3D)
                 return HoveredItem >= 0 && HoveredItem < _subCells.Length
                     ? Describe(_subCells[HoveredItem].Cid, _subCells[HoveredItem].Layer, _subCells[HoveredItem].IsLamella)
-                    : "Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset";
+                    : L.T("Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset");
             return Hovered is { } s
                 ? Describe(s.Cid, s.Layer, s.IsLamella)
-                : Invariant($"{Shapes.Count} {(IsRun ? "sub-cells" : "cells")} in the {(Is2D ? "tessellation" : "section")}");
+                : IsRun ? L.P(Shapes.Count, "{0} sub-cell in the section|{0} sub-cells in the section")
+                : Is2D ? L.P(Shapes.Count, "{0} cell in the tessellation|{0} cells in the tessellation")
+                : L.P(Shapes.Count, "{0} cell in the section|{0} cells in the section");
         }
     }
 
     private string Describe(int cid, int layer, bool lamella) => !IsRun
-        ? Invariant($"Cell {cid}") + (_cellIndex.TryGetValue(cid, out int i) && _subCells[i].Parent > 0 ? Invariant($" · in cell {_subCells[i].Parent} of the first scale") : "")
-        : Invariant($"Grain {cid} · layer {layer} · {(lamella ? "lamella" : "matrix")}") +
-        (_cells.TryGetValue(cid, out var c) ? Invariant($" · propensity {c.TwinningPropensity:0.000}") : "");
+        ? L.F("Cell {0}", cid) + (_cellIndex.TryGetValue(cid, out int i) && _subCells[i].Parent > 0 ? L.F(" · in cell {0} of the first scale", _subCells[i].Parent) : "")
+        : (lamella ? L.F("Grain {0} · layer {1} · lamella", cid, layer) : L.F("Grain {0} · layer {1} · matrix", cid, layer)) +
+        (_cells.TryGetValue(cid, out var c) ? L.F(" · propensity {0:0.000}", c.TwinningPropensity) : "");
 
     // Details of the selected grain.
     public IReadOnlyList<InfoRow> SelectedRows
@@ -254,18 +257,18 @@ public sealed partial class SectionViewModel : ObservableObject
             if (SelectedCid is not { } cid || !_cells.TryGetValue(cid, out var c)) return [];
             var rows = new List<InfoRow>
             {
-                new("Grain", cid.ToString(CultureInfo.InvariantCulture)),
-                new("Inner", c.IsInner ? "Yes" : "No"),
-                new("Propensity", Invariant($"{c.TwinningPropensity:0.0000}")),
-                new("Threshold", Invariant($"{c.TwinningThreshold:0.0000}")),
-                new("Lamellae", c.Lamellae.Count.ToString(CultureInfo.InvariantCulture)),
+                new(L.T("Grain"), cid.ToString(CultureInfo.InvariantCulture)),
+                new(L.T("Inner"), c.IsInner ? L.T("Yes") : L.T("No")),
+                new(L.T("Propensity"), Invariant($"{c.TwinningPropensity:0.0000}")),
+                new(L.T("Threshold"), Invariant($"{c.TwinningThreshold:0.0000}")),
+                new(L.T("Lamellae"), c.Lamellae.Count.ToString(CultureInfo.InvariantCulture)),
             };
             // Twin fractions only mean something for a twinned grain.
             if (c.Lamellae.Count > 0)
             {
                 bool measured = _fractions.TryGetValue(cid, out var f);
-                rows.Add(new InfoRow("Target fraction", Invariant($"{(measured ? f.Target : c.VolumeFraction):0.0000}")));
-                if (measured) rows.Add(new InfoRow("Fraction in cube", Invariant($"{f.Cube:0.0000}")));
+                rows.Add(new InfoRow(L.T("Target fraction"), Invariant($"{(measured ? f.Target : c.VolumeFraction):0.0000}")));
+                if (measured) rows.Add(new InfoRow(L.T("Fraction in cube"), Invariant($"{f.Cube:0.0000}")));
             }
             return rows;
         }
@@ -280,22 +283,22 @@ public sealed partial class SectionViewModel : ObservableObject
         _cellSizes ??= Enumerable.Range(0, t.CellCount).Select(CellSize).ToArray();
         var rows = new List<InfoRow>
         {
-            new("Cell", cid.ToString(CultureInfo.InvariantCulture)),
-            new(Is2D ? "Area" : "Volume", Invariant($"{_cellSizes[c]:0.######}")),
+            new(L.T("Cell"), cid.ToString(CultureInfo.InvariantCulture)),
+            new(Is2D ? L.T("Area") : L.T("Volume"), Invariant($"{_cellSizes[c]:0.######}")),
         };
         if (t.Seeds is { } seeds)
         {
             var (p, w) = seeds[c];
-            rows.Add(new InfoRow("Seed", Is2D ? Invariant($"({p.X:0.####}, {p.Y:0.####})") : Invariant($"({p.X:0.####}, {p.Y:0.####}, {p.Z:0.####})")));
-            if (w != 0) rows.Add(new InfoRow("Weight", Invariant($"{w:0.######}")));
+            rows.Add(new InfoRow(L.T("Seed"), Is2D ? Invariant($"({p.X:0.####}, {p.Y:0.####})") : Invariant($"({p.X:0.####}, {p.Y:0.####}, {p.Z:0.####})")));
+            if (w != 0) rows.Add(new InfoRow(L.T("Weight"), Invariant($"{w:0.######}")));
         }
         if (HasOrientations)
         {
             var e = _subCells[c].Orientation.Select(a => a * 180 / Math.PI).ToArray();
-            rows.Add(new InfoRow("Euler (Bunge)", Invariant($"{e[0]:0.0}°, {e[1]:0.0}°, {e[2]:0.0}°")));
+            rows.Add(new InfoRow(L.T("Euler (Bunge)"), Invariant($"{e[0]:0.0}°, {e[1]:0.0}°, {e[2]:0.0}°")));
         }
         if (t.ScaleIds is { } scale)
-            rows.Add(new InfoRow("Scale ids", string.Join(" · ", scale[c].Select(i => i.ToString(CultureInfo.InvariantCulture)))));
+            rows.Add(new InfoRow(L.T("Scale ids"), string.Join(" · ", scale[c].Select(i => i.ToString(CultureInfo.InvariantCulture)))));
         return rows;
     }
 
@@ -421,7 +424,7 @@ public sealed partial class SectionViewModel : ObservableObject
         if (!File.Exists(tessPath))
         {
             HasGeometry = false;
-            Message = "This run has no exact geometry (runs made before Tessa computed it). Build it from the run's configuration and results.";
+            Message = L.T("This run has no exact geometry (runs made before Tessa computed it). Build it from the run's configuration and results.");
             return;
         }
         try
@@ -438,7 +441,7 @@ public sealed partial class SectionViewModel : ObservableObject
         catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or IndexOutOfRangeException)
         {
             HasGeometry = false;
-            Message = $"The geometry can't be read: {ex.Message}";
+            Message = L.F("The geometry can't be read: {0}", ex.Message);
         }
     }
 
@@ -470,7 +473,7 @@ public sealed partial class SectionViewModel : ObservableObject
         {
             _tess = null;
             HasGeometry = false;
-            Message = $"{Path.GetFileName(file)} can't be read: {ex.Message}";
+            Message = L.F("{0} can't be read: {1}", Path.GetFileName(file), ex.Message);
         }
     }
 
@@ -478,7 +481,7 @@ public sealed partial class SectionViewModel : ObservableObject
     private async Task BuildGeometry()
     {
         IsBuilding = true;
-        Message = "Building the exact geometry…";
+        Message = L.T("Building the exact geometry…");
         try
         {
             await Task.Run(() => Tessa.Runner.Pipeline.RebuildGeometry(_workspace));
@@ -486,7 +489,7 @@ public sealed partial class SectionViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Config.ConfigException or System.Text.Json.JsonException)
         {
-            Message = $"The geometry can't be built: {ex.Message}";
+            Message = L.F("The geometry can't be built: {0}", ex.Message);
         }
         finally
         {
@@ -716,13 +719,13 @@ public sealed partial class SectionViewModel : ObservableObject
             var path = MeshPath;
             _mesh = await Task.Run(() => MeshFaces.Build(AbaqusInpReader.Read(path)));
             var q = _mesh.MinDihedralDegrees;
-            MeshStats = Invariant($"{q.Length:N0} elements · smallest dihedral {q.Min():0.00}° · {q.Count(d => d < 5)} below 5°, {q.Count(d => d < 10)} below 10°");
+            MeshStats = L.P(q.Length, "{0:N0} elements · smallest dihedral {1:0.00}° · {2} below 5°, {3} below 10°", q.Length, q.Min(), q.Count(d => d < 5), q.Count(d => d < 10));
             MeshOptionsChanged();
             Update();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
         {
-            Message = $"The mesh can't be read: {ex.Message}";
+            Message = L.F("The mesh can't be read: {0}", ex.Message);
             ShowMesh = false;
         }
         finally
@@ -856,7 +859,7 @@ public sealed partial class SectionViewModel : ObservableObject
                 .ToArray();
         var lines = File.ReadAllLines(path);
         var header = lines[0].Split(',');
-        int Col(string name) => Array.IndexOf(header, name) is var i and >= 0 ? i : throw new InvalidDataException($"{path}: no column {name}.");
+        int Col(string name) => Array.IndexOf(header, name) is var i and >= 0 ? i : throw new InvalidDataException(L.F("{0}: no column {1}.", path, name));
         int cid = Col("cid"), layer = Col("layer"), phase = Col("phase"), phi1 = Col("phi1"), phi = Col("Phi"), phi2 = Col("phi2");
         var inv = CultureInfo.InvariantCulture;
         return lines.Skip(1).Where(l => l.Length > 0).Select(l =>

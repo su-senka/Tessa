@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Tessa.Config;
 using Tessa.Desktop.Services;
 using Tessa.Runner;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -30,7 +31,7 @@ public sealed partial class NewRunViewModel : ObservableObject, IPage
 
     public ConfigEditorViewModel Editor { get; } = new();
 
-    public string Title => "New Run";
+    public string Title => L.T("New Run");
     public string? Subtitle => Editor.DisplayName;
 
     [ObservableProperty] private object? _inspector;
@@ -68,24 +69,24 @@ public sealed partial class NewRunViewModel : ObservableObject, IPage
         var rows = new List<InfoRow>();
         if (Editor.Config is { } c)
         {
-            rows.Add(new InfoRow("Status", "Ready to run"));
-            rows.Add(new InfoRow("Results", c.TargetPath));
-            rows.Add(new InfoRow("Seed", c.Seed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Random (recorded in run.json)"));
-            rows.Add(new InfoRow("Model", c.Model.IsReferenceModel ? "Reference model" : "Modified — see Model section"));
+            rows.Add(new InfoRow(L.T("Status"), L.T("Ready to run")));
+            rows.Add(new InfoRow(L.T("Results"), c.TargetPath));
+            rows.Add(new InfoRow(L.T("Seed"), c.Seed?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? L.T("Random (recorded in run.json)")));
+            rows.Add(new InfoRow(L.T("Model"), c.Model.IsReferenceModel ? L.T("Reference model") : L.T("Modified — see Model section")));
         }
         else
         {
-            rows.Add(new InfoRow("Status", Editor.ErrorCount == 1 ? "1 problem" : $"{Editor.ErrorCount} problems"));
+            rows.Add(new InfoRow(L.T("Status"), L.P(Editor.ErrorCount, "{0} problem|{0} problems")));
         }
 
         Inspector = new InfoSection[]
         {
-            new("Configuration", rows),
-            new("Produces",
+            new(L.T("Configuration"), rows),
+            new(L.T("Produces"),
             [
-                new InfoRow("results.json", "Twinning, thresholds and lamellae per grain"),
-                new InfoRow("small.tess, 2scale.tess", RunNeper ? "Neper tessellations of grains and lamellae" : "Neper inputs only (Neper not run)"),
-                new InfoRow("run.json", "Manifest: version, seed, inputs, timings"),
+                new InfoRow("results.json", L.T("Twinning, thresholds and lamellae per grain")),
+                new InfoRow("small.tess, 2scale.tess", RunNeper ? L.T("Neper tessellations of grains and lamellae") : L.T("Neper inputs only (Neper not run)")),
+                new InfoRow("run.json", L.T("Manifest: version, seed, inputs, timings")),
             ]),
         };
     }

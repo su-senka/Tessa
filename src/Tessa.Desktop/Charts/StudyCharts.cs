@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ScottPlot;
 using Tessa.Studies;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Charts;
 
@@ -61,7 +62,7 @@ public static class StudyCharts
                 string where = single ? layout.RowLabels[i] : $"{layout.RowLabels[s]}, {layout.ColumnLabels[i]}";
                 string f(double v) => v.ToString("F" + m.Digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
                 points.Add((x, summary.Mean, summary.N > 1
-                    ? $"{where}: mean {f(summary.Mean)} (SD {f(summary.StandardDeviation)}), 95% CI ({f(summary.Low)}, {f(summary.High)}), n = {summary.N}"
+                    ? L.F("{0}: mean {1} (SD {2}), 95% CI ({3}, {4}), n = {5}", where, f(summary.Mean), f(summary.StandardDeviation), f(summary.Low), f(summary.High), summary.N)
                     : $"{where}: {f(summary.Mean)}, n = 1"));
             }
             if (means.Count == 0) continue;
@@ -74,8 +75,8 @@ public static class StudyCharts
             if (!single) legend.Add(new LegendEntry($"{layout.RowHeader} = {layout.RowLabels[s]}", color));
         }
 
-        plot.XLabel(xAxis?.Key ?? "grid point");
-        plot.YLabel(m.Title);
+        plot.XLabel(xAxis?.Key ?? L.T("grid point"));
+        plot.YLabel(L.T(m.Title));
         if (!numeric)
             plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericManual(xs, labels.ToArray());
         double pad = span * 0.08 + (xs.Length > 1 ? 0 : 0.5);
@@ -144,8 +145,8 @@ public static class StudyCharts
                         cap.Color = color;
                         cap.LineWidth = 1.5f;
                     }
-                    points.Add((x, fences.Median, $"{where}: median {f(fences.Median)}, quartiles {f(fences.Q1)}–{f(fences.Q3)}, " +
-                        $"fences {f(fences.Lower)}–{f(fences.Upper)}, n = {runs.Count}"));
+                    points.Add((x, fences.Median, L.F("{0}: median {1}, quartiles {2}–{3}, ", where, f(fences.Median), f(fences.Q1), f(fences.Q3)) +
+                        L.F("fences {0}–{1}, n = {2}", f(fences.Lower), f(fences.Upper), runs.Count)));
                 }
 
                 // The realizations, spread evenly across the box so equal values stay visible.
@@ -163,7 +164,7 @@ public static class StudyCharts
                         dot.MarkerStyle.OutlineColor = theme.Surface;
                         dot.MarkerStyle.OutlineWidth = 1;
                     }
-                    points.Add((x + jitter, v, $"{run.Id}: {f(v)}" + (outlier ? " — outside Tukey's fences (outlier)" : "")));
+                    points.Add((x + jitter, v, $"{run.Id}: {f(v)}" + (outlier ? L.T(" — outside Tukey's fences (outlier)") : "")));
                 }
             }
             if (!single) legend.Add(new LegendEntry($"{layout.RowHeader} = {layout.RowLabels[s]}", color));
@@ -172,7 +173,7 @@ public static class StudyCharts
         var xs = Enumerable.Range(1, count).Select(i => (double)i).ToArray();
         plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericManual(xs, labels.ToArray());
         plot.XLabel(xAxis?.Key ?? layout.RowHeader);
-        plot.YLabel(m.Title);
+        plot.YLabel(L.T(m.Title));
         plot.Axes.SetLimitsX(0.5, count + 0.5);
 
         return new ChartContent(c =>

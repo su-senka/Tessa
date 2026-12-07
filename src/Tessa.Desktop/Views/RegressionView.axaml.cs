@@ -6,6 +6,7 @@ using ScottPlot;
 using Tessa.Analysis;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.ViewModels;
+using Tessa.Desktop.Localization;
 
 namespace Tessa.Desktop.Views;
 
@@ -34,11 +35,11 @@ public partial class RegressionView : UserControl
         var theme = ActualThemeVariant == ThemeVariant.Dark ? ChartTheme.Dark : ChartTheme.Light;
 
         if (vm.CurveRange is { } range)
-            ChartGrid.Children.Add(ChartCard.Create("Data and fit", vm.GroupVariable is { } g ? $"One curve per {g}" : "Fitted curve",
+            ChartGrid.Children.Add(ChartCard.Create(L.T("Data and fit"), vm.GroupVariable is { } g ? L.F("One curve per {0}", g) : L.T("Fitted curve"),
                 plot => Curves(plot, model, data, vm.CurveVariable, vm.GroupVariable, range, theme)));
-        ChartGrid.Children.Add(ChartCard.Create("Normal Q–Q", "Residual quantiles against the normal distribution",
+        ChartGrid.Children.Add(ChartCard.Create(L.T("Normal Q–Q"), L.T("Residual quantiles against the normal distribution"),
             plot => QQ(plot, model, theme)));
-        ChartGrid.Children.Add(ChartCard.Create("Residuals", "Against fitted values",
+        ChartGrid.Children.Add(ChartCard.Create(L.T("Residuals"), L.T("Against fitted values"),
             plot => Residuals(plot, model, theme)));
     }
 
@@ -93,9 +94,9 @@ public partial class RegressionView : UserControl
         double intercept = Quantile(sorted, 0.25) - slope * x1;
         var line = plot.Add.Line(theoretical[0], intercept + slope * theoretical[0], theoretical[^1], intercept + slope * theoretical[^1]);
         line.Color = theme.Reference;
-        plot.XLabel("Theoretical quantiles");
-        plot.YLabel("Residual quantiles");
-        return new ChartContent(p => $"z = {p.X:0.00} · residual = {p.Y:G4}", []);
+        plot.XLabel(L.T("Theoretical quantiles"));
+        plot.YLabel(L.T("Residual quantiles"));
+        return new ChartContent(p => L.F("z = {0:0.00} · residual = {1:G4}", p.X, p.Y), []);
     }
 
     private static ChartContent Residuals(Plot plot, LinearModel model, ChartTheme theme)
@@ -107,14 +108,14 @@ public partial class RegressionView : UserControl
         var zero = plot.Add.HorizontalLine(0);
         zero.Color = theme.Reference;
         zero.LineWidth = 1;
-        plot.XLabel("Fitted values");
-        plot.YLabel("Residuals");
-        return new ChartContent(p => $"fitted = {p.X:G4} · residual = {p.Y:G4}", []);
+        plot.XLabel(L.T("Fitted values"));
+        plot.YLabel(L.T("Residuals"));
+        return new ChartContent(p => L.F("fitted = {0:G4} · residual = {1:G4}", p.X, p.Y), []);
     }
 
     private async void OnChooseData(object? sender, RoutedEventArgs e)
     {
         var dialogs = (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Dialogs;
-        if (Vm is { } vm && dialogs is not null && await dialogs.OpenFileAsync("Data", ["*.csv"]) is { } path) vm.DataPath = path;
+        if (Vm is { } vm && dialogs is not null && await dialogs.OpenFileAsync(L.T("Data"), ["*.csv"]) is { } path) vm.DataPath = path;
     }
 }

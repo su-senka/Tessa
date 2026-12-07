@@ -1,51 +1,52 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Desktop.Localization"
              x:Class="Tessa.Desktop.Views.OrientationsView"
              x:DataType="vm:OrientationsViewModel">
   <ScrollViewer>
     <StackPanel MaxWidth="720" Margin="24,8,24,32" Spacing="6">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="callout secondary" TextWrapping="Wrap" VerticalAlignment="Center"
-                   Text="Generates one orientation per grain of the neighbour matrix. With κ = 0 the sample is uniformly random." />
-        <Button Grid.Column="1" Content="Use New Run Settings" Margin="12,0,0,0"
+                   Text="{l:T 'Generates one orientation per grain of the neighbour matrix. With κ = 0 the sample is uniformly random.'}" />
+        <Button Grid.Column="1" Content="{l:T 'Use New Run Settings'}" Margin="12,0,0,0"
                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UseConfigForSamplingCommand}" />
       </Grid>
 
-      <TextBlock Classes="headline" Text="Grains" Margin="4,12,4,0" />
+      <TextBlock Classes="headline" Text="{l:T 'Grains'}" Margin="4,12,4,0" />
       <Border Classes="group">
         <StackPanel>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="Neighbour matrix" />
-                <TextBlock Classes="subheadline secondary" Text="n × n integers; n is the number of grains." />
+                <TextBlock Text="{l:T 'Neighbour matrix'}" />
+                <TextBlock Classes="subheadline secondary" Text="{l:T 'n × n integers; n is the number of grains.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <TextBox Width="300" Text="{Binding NeighborsPath}" AutomationProperties.Name="Neighbour matrix" />
-                <Button Content="Choose…" Click="OnChooseNeighbors" />
+                <TextBox Width="300" Text="{Binding NeighborsPath}" AutomationProperties.Name="{l:T 'Neighbour matrix'}" />
+                <Button Content="{l:T 'Choose…'}" Click="OnChooseNeighbors" />
               </StackPanel>
             </Grid>
           </Border>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="Average over neighbours" />
-                <TextBlock Classes="subheadline secondary" Text="Smooths orientations between neighbouring grains (moving average)." />
+                <TextBlock Text="{l:T 'Average over neighbours'}" />
+                <TextBlock Classes="subheadline secondary" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovingAverage}" OnContent="" OffContent=""
-                            AutomationProperties.Name="Average over neighbours" />
+                            AutomationProperties.Name="{l:T 'Average over neighbours'}" />
             </Grid>
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="Average an existing sample" />
-                <TextBlock Classes="subheadline secondary" Text="Optional: average this orientation file instead of sampling." />
+                <TextBlock Text="{l:T 'Average an existing sample'}" />
+                <TextBlock Classes="subheadline secondary" Text="{l:T 'Optional: average this orientation file instead of sampling.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <TextBox Width="300" Text="{Binding InputPath}" PlaceholderText="None" AutomationProperties.Name="Existing sample" />
-                <Button Content="Choose…" Click="OnChooseInput" />
+                <TextBox Width="300" Text="{Binding InputPath}" PlaceholderText="{l:T 'None'}" AutomationProperties.Name="{l:T 'Existing sample'}" />
+                <Button Content="{l:T 'Choose…'}" Click="OnChooseInput" />
               </StackPanel>
             </Grid>
           </Border>
@@ -53,8 +54,8 @@
       </Border>
 
       <Grid ColumnDefinitions="*,Auto" Margin="4,12,4,0">
-        <TextBlock Classes="headline" Text="Texture" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="link" Content="Add Component" Command="{Binding AddComponentCommand}" />
+        <TextBlock Classes="headline" Text="{l:T 'Texture'}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="{l:T 'Add Component'}" Command="{Binding AddComponentCommand}" />
       </Grid>
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding Components}">
@@ -63,12 +64,12 @@
               <Border Classes="row">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <TextBlock Text="κ" VerticalAlignment="Center" />
-                  <TextBox Width="70" Text="{Binding Kappa}" AutomationProperties.Name="Kappa" />
+                  <TextBox Width="70" Text="{Binding Kappa}" AutomationProperties.Name="{l:T 'Kappa'}" />
                   <TextBlock Text="u" VerticalAlignment="Center" Margin="8,0,0,0" />
-                  <TextBox Width="100" Text="{Binding U}" AutomationProperties.Name="Crystal direction u" />
+                  <TextBox Width="100" Text="{Binding U}" AutomationProperties.Name="{l:T 'Crystal direction u'}" />
                   <TextBlock Text="v" VerticalAlignment="Center" Margin="8,0,0,0" />
-                  <TextBox Width="100" Text="{Binding V}" AutomationProperties.Name="Sample direction v" />
-                  <Button Classes="link" Content="Remove" Margin="8,0,0,0" VerticalAlignment="Center"
+                  <TextBox Width="100" Text="{Binding V}" AutomationProperties.Name="{l:T 'Sample direction v'}" />
+                  <Button Classes="link" Content="{l:T 'Remove'}" Margin="8,0,0,0" VerticalAlignment="Center"
                           Command="{Binding $parent[UserControl].((vm:OrientationsViewModel)DataContext).RemoveComponentCommand}"
                           CommandParameter="{Binding}" />
                 </StackPanel>
@@ -78,32 +79,32 @@
         </ItemsControl>
       </Border>
 
-      <TextBlock Classes="headline" Text="Output" Margin="4,12,4,0" />
+      <TextBlock Classes="headline" Text="{l:T 'Output'}" Margin="4,12,4,0" />
       <Border Classes="group">
         <StackPanel>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Orientation file" VerticalAlignment="Center" />
+              <TextBlock Text="{l:T 'Orientation file'}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <TextBox Width="300" Text="{Binding OutputPath}" AutomationProperties.Name="Orientation file" />
-                <Button Content="Choose…" Click="OnChooseOutput" />
+                <TextBox Width="300" Text="{Binding OutputPath}" AutomationProperties.Name="{l:T 'Orientation file'}" />
+                <Button Content="{l:T 'Choose…'}" Click="OnChooseOutput" />
               </StackPanel>
             </Grid>
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="Seed" />
-                <TextBlock Classes="subheadline secondary" Text="42 reproduces the original osamp.py." />
+                <TextBlock Text="{l:T 'Seed'}" />
+                <TextBlock Classes="subheadline secondary" Text="{l:T '42 reproduces the original osamp.py.'}" />
               </StackPanel>
-              <TextBox Grid.Column="1" Classes="number" Text="{Binding Seed}" AutomationProperties.Name="Seed" />
+              <TextBox Grid.Column="1" Classes="number" Text="{Binding Seed}" AutomationProperties.Name="{l:T 'Seed'}" />
             </Grid>
           </Border>
         </StackPanel>
       </Border>
 
       <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
-        <Button Classes="primary" Content="Generate" Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}" />
+        <Button Classes="primary" Content="{l:T 'Generate'}" Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}" />
         <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
         <TextBlock Classes="success" Text="{Binding Status}" VerticalAlignment="Center" />
       </StackPanel>
