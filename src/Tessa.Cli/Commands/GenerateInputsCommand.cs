@@ -51,6 +51,10 @@ internal static class GenerateInputsCommand
                 Mu = Number(flags, "--mu") ?? 5.1,
                 Sigma = Number(flags, "--sigma") ?? 1.3,
                 VolumeTolerance = Number(flags, "--tolerance") ?? 0.01,
+                Aspect = Number(flags, "--aspect") ?? 1,
+                Axis = ArgParser.GetString(flags, "--axis") is { } axisText
+                    ? SampleOrientationsCommand.ParseVector(axisText, "--axis")
+                    : [0, 0, 1],
             };
             var errors = parameters.Validate();
             if (errors.Count > 0)
@@ -67,7 +71,10 @@ internal static class GenerateInputsCommand
                         ? [new TextureComponent(config.Kappa, [.. config.Us], [.. config.Vs])]
                         : [new TextureComponent(0, [0, 0, 1], [1, 1, 1])],
                 ArgParser.HasFlag(flags, "--moving-average") || (config?.UseMovingAverage ?? false),
-                (uint)(Seed(flags, "--orientation-seed") ?? seed));
+                (uint)(Seed(flags, "--orientation-seed") ?? seed),
+                Number(flags, "--size-correlation") ?? 0);
+            if (orientations.SizeCorrelation is < -1 or > 1)
+                throw new ArgumentException("--size-correlation must be in [-1, 1].");
 
             Console.Error.WriteLine($"Poisson–Gaussian Laguerre tessellation: λ0 = {parameters.Intensity}, " +
                                     $"µ0 = {parameters.Mu}, σ0 = {parameters.Sigma}, seed {seed}");
@@ -75,6 +82,9 @@ internal static class GenerateInputsCommand
             InputFiles.Write(grains, parameters, seed, orientations, paths);
 
             Console.WriteLine($"cells:        {grains.Count} ({grains.InnerCells.Count} inner)");
+            if (grains.Stretch is { } stretch)
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"stretch:      a = {stretch.Aspect:g4} along ({string.Join(", ", stretch.Axis.Select(v => v.ToString("0.###", CultureInfo.InvariantCulture)))}), max relative volume change {grains.StretchVolumeError:g3}"));
             Console.WriteLine($"radii fit:    {grains.Fit.Iterations} iterations, max relative volume error {grains.Fit.MaxRelativeError:g3}");
             Console.WriteLine($"tessellation: {Path.GetFullPath(paths.Tessellation)}");
             Console.WriteLine($"inner_cells:  {Path.GetFullPath(paths.InnerCells)}");
@@ -135,6 +145,12 @@ internal static class GenerateInputsCommand
         Console.WriteLine("  --kappa, --u, --v       Texture components, as for sample-orientations (default uniform).");
         Console.WriteLine("  --moving-average        Average each orientation over its neighbours.");
         Console.WriteLine("  --orientation-seed <n>  Seed of the orientation sampler (default: --seed).");
+        Console.WriteLine("  --aspect <a>            Elongate the grains by a along --axis (volume-preserving affine");
+        Console.WriteLine("                          stretch; default 1 = isotropic).");
+        Console.WriteLine("  --axis \"x y z\"          Sample direction of the elongation (default \"0 0 1\").");
+        Console.WriteLine("  --size-correlation <ρ>  Correlate grain size with alignment of the first texture component");
+        Console.WriteLine("                          (Gaussian copula, ρ in [-1, 1]; > 0: larger grains better aligned).");
+        Console.WriteLine("                          Keeps the ODF and the volumes; not with --moving-average.");
         Console.WriteLine("  --force                 Replace existing input files.");
     }
 }

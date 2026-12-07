@@ -22,6 +22,11 @@ public sealed record PglParameters
 
     public int MaxIterations { get; init; } = 100;
 
+    // Morphological texture (AffineStretch): grains elongated by Aspect along Axis by a
+    // volume-preserving stretch of the PGL tessellation. 1 is the isotropic thesis model.
+    public double Aspect { get; init; } = 1;
+    public IReadOnlyList<double> Axis { get; init; } = [0, 0, 1];
+
     // ∆: the tessellation fills Q = [−∆, 1 + ∆]³. Fixed to the box the simulation builds
     // its Laguerre tessellation in, so the generated inputs reproduce these cells there.
     public static double DomainPadding => FeretGeometry.DefaultDomainPadding;
@@ -36,6 +41,9 @@ public sealed record PglParameters
         if (!(Sigma > 0) || double.IsInfinity(Sigma)) errors.Add("sigma must be positive");
         if (!(VolumeTolerance > 0 && VolumeTolerance < 1)) errors.Add("volume tolerance must be in (0, 1)");
         if (MaxIterations < 1) errors.Add("max iterations must be at least 1");
+        if (!(Aspect > 0) || double.IsInfinity(Aspect)) errors.Add("aspect must be positive");
+        if (Axis.Count != 3 || Axis.Any(v => !double.IsFinite(v)) || Axis.All(v => v == 0))
+            errors.Add("axis must be three numbers, not all zero");
         return errors;
     }
 }

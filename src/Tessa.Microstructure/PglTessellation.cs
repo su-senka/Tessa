@@ -12,6 +12,12 @@ public sealed record GrainStructure(
     LaguerreCells Cells,
     LaguerreFitReport Fit)
 {
+    // The stretch this structure was mapped with (null: isotropic), and the largest relative
+    // difference between an inner cell's volume after the map and its source cell's volume
+    // (0 up to rounding: the map preserves volume).
+    public AffineStretch? Stretch { get; init; }
+    public double StretchVolumeError { get; init; }
+
     public int Count => Radii.Length;
 
     // 0-based indices of the inner cells (thesis, Definition 14): cells that do not meet ∂Q.
@@ -58,23 +64,38 @@ public static class PglTessellation
             throw new ArgumentException(string.Join("; ", errors), nameof(parameters));
 
         var rng = new Xoshiro256StarStar(seed);
-        double lo = -PglParameters.DomainPadding;
-        double side = 1 + 2 * PglParameters.DomainPadding;
+        // Anisotropic: generate in a cube containing the stretch's pre-image of Q, then map.
+        var stretch = AffineStretch.From(parameters);
+        double padding = stretch?.GenerationPadding(PglParameters.DomainPadding) ?? PglParameters.DomainPadding;
+        double lo = -padding;
+        double side = 1 + 2 * padding;
+        double domainVolume = Math.Pow(side, 3);
 
-        int n = SamplePoissonCount(parameters.Intensity * PglParameters.DomainVolume, rng);
+        int n = SamplePoissonCount(parameters.Intensity * domainVolume, rng);
         var generators = Enumerable.Range(0, n)
             .Select(_ => new[] { lo + side * rng.NextDouble(), lo + side * rng.NextDouble(), lo + side * rng.NextDouble() })
             .ToList();
         progress?.Report(new PglProgress($"Sampled {n} generators"));
 
-        var volumes = PrescribedVolumes(n, parameters.Mu, parameters.Sigma, rng);
+        var volumes = PrescribedVolumes(n, parameters.Mu, parameters.Sigma, rng, domainVolume);
         progress?.Report(new PglProgress("Fitting radii to the prescribed volumes"));
 
         var fitProgress = progress is null ? null : new SyncProgress<LaguerreFitProgress>(p =>
             progress.Report(new PglProgress("Fitting radii to the prescribed volumes", p.Iteration, p.MaxRelativeError)));
         var (radii, cells, report) = LaguerreFit.Fit(
-            generators, volumes, parameters.VolumeTolerance, parameters.MaxIterations, fitProgress, cancellationToken);
-        return new GrainStructure(generators, radii, volumes, cells, report);
+            generators, volumes, parameters.VolumeTolerance, parameters.MaxIterations, fitProgress, padding, cancellationToken);
+        if (stretch is null) return new GrainStructure(generators, radii, volumes, cells, report);
+
+        progress?.Report(new PglProgress($"Stretching by {parameters.Aspect:g4} along the axis"));
+        var (g, r, image, source) = stretch.Transform(generators, radii, PglParameters.DomainPadding);
+        double error = Enumerable.Range(0, image.Count).Where(image.IsInner)
+            .Select(i => Math.Abs(image.Volumes[i] - cells.Volumes[source[i]]) / cells.Volumes[source[i]])
+            .DefaultIfEmpty(0).Max();
+        return new GrainStructure(g, r, source.Select(i => volumes[i]).ToArray(), image, report)
+        {
+            Stretch = stretch,
+            StretchVolumeError = error,
+        };
     }
 
     // Poisson(mean) conditioned on > 0: the number of arrivals of a unit-rate Poisson process
@@ -92,13 +113,16 @@ public static class PglTessellation
 
     // Equation 1.8: Vᵢ = λ³(Q) Xᵢ³ / Σⱼ Xⱼ³.
     internal static double[] PrescribedVolumes(int n, double mu, double sigma, Xoshiro256StarStar rng)
+        => PrescribedVolumes(n, mu, sigma, rng, PglParameters.DomainVolume);
+
+    internal static double[] PrescribedVolumes(int n, double mu, double sigma, Xoshiro256StarStar rng, double domainVolume)
     {
         var cubes = Enumerable.Range(0, n)
             .Select(_ => SampleTruncatedGaussian(mu, sigma, rng))
             .Select(x => x * x * x)
             .ToArray();
         double total = cubes.Sum();
-        return cubes.Select(c => PglParameters.DomainVolume * c / total).ToArray();
+        return cubes.Select(c => domainVolume * c / total).ToArray();
     }
 
     // N0(µ0, σ0) by inversion (Definition 41): X = µ0 + σ0 Φ⁻¹(Φ(−µ0/σ0) + U (1 − Φ(−µ0/σ0))).

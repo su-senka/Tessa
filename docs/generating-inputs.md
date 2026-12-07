@@ -41,6 +41,59 @@ otherwise 0. The moving-average orientation sampling uses it.
 texture components (κ, u, v), optionally followed by the moving average over `M`. The
 sampler's seed is `--orientation-seed`, by default the same as `--seed`.
 
+## Morphological texture
+
+Two options shape the microstructure beyond the thesis model. Both are off by default, and
+the default output is unchanged.
+
+```bash
+# Grains elongated twice along z, and larger grains better aligned with the texture:
+tessa generate-inputs --out inputs --seed 1 --aspect 2 --axis "0 0 1" --kappa 20 --size-correlation 0.6
+```
+
+**Elongated grains (`--aspect a`, `--axis d`).** The tessellation is the image of a PGL
+tessellation under the volume-preserving stretch
+
+  y = m + A (x − m),  A = a d dᵀ + a^(−1/2) (I − d dᵀ),
+
+about the cube centre m, so grains are a times longer along d and √a times thinner across
+it. Each grain keeps its volume, so the grain-size distribution is the PGL one. The image
+of a Laguerre tessellation under an affine map is again a Laguerre tessellation: with
+cᵢ = |gᵢ|² − rᵢ², cell i is argmin (−2 x·gᵢ + cᵢ), and in the stretched coordinates its
+generator is A⁻¹gᵢ with the same cᵢ. Tessa generates the PGL tessellation in a cube
+containing A⁻¹(Q), with the same intensity. It maps the tessellation and drops the cells
+that miss Q. A homothety about m (gᵢ → λgᵢ, cᵢ → λcᵢ, the same cells) brings the new
+generators into Q. A generator may then lie outside its own cell, which the Laguerre
+tessellation allows. `microstructure.json` records the largest relative volume change of an
+inner cell (rounding, ~10⁻¹²).
+
+**Orientation correlated with grain size (`--size-correlation ρ`).** Orientations are
+sampled from the texture as usual. They are then reassigned among the grains, so the
+orientation distribution and the volumes are both unchanged. The assignment gives log grain
+volume and the alignment t(g) = tilt(g; v, u) of the first texture component (crystal
+direction v along sample direction u, the quantity in the texture density) a Gaussian
+copula with correlation ρ:
+
+  zᵢ = Φ⁻¹(rank(Vᵢ)/(n + 1)),  wᵢ = ρzᵢ + √(1 − ρ²) εᵢ,
+
+and the grain with the k-th smallest w gets the orientation with the k-th smallest t. With
+ρ > 0 larger grains are better aligned. The rank correlation is about (6/π) asin(ρ/2).
+`microstructure.json` gives the realized Spearman correlation over the inner cells. With
+κ = 0 the texture is uniform, but the correlation still applies. It can't be combined with
+the moving average.
+
+**Diagnostics.** `microstructure.json` → `grain_shape`, always written (a baseline for the
+isotropic model):
+
+- the grains lying entirely inside the unit cube;
+- their mean aspect √(λ₁/λ₃) of the second-moment tensor;
+- the mean |cos| between the major axis and the stretch axis (½ for isotropic directions);
+- the median elongation √(dᵀMd / (½ tr((I − ddᵀ)M))), 1 for isotropic shapes and about
+  a^(3/2) times that after a stretch by a.
+
+Only about 30 grains of the default tessellation lie entirely inside the unit cube, so these
+summaries are noisy for a single realization.
+
 ## Fitting the radii
 
 With weights wᵢ = rᵢ², the volume of each cell is a function of the weights whose Jacobian
@@ -80,7 +133,7 @@ same counts as the thesis tessellation (807 grains, 423 inner).
 | `inner_cells` | 1-based ids of the inner cells |
 | `M` | the n × n neighbour matrix (0/1, dense: about 2n² bytes) |
 | `orientations` | Bunge Euler angles (radians) per grain |
-| `microstructure.json` | parameters, seed, counts, fit result and grain-size summary |
+| `microstructure.json` | parameters, seed, counts, fit result, grain-size and grain-shape summary |
 
 ## voro++ fix
 

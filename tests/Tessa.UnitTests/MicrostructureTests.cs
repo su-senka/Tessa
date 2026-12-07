@@ -184,4 +184,99 @@ public class MicrostructureTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    // ── Morphological texture ────────────────────────────────────────────────
+
+    // The stretched tessellation is the affine image of the PGL one: every inner cell keeps its
+    // source cell's volume, and the grains are elongated along the axis.
+    [Fact]
+    public void StretchKeepsVolumesAndElongatesAlongTheAxis()
+    {
+        var iso = PglTessellation.Generate(new PglParameters { Intensity = 60 }, seed: 3);
+        var stretched = PglTessellation.Generate(new PglParameters { Intensity = 60, Aspect = 2, Axis = [1, 1, 0] }, seed: 3);
+
+        Assert.Null(iso.Stretch);
+        Assert.NotNull(stretched.Stretch);
+        Assert.InRange(stretched.StretchVolumeError, 0, 1e-9);
+        Assert.All(stretched.Generators, p => Assert.All(p, x => Assert.InRange(x, -0.5, 1.5)));
+        Assert.All(stretched.Cells.Volumes, v => Assert.True(v > 0));
+        Assert.Equal(PglParameters.DomainVolume, stretched.Cells.Volumes.Sum(), 9);
+
+        double[] axis = [1, 1, 0];
+        var isoShape = GrainShapes.Summarize(GrainShapes.Compute(iso, axis), axis);
+        var shape = GrainShapes.Summarize(GrainShapes.Compute(stretched, axis), axis);
+        Assert.True(shape.Grains >= 5 && isoShape.Grains >= 5);
+        Assert.InRange(isoShape.MedianElongation, 0.7, 1.4);
+        Assert.InRange(shape.MedianElongation, 2.0, 4.5); // ≈ 2^(3/2) times the isotropic value
+        Assert.True(shape.MeanAbsCosMajorAxis > 0.9);
+    }
+
+    [Fact]
+    public void StretchMatrixIsVolumePreserving()
+    {
+        var a = new AffineStretch(3, [0, 0, 2]).Matrix;
+        Assert.Equal(3, a[2, 2], 12);
+        Assert.Equal(1 / Math.Sqrt(3), a[0, 0], 12);
+        double det = a[0, 0] * (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1]) - a[0, 1] * (a[1, 0] * a[2, 2] - a[1, 2] * a[2, 0])
+                     + a[0, 2] * (a[1, 0] * a[2, 1] - a[1, 1] * a[2, 0]);
+        Assert.Equal(1, det, 12);
+        // A⁻¹(Q) for a = 3 along z: half-width √3 across, so the generation cube grows.
+        Assert.Equal(Math.Sqrt(3) - 0.5, new AffineStretch(3, [0, 0, 1]).GenerationPadding(0.5), 12);
+        Assert.Equal(2, new PglParameters { Aspect = 0, Axis = [0, 0, 0] }.Validate().Count);
+    }
+
+    // A 1 × 2 × 4 box: volume 8, second moments V·L²/12 on the diagonal.
+    [Fact]
+    public void MomentsOfABox()
+    {
+        double[] l = [1, 2, 4];
+        var xyz = new List<double>();
+        for (int i = 0; i < 8; i++) xyz.AddRange([(i & 1) * l[0], (i >> 1 & 1) * l[1], (i >> 2 & 1) * l[2]]);
+        int[][] faces = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        var (volume, m) = GrainShapes.Moments([.. xyz], faces);
+        Assert.Equal(8, volume, 12);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Equal(8 * l[i] * l[i] / 12, m[i, i], 12);
+            for (int j = 0; j < 3; j++) if (i != j) Assert.Equal(0, m[i, j], 12);
+        }
+    }
+
+    // The coupling only reassigns: the orientations and the volumes keep their distributions,
+    // and the rank correlation follows (6/π) asin(ρ/2).
+    [Theory]
+    [InlineData(0.8)]
+    [InlineData(-0.5)]
+    public void SizeCouplingKeepsTheSampleAndCorrelates(double rho)
+    {
+        const int n = 4000;
+        var component = new TextureComponent(10, [0, 0, 1], [1, 1, 1]);
+        var sample = OrientationSampler.PreferentialSample([component], n, new NumpyRandom(5));
+        var random = new Random(6);
+        var volumes = Enumerable.Range(0, n).Select(_ => Math.Exp(random.NextDouble() * 3)).ToArray();
+
+        var coupled = SizeOrientationCoupling.Couple(sample, volumes, component, rho, seed: 7);
+
+        Assert.Equal(sample.Select(e => string.Join(' ', e)).Order(), coupled.Select(e => string.Join(' ', e)).Order());
+        double rs = SizeOrientationCoupling.Spearman(volumes, coupled.Select(e => SizeOrientationCoupling.Alignment(e, component)).ToList());
+        Assert.Equal(6 / Math.PI * Math.Asin(rho / 2), rs, 0.05);
+        Assert.Equal(coupled, SizeOrientationCoupling.Couple(sample, volumes, component, rho, seed: 7));
+    }
+
+    [Fact]
+    public void SizeCouplingIsRejectedWithTheMovingAverage()
+    {
+        var grains = PglTessellation.Generate(new PglParameters { Intensity = 15 }, seed: 4);
+        var dir = Directory.CreateTempSubdirectory("tessa-pgl-").FullName;
+        try
+        {
+            Assert.Throws<ArgumentException>(() => InputFiles.Write(grains, new PglParameters { Intensity = 15 }, 4,
+                new OrientationSettings([new TextureComponent(0, [0, 0, 1], [1, 1, 1])], MovingAverage: true, Seed: 4, SizeCorrelation: 0.5),
+                InputPaths.In(dir)));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }

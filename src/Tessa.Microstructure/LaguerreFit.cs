@@ -24,6 +24,7 @@ public static class LaguerreFit
         double tolerance,
         int maxIterations,
         IProgress<LaguerreFitProgress>? progress = null,
+        double domainPadding = FeretGeometry.DefaultDomainPadding,
         CancellationToken cancellationToken = default)
     {
         int n = generators.Count;
@@ -34,7 +35,7 @@ public static class LaguerreFit
 
         var weights = new double[n];
         var radii = Radii(weights);
-        var cells = Cells(generators, radii);
+        var cells = Cells(generators, radii, domainPadding);
         var residual = Residual(cells, targetVolumes);
         double floor = 0.5 * Math.Min(targetVolumes.Min(), cells.Volumes.Min());
         if (!(floor > 0))
@@ -61,7 +62,7 @@ public static class LaguerreFit
 
                 var trialWeights = weights.Select((w, i) => w + alpha * step[i]).ToArray();
                 var trialRadii = Radii(trialWeights);
-                var trialCells = Cells(generators, trialRadii);
+                var trialCells = Cells(generators, trialRadii, domainPadding);
                 if (trialCells.Volumes.Min() < floor) continue;
                 var trialResidual = Residual(trialCells, targetVolumes);
                 if (Norm(trialResidual) > (1 - alpha / 2) * norm) continue;
@@ -72,8 +73,8 @@ public static class LaguerreFit
         }
     }
 
-    private static LaguerreCells Cells(IReadOnlyList<double[]> generators, double[] radii) =>
-        LaguerreCells.Compute(generators, radii, PglParameters.DomainPadding);
+    private static LaguerreCells Cells(IReadOnlyList<double[]> generators, double[] radii, double padding) =>
+        LaguerreCells.Compute(generators, radii, padding);
 
     private static double[] Radii(double[] weights)
     {

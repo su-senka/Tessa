@@ -52,7 +52,8 @@ tessa run --config <path> [--seed <n>] [--run-id <id>] [--run-workdir-policy run
           [--solver-backend deterministic|annealing] [--no-neper]
 tessa validate-config --config <path>
 tessa generate-inputs (--config <path> | --out <dir>) [--seed <n>] [--intensity <λ0>] [--mu <µ0>] [--sigma <σ0>]
-                      [--tolerance <t>] [--kappa … --u … --v …] [--moving-average] [--force]
+                      [--tolerance <t>] [--kappa … --u … --v …] [--moving-average]
+                      [--aspect <a> --axis "x y z"] [--size-correlation <ρ>] [--force]
 tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--kappa k1,k2 --u "x y z;…" --v "x y z;…"]
                           [--moving-average] [--input <orientation file>] [--seed <n>]
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
