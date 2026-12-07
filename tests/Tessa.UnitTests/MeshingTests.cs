@@ -114,6 +114,57 @@ public sealed class MeshingTests : IDisposable
     }
 
     [Fact]
+    public void InpReadsBack()
+    {
+        Vec3[] corners = [O, X, Y, Z, new(1, 1, 1)];
+        var nodes = new List<Vec3>(corners);
+        int Mid(int a, int b) { nodes.Add((corners[a] + corners[b]) / 2); return nodes.Count - 1; }
+        int[] first = [0, 1, 2, 3, Mid(0, 1), Mid(1, 2), Mid(2, 0), Mid(0, 3), Mid(1, 3), Mid(2, 3)];
+        int[] second = [1, 4, 2, 3, Mid(1, 4), Mid(4, 2), Mid(2, 1), Mid(1, 3), Mid(4, 3), Mid(2, 3)];
+        var mesh = new TetMesh { Nodes = nodes, Elements = [first, second], SubCells = [0, 2] };
+        var path = Path.Combine(_dir, "two.inp");
+        AbaqusInpWriter.Write(mesh, path);
+
+        var read = AbaqusInpReader.Read(path);
+
+        Assert.Equal(nodes, read.Mesh.Nodes);
+        Assert.Equal(mesh.Elements, read.Mesh.Elements);
+        Assert.Equal([0, 2], read.Mesh.SubCells);
+        Assert.Equal([1, 2], read.ElementIds);
+    }
+
+    [Fact]
+    public void InpReaderTakesContinuationLinesAndSkipsOtherKeywords()
+    {
+        var path = Path.Combine(_dir, "hand.inp");
+        File.WriteAllText(path, """
+            ** comment
+            *Heading
+            hand-written
+            *Node
+            10, 0, 0, 0
+            11, 1, 0, 0
+            12, 0, 1, 0
+            13, 0, 0, 1
+            *Element, type=C3D4, elset=all
+            7, 10, 11,
+               12, 13
+            *Elset, elset=poly3
+            7
+            *Elset, elset=other
+            7
+            *Material, name=steel
+            """);
+
+        var read = AbaqusInpReader.Read(path);
+
+        Assert.Equal(4, read.Mesh.Nodes.Count);
+        Assert.Equal([[0, 1, 2, 3]], read.Mesh.Elements);
+        Assert.Equal([2], read.Mesh.SubCells);
+        Assert.Equal([7], read.ElementIds);
+    }
+
+    [Fact]
     public void SizingIsClampedAndValidated()
     {
         var sizing = new MeshSizing { MaxSize = 0.1, EdgeFactor = 3, MinSize = 0.002 };

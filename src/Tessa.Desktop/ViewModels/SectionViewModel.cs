@@ -15,12 +15,13 @@ namespace Tessa.Desktop.ViewModels;
 
 public enum SectionAxis { X, Y, Z, Oblique }
 
-public enum SectionColoring { Orientation, Phase, Grain, Propensity, FractionError }
+// ElementQuality colours mesh elements by their smallest dihedral angle (3D with the mesh).
+public enum SectionColoring { Orientation, Phase, Grain, Propensity, FractionError, ElementQuality }
 
 // The sample direction the orientation colours refer to.
 public enum IpfReference { SectionNormal, X, Y, Z }
 
-public enum SectionLegend { None, Ipf, Phase, Sequential, Diverging }
+public enum SectionLegend { None, Ipf, Phase, Sequential, Diverging, Quality }
 
 // The Section tab shows the planar section or the 3D block.
 public enum SectionMode { Section, ThreeD }
@@ -38,9 +39,11 @@ internal sealed record SubCellInfo(int Cid, int Layer, bool IsLamella, double[] 
 // In 3D the same plane cuts the block (the part with n · p ≤ offset stays, capped by the
 // section), the highlight filters hide the other grains instead of fading them, grains and
 // their layers can be exploded apart (grains away from the cube's centre, layers along the
-// grain's twin normal), and the run's mesh (artifacts/mesh/mesh.msh, from tessa mesh) can be
-// shown instead of the geometry: every tetrahedron whose centroid is on the near side, with
-// its edges.
+// grain's twin normal), and the run's mesh (artifacts/mesh/2scale.inp, from tessa mesh: the
+// elements Marc gets) can be shown instead of the geometry: every tetrahedron whose centroid
+// is on the near side, with its edges, optionally coloured by its smallest dihedral angle, or
+// only the elements below an angle (anywhere in the cube, each marked with a ring when there
+// are at most MaxMarkers).
 public sealed partial class SectionViewModel : ObservableObject
 {
     private readonly string _workspace;
@@ -99,12 +102,21 @@ public sealed partial class SectionViewModel : ObservableObject
     [ObservableProperty] private Vector3 _fitMax = Vector3.One;
     [ObservableProperty] private bool _sceneShowsCube = true;
     [ObservableProperty] private int _hoveredItem = -1;
+    [ObservableProperty] private int _hoveredTag = -1;
+    [ObservableProperty] private bool _worstOnly;
+    [ObservableProperty] private double _worstThreshold = 10;
+    [ObservableProperty] private IReadOnlyList<SceneMarker> _sceneMarkers = [];
+    [ObservableProperty] private string _meshStats = "";
+
+    // Mesh options (quality colouring, worst elements) apply to the mesh in 3D.
+    public bool ShowsMeshOptions => Is3D && ShowMesh && _mesh is not null;
+    public string WorstText => Invariant($"Only elements below {WorstThreshold:0}° (whole cube)");
 
     public bool Is3D => Mode == SectionMode.ThreeD;
     public bool ShowsSection => HasGeometry && !Is3D;
     public bool Shows3D => HasGeometry && Is3D;
     public string MeshCaption => IsLoadingMesh ? "Loading the mesh…"
-        : HasMesh ? "Tetrahedra with a centroid on the near side; their edges drawn."
+        : HasMesh ? "The elements of 2scale.inp with a centroid on the near side, with their edges."
         : "No mesh yet: run tessa mesh on this run.";
 
     public bool IsOblique => Axis == SectionAxis.Oblique;
@@ -118,6 +130,7 @@ public sealed partial class SectionViewModel : ObservableObject
         SectionColoring.Phase => SectionLegend.Phase,
         SectionColoring.Propensity => SectionLegend.Sequential,
         SectionColoring.FractionError => SectionLegend.Diverging,
+        SectionColoring.ElementQuality => SectionLegend.Quality,
         _ => SectionLegend.None,
     };
 
@@ -133,6 +146,7 @@ public sealed partial class SectionViewModel : ObservableObject
     {
         SectionColoring.Propensity => "Twinning propensity",
         SectionColoring.FractionError => "Twin fraction in the cube vs target",
+        SectionColoring.ElementQuality => "Smallest dihedral angle of the element",
         SectionColoring.Phase => "Phase",
         SectionColoring.Orientation => IpfReference switch
         {
@@ -158,10 +172,18 @@ public sealed partial class SectionViewModel : ObservableObject
     {
         get
         {
+            if (Is3D && HoveredTag >= 0 && _mesh is { } mesh && HoveredTag < mesh.ElementIds.Length)
+            {
+                int cell = mesh.SubCells[HoveredTag];
+                string element = Invariant($"Element {mesh.ElementIds[HoveredTag]} · smallest dihedral {mesh.MinDihedralDegrees[HoveredTag]:0.0}°");
+                return cell >= 0 && cell < _subCells.Length
+                    ? element + " · " + Describe(_subCells[cell].Cid, _subCells[cell].Layer, _subCells[cell].IsLamella)
+                    : element;
+            }
             if (Is3D)
                 return HoveredItem >= 0 && HoveredItem < _subCells.Length
                     ? Describe(_subCells[HoveredItem].Cid, _subCells[HoveredItem].Layer, _subCells[HoveredItem].IsLamella)
-                    : "Drag to rotate, scroll to zoom, double-click to reset the view";
+                    : "Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset";
             return Hovered is { } s
                 ? Describe(s.Cid, s.Layer, s.IsLamella)
                 : Invariant($"{Shapes.Count} sub-cells in the section");
@@ -220,6 +242,22 @@ public sealed partial class SectionViewModel : ObservableObject
     partial void OnPropensityThresholdChanged(double value) => Update();
     partial void OnHoveredChanged(SectionShape? value) => OnPropertyChanged(nameof(HoverText));
     partial void OnHoveredItemChanged(int value) => OnPropertyChanged(nameof(HoverText));
+    partial void OnHoveredTagChanged(int value) => OnPropertyChanged(nameof(HoverText));
+    partial void OnWorstOnlyChanged(bool value) => Update();
+    partial void OnWorstThresholdChanged(double value)
+    {
+        OnPropertyChanged(nameof(WorstText));
+        if (WorstOnly) Update();
+    }
+
+    // Leaving the mesh (or 3D) ends its options.
+    private void MeshOptionsChanged()
+    {
+        OnPropertyChanged(nameof(ShowsMeshOptions));
+        if (ShowsMeshOptions) return;
+        if (Coloring == SectionColoring.ElementQuality) Coloring = SectionColoring.Orientation;
+        WorstOnly = false;
+    }
 
     partial void OnModeChanged(SectionMode value)
     {
@@ -227,6 +265,8 @@ public sealed partial class SectionViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowsSection));
         OnPropertyChanged(nameof(Shows3D));
         HoveredItem = -1;
+        HoveredTag = -1;
+        MeshOptionsChanged();
         Update();
     }
 
@@ -244,6 +284,7 @@ public sealed partial class SectionViewModel : ObservableObject
 
     partial void OnShowMeshChanged(bool value)
     {
+        MeshOptionsChanged();
         if (value && _mesh is null && HasMesh) _ = LoadMeshAsync();
         else Update();
     }
@@ -381,7 +422,30 @@ public sealed partial class SectionViewModel : ObservableObject
         (TwinnedOnly && (cell is null || cell.Lamellae.Count == 0))
         || (cell is not null && cell.TwinningPropensity < PropensityThreshold);
 
-    private string MeshPath => Path.Combine(_workspace, "artifacts", "mesh", "mesh.msh");
+    private string MeshPath => Path.Combine(_workspace, "artifacts", "mesh", "2scale.inp");
+
+    // Smallest dihedral angle → colour: dark red at 0°, through orange (5°, 10°) and yellow
+    // (20°) to a pale neutral from 40° on, so the elements that matter stand out.
+    public static readonly (double Degrees, Color Color)[] QualityStops =
+    [
+        (0, Color.Parse("#B2182B")), (5, Color.Parse("#E34A33")), (10, Color.Parse("#FC8D59")),
+        (20, Color.Parse("#FDCC8A")), (40, Color.Parse("#DCE3EA")),
+    ];
+
+    public static Color QualityColor(double degrees)
+    {
+        if (degrees <= 0) return QualityStops[0].Color;
+        for (int i = 1; i < QualityStops.Length; i++)
+        {
+            var (d1, c1) = QualityStops[i];
+            if (degrees >= d1) continue;
+            var (d0, c0) = QualityStops[i - 1];
+            double f = (degrees - d0) / (d1 - d0);
+            byte Mix(byte a, byte b) => (byte)Math.Round(a + f * (b - a));
+            return Color.FromRgb(Mix(c0.R, c1.R), Mix(c0.G, c1.G), Mix(c0.B, c1.B));
+        }
+        return QualityStops[^1].Color;
+    }
 
     private bool[] Highlight() => _subCells.Select(s => s.Cid == SelectedCid).ToArray();
 
@@ -420,8 +484,9 @@ public sealed partial class SectionViewModel : ObservableObject
         }
         if (min.X > max.X) (min, max) = (Vector3.Zero, Vector3.One);
 
+        var markers = new List<SceneMarker>();
         var triangles = ShowMesh && _mesh is { } mesh
-            ? MeshTriangles(mesh, visible, colors, displacement, cut)
+            ? MeshTriangles(mesh, visible, colors, displacement, WorstOnly ? null : cut, markers)
             : GeometryTriangles(tess, visible, colors, displacement, cut);
 
         SceneTriangles = triangles;
@@ -429,6 +494,7 @@ public sealed partial class SectionViewModel : ObservableObject
         FitMin = min;
         FitMax = max;
         SceneShowsCube = !isolate;
+        SceneMarkers = markers;
     }
 
     private List<SceneTriangle> GeometryTriangles(Tessellation tess, bool[] visible, uint[] colors, Vector3[] displacement, SectionPlane? cut)
@@ -459,13 +525,28 @@ public sealed partial class SectionViewModel : ObservableObject
         return triangles;
     }
 
-    private static List<SceneTriangle> MeshTriangles(MeshFaces mesh, bool[] visible, uint[] colors, Vector3[] displacement, SectionPlane? cut)
+    // Above this many worst elements they are easy to see without markers (and markers merge).
+    private const int MaxMarkers = 300;
+
+    // The surface of the kept tetrahedra; with WorstOnly, only those below the threshold, each
+    // also given a marker at its (displaced) centroid when there are few of them.
+    private List<SceneTriangle> MeshTriangles(MeshFaces mesh, bool[] visible, uint[] colors, Vector3[] displacement,
+        SectionPlane? cut, List<SceneMarker> markers)
     {
         int tets = mesh.SubCells.Length;
         var keep = new bool[tets];
+        bool quality = Coloring == SectionColoring.ElementQuality;
         for (int e = 0; e < tets; e++)
-            keep[e] = mesh.SubCells[e] < visible.Length && visible[mesh.SubCells[e]] &&
-                      (cut is not { } q || Vec3.Dot(q.Normal, mesh.Centroids[e]) <= q.Offset);
+        {
+            int cell = mesh.SubCells[e];
+            keep[e] = cell >= 0 && cell < visible.Length && visible[cell] &&
+                      (cut is not { } q || Vec3.Dot(q.Normal, mesh.Centroids[e]) <= q.Offset) &&
+                      (!WorstOnly || mesh.MinDihedralDegrees[e] < WorstThreshold);
+            if (keep[e] && WorstOnly)
+                markers.Add(new SceneMarker(ToVector(mesh.Centroids[e]) + displacement[cell],
+                    QualityColor(mesh.MinDihedralDegrees[e]).ToUInt32()));
+        }
+        if (markers.Count > MaxMarkers) markers.Clear();
         bool exploded = displacement.Any(d => d != Vector3.Zero);
 
         var triangles = new List<SceneTriangle>();
@@ -473,7 +554,8 @@ public sealed partial class SectionViewModel : ObservableObject
         {
             int cell = mesh.SubCells[tet];
             var d = displacement[cell];
-            triangles.Add(new SceneTriangle(mesh.Nodes[a] + d, mesh.Nodes[b] + d, mesh.Nodes[c] + d, colors[cell], cell, 7));
+            uint color = quality ? QualityColor(mesh.MinDihedralDegrees[tet]).ToUInt32() : colors[cell];
+            triangles.Add(new SceneTriangle(mesh.Nodes[a] + d, mesh.Nodes[b] + d, mesh.Nodes[c] + d, color, cell, 7, tet));
         }
         for (int f = 0; f < mesh.T1.Length; f++)
         {
@@ -494,7 +576,10 @@ public sealed partial class SectionViewModel : ObservableObject
         try
         {
             var path = MeshPath;
-            _mesh = await Task.Run(() => MeshFaces.Build(MshReader.ReadLinear(path)));
+            _mesh = await Task.Run(() => MeshFaces.Build(AbaqusInpReader.Read(path)));
+            var q = _mesh.MinDihedralDegrees;
+            MeshStats = Invariant($"{q.Length:N0} elements · smallest dihedral {q.Min():0.00}° · {q.Count(d => d < 5)} below 5°, {q.Count(d => d < 10)} below 10°");
+            MeshOptionsChanged();
             Update();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
@@ -564,6 +649,8 @@ public sealed partial class SectionViewModel : ObservableObject
                 if (cell is null) return Colors.Gray;
                 double t = _maxPropensity > _minPropensity ? (cell.TwinningPropensity - _minPropensity) / (_maxPropensity - _minPropensity) : 0;
                 return Ramp(Viridis, t);
+            case SectionColoring.ElementQuality:
+                return Color.Parse("#B8B8BE"); // only meaningful for mesh elements
             default:
                 if (!_fractions.TryGetValue(info.Cid, out var f) || f.Target <= 0) return Color.Parse("#B8B8BE");
                 double error = (f.Cube - f.Target) / f.Target;

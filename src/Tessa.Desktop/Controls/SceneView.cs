@@ -11,9 +11,11 @@ using Tessa.Desktop.Rendering;
 
 namespace Tessa.Desktop.Controls;
 
-// A 3D view of triangles rendered on the CPU (SoftwareRenderer). Drag to orbit, scroll to
-// zoom, double-click to reset the view; hovering sets HoveredItem, clicking runs
-// PickCommand with the item under the pointer (-1 for none). The view fits the sphere
+// A 3D view of triangles rendered on the CPU (SoftwareRenderer). Drag to orbit, Shift-drag
+// or right-drag to pan, scroll to zoom towards the pointer, double-click to reset the view;
+// hovering sets HoveredItem and HoveredTag, clicking runs PickCommand with the item under the
+// pointer (-1 for none). Markers are drawn as small rings over the image (for features too
+// small to see, such as sliver elements). The view fits the sphere
 // around FitMin–FitMax; it refits when they change, keeping the angle. A small axis triad
 // and the unit cube's outline give the orientation.
 // The bitmap is released when the view leaves the visual tree (controls are not disposed).
@@ -38,6 +40,12 @@ public sealed class SceneView : Control
     public static readonly StyledProperty<int> HoveredItemProperty =
         AvaloniaProperty.Register<SceneView, int>(nameof(HoveredItem), -1, defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
+    public static readonly StyledProperty<int> HoveredTagProperty =
+        AvaloniaProperty.Register<SceneView, int>(nameof(HoveredTag), -1, defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
+
+    public static readonly StyledProperty<IReadOnlyList<SceneMarker>> MarkersProperty =
+        AvaloniaProperty.Register<SceneView, IReadOnlyList<SceneMarker>>(nameof(Markers), []);
+
     public static readonly StyledProperty<ICommand?> PickCommandProperty =
         AvaloniaProperty.Register<SceneView, ICommand?>(nameof(PickCommand));
 
@@ -48,11 +56,12 @@ public sealed class SceneView : Control
     private Point? _pressedAt;
     private Point _last;
     private bool _dragging;
+    private bool _panning;
     private double _renderScale = 1;
 
     static SceneView()
     {
-        AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty);
+        AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty, MarkersProperty);
     }
 
     public SceneView()
@@ -70,6 +79,8 @@ public sealed class SceneView : Control
     public bool ShowCube { get => GetValue(ShowCubeProperty); set => SetValue(ShowCubeProperty, value); }
     public int HoveredItem { get => GetValue(HoveredItemProperty); set => SetValue(HoveredItemProperty, value); }
     public ICommand? PickCommand { get => GetValue(PickCommandProperty); set => SetValue(PickCommandProperty, value); }
+    public int HoveredTag { get => GetValue(HoveredTagProperty); set => SetValue(HoveredTagProperty, value); }
+    public IReadOnlyList<SceneMarker> Markers { get => GetValue(MarkersProperty); set => SetValue(MarkersProperty, value); }
 
     // The camera (for tests and for keeping the view between scenes).
     public OrbitCamera Camera
@@ -128,11 +139,10 @@ public sealed class SceneView : Control
         context.DrawImage(_bitmap, new Rect(_bitmap.Size), new Rect(Bounds.Size));
 
         var (d, r, u) = _camera.Basis;
-        float scale = (float)(_camera.Zoom * 0.5 * Math.Min(Bounds.Width, Bounds.Height) / radius);
         Point Screen(Vector3 p)
         {
-            var q = p - centre;
-            return new Point(Bounds.Width / 2 + Vector3.Dot(q, r) * scale, Bounds.Height / 2 - Vector3.Dot(q, u) * scale);
+            var q = _camera.Project(p, centre, radius, Bounds.Width, Bounds.Height);
+            return new Point(q.X, q.Y);
         }
 
         var secondary = this.TryFindResource("TextSecondaryBrush", ActualThemeVariant, out var s) && s is ISolidColorBrush sb
@@ -149,6 +159,13 @@ public sealed class SceneView : Control
                     if (axis == 0) b.X = 1; else if (axis == 1) b.Y = 1; else b.Z = 1;
                     context.DrawLine(pen, Screen(a), Screen(b));
                 }
+        }
+
+        foreach (var marker in Markers)
+        {
+            var c = Color.FromUInt32(marker.Color);
+            var at = Screen(marker.Position);
+            context.DrawEllipse(null, new Pen(new SolidColorBrush(c), 1.2), at, 4.5, 4.5);
         }
 
         // Axis triad, bottom left.
@@ -174,10 +191,15 @@ public sealed class SceneView : Control
     private int ItemAt(Point p) =>
         _renderer.ItemAt((int)(p.X * _renderScale), (int)(p.Y * _renderScale));
 
+    private int TagAt(Point p) =>
+        _renderer.TagAt((int)(p.X * _renderScale), (int)(p.Y * _renderScale));
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        var properties = e.GetCurrentPoint(this).Properties;
+        if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed) return;
+        _panning = properties.IsRightButtonPressed || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         _pressedAt = _last = e.GetPosition(this);
         _dragging = false;
         e.Pointer.Capture(this);
@@ -192,17 +214,28 @@ public sealed class SceneView : Control
             if (!_dragging && Math.Abs(p.X - start.X) + Math.Abs(p.Y - start.Y) > 3) _dragging = true;
             if (_dragging)
             {
-                _camera = _camera with
+                if (_panning)
                 {
-                    Azimuth = _camera.Azimuth - (p.X - _last.X) * 0.4,
-                    Elevation = Math.Clamp(_camera.Elevation + (p.Y - _last.Y) * 0.4, -89, 89),
-                };
+                    float scale = _camera.Scale(Bounds.Width, Bounds.Height, Fit().Radius);
+                    _camera = _camera with
+                    {
+                        PanX = _camera.PanX + (p.X - _last.X) / scale,
+                        PanY = _camera.PanY - (p.Y - _last.Y) / scale,
+                    };
+                }
+                else
+                    _camera = _camera with
+                    {
+                        Azimuth = _camera.Azimuth - (p.X - _last.X) * 0.4,
+                        Elevation = Math.Clamp(_camera.Elevation + (p.Y - _last.Y) * 0.4, -89, 89),
+                    };
                 _last = p;
                 Redraw();
             }
             return;
         }
         HoveredItem = ItemAt(p);
+        HoveredTag = TagAt(p);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -215,20 +248,35 @@ public sealed class SceneView : Control
         e.Pointer.Capture(null);
         if (dragged)
             Redraw(); // at full resolution again
-        else if (PickCommand is { } command && command.CanExecute(ItemAt(e.GetPosition(this))))
+        else if (!_panning && PickCommand is { } command && command.CanExecute(ItemAt(e.GetPosition(this))))
             command.Execute(ItemAt(e.GetPosition(this)));
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        if (_pressedAt is null) HoveredItem = -1;
+        if (_pressedAt is null)
+        {
+            HoveredItem = -1;
+            HoveredTag = -1;
+        }
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        _camera = _camera with { Zoom = Math.Clamp(_camera.Zoom * Math.Pow(1.1, e.Delta.Y), 0.2, 20) };
+        // Zoom towards the pointer: the point under it stays there.
+        var p = e.GetPosition(this);
+        var radius = Fit().Radius;
+        float before = _camera.Scale(Bounds.Width, Bounds.Height, radius);
+        var zoomed = _camera with { Zoom = Math.Clamp(_camera.Zoom * Math.Pow(1.1, e.Delta.Y), 0.2, 1000) };
+        float after = zoomed.Scale(Bounds.Width, Bounds.Height, radius);
+        double dx = p.X - Bounds.Width / 2, dy = Bounds.Height / 2 - p.Y;
+        _camera = zoomed with
+        {
+            PanX = dx / after - (dx / before - _camera.PanX),
+            PanY = dy / after - (dy / before - _camera.PanY),
+        };
         Redraw();
         e.Handled = true;
     }

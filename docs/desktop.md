@@ -55,8 +55,14 @@ dotnet run --project src/Tessa.Desktop
   grain as in the section. In 3D the highlight filters hide the other grains. *Explode* moves
   grains away from the cube's centre and spreads each grain's layers along its twin normal;
   *Only the selected grain* shows one grain and its lamellae. *Show the mesh* (after
-  `tessa mesh`) draws the run's tetrahedra instead: every element whose centroid is on the
-  near side of the plane, with its edges. The view is rendered on the CPU (no GPU needed); a
+  `tessa mesh`) draws the elements of `artifacts/mesh/2scale.inp` — the mesh Marc gets, after
+  Tessa's sliver removal — instead: every element whose centroid is on the near side of the
+  plane, with its edges. Hovering names the element (its number in the .inp file) and its
+  smallest dihedral angle. With the mesh shown, *Element quality* colours elements by their
+  smallest dihedral angle (dark red at 0°, orange at 5–10°, yellow at 20°, pale from 40°), and
+  *Only elements below …°* shows just those elements, anywhere in the cube, each marked with a
+  ring when there are at most 300 of them (they are often too small to see otherwise).
+  Shift-drag or right-drag pans; scrolling zooms towards the pointer. The view is rendered on the CPU (no GPU needed); a
   200-grain specimen with its 386k-element mesh renders in a few milliseconds per frame.
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
