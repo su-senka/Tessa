@@ -11,6 +11,9 @@ public sealed class GmshRunner(string executable, double? timeoutSeconds = null)
     // some failures only as "Error" lines, so those fail the run too.
     public string Mesh(string geoPath, string mshPath)
     {
+        // Full paths: Gmsh runs in the .geo's folder, so relative ones would point elsewhere.
+        geoPath = Path.GetFullPath(geoPath);
+        mshPath = Path.GetFullPath(mshPath);
         var result = ProcessRunner.RunCommand(
             [Executable, geoPath, "-3", "-nt", "1", "-o", mshPath],
             Path.GetDirectoryName(Path.GetFullPath(geoPath)), timeoutSeconds, check: true);
