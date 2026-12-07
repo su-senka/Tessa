@@ -23,6 +23,7 @@ internal static class CliApp
             "export"          => ExportCommand.Handle(args[1..]),
             "geometry"        => GeometryCommand.Handle(args[1..]),
             "mesh"            => MeshCommand.Handle(args[1..]),
+            "study"           => StudyCommand.Handle(args[1..]),
             "plot"            => PlotCommand.Handle(args[1..]),
             "--help" or "-h" or "help" => Help(),
             var cmd => Unknown(cmd),
@@ -52,6 +53,7 @@ internal static class CliApp
         Console.WriteLine("  export           Write analysis tables (runs, cells, lamellae) from run results.");
         Console.WriteLine("  geometry         Rebuild the exact nested geometry of finished runs.");
         Console.WriteLine("  mesh             Mesh finished runs with Gmsh (2scale.inp, quality report).");
+        Console.WriteLine("  study            Run a parameter grid × realizations and summarize it (study.json).");
         Console.WriteLine("  fit              Least-squares regression with an R-style formula.");
         Console.WriteLine("  plot             Thesis figures: distributions, lamellae, grains.");
         Console.WriteLine();

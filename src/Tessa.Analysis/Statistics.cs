@@ -10,7 +10,24 @@ public static class Statistics
         double grains = cells.Sum(c => c.Volume);
         return grains == 0 ? double.NaN : lamellae / grains;
     }
+
+    // Mean, sample standard deviation and the confidence interval for the mean from
+    // Student's t with n − 1 degrees of freedom: mean ± t(1 − α/2, n − 1)·SD/√n (as in the
+    // paper's tables). NaN values are left out; fewer than two values give no SD or interval.
+    public static MeanSummary Summarize(IEnumerable<double> values, double confidence = 0.95)
+    {
+        var x = values.Where(v => !double.IsNaN(v)).ToArray();
+        int n = x.Length;
+        if (n == 0) return new MeanSummary(0, double.NaN, double.NaN, double.NaN, double.NaN);
+        double mean = x.Average();
+        if (n == 1) return new MeanSummary(1, mean, double.NaN, double.NaN, double.NaN);
+        double sd = Math.Sqrt(x.Sum(v => (v - mean) * (v - mean)) / (n - 1));
+        double half = MathNet.Numerics.Distributions.StudentT.InvCDF(0, 1, n - 1, 1 - (1 - confidence) / 2) * sd / Math.Sqrt(n);
+        return new MeanSummary(n, mean, sd, mean - half, mean + half);
+    }
 }
+
+public sealed record MeanSummary(int N, double Mean, double StandardDeviation, double Low, double High);
 
 // Histogram with NumPy's binning rules (np.histogram / plt.hist): `bins` equal-width bins
 // over [min, max]; every bin is half-open except the last, which includes max.
