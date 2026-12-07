@@ -11,6 +11,9 @@ public sealed record AppSettings
     // study.json files shown in the sidebar, most recent first.
     public List<string> StudyFiles { get; init; } = [];
 
+    // Neper .tess files shown in the sidebar, most recent first.
+    public List<string> TessellationFiles { get; init; } = [];
+
     // Overrides Neper discovery (TESSA_NEPER, then PATH).
     public string? NeperPath { get; init; }
 
@@ -74,6 +77,15 @@ public sealed class SettingsStore
 
     public void RemoveStudy(string studyFile) =>
         Update(s => s with { StudyFiles = [.. s.StudyFiles.Where(f => !string.Equals(f, Path.GetFullPath(studyFile), StringComparison.Ordinal))] });
+
+    public void AddTessellation(string tessFile)
+    {
+        var full = Path.GetFullPath(tessFile);
+        Update(s => s with { TessellationFiles = [full, .. s.TessellationFiles.Where(f => !string.Equals(f, full, StringComparison.Ordinal))] });
+    }
+
+    public void RemoveTessellation(string tessFile) =>
+        Update(s => s with { TessellationFiles = [.. s.TessellationFiles.Where(f => !string.Equals(f, Path.GetFullPath(tessFile), StringComparison.Ordinal))] });
 
     private AppSettings Load()
     {

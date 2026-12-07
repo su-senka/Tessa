@@ -648,4 +648,54 @@ public sealed class IpfColoringTests
         var randomPairs = OrientationStatistics.RandomPairAngles(independent, 1000, 2);
         Assert.Equal(1000, randomPairs.Length);
     }
+
+    // One orientation written by Neper 4.10 in every descriptor (neper -T -n 12 -id 9 -ori random
+    // -oricrysym cubic -oridescriptor …; cells 1 and 2): all give Neper's own rotmat.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void NeperDescriptorsGiveTheSameMatrix(int cell)
+    {
+        var rows = new (string Descriptor, double[] Values)[][]
+        {
+            [
+                ("rotmat:passive", [0.689487737073, 0.118533584794, 0.714532329361, -0.455793854590, 0.837699092516, 0.300852443094, -0.562901965305, -0.533113514810, 0.631610131159]),
+                ("euler-bunge:passive", [-46.556850660250, 50.830984753785, 67.166568854953]),
+                ("euler-bunge:active", [112.833431145047, 50.830984753785, -133.443149339750]),
+                ("euler-kocks:passive", [223.443149339750, 50.830984753785, 22.833431145047]),
+                ("euler-roe:passive", [223.443149339750, 50.830984753785, 157.166568854953]),
+                ("axis-angle:passive", [0.511607674978, -0.783659312754, 0.352328920808, 54.591753932451]),
+                ("rodrigues:passive", [0.264013790145, -0.404405319664, 0.181818409515]),
+                ("rodrigues:active", [-0.264013790145, 0.404405319664, -0.181818409515]),
+                ("quaternion:passive", [0.888650235012, 0.234615916658, -0.359374882360, 0.161572972345]),
+            ],
+            [
+                ("rotmat:passive", [0.976039304720, -0.034035948261, 0.214915866952, -0.072075884876, 0.881361414762, 0.466912329445, -0.205310356439, -0.471215036681, 0.857790211383]),
+                ("euler-bunge:passive", [-23.542957753503, 30.930633955884, 24.716222708538]),
+                ("euler-bunge:active", [155.283777291462, 30.930633955884, -156.457042246497]),
+                ("euler-kocks:passive", [246.457042246497, 30.930633955884, 65.283777291462]),
+                ("euler-roe:passive", [246.457042246497, 30.930633955884, 114.716222708538]),
+                ("axis-angle:passive", [0.911998930062, -0.408522211328, 0.036980459951, 30.952335506228]),
+                ("rodrigues:passive", [0.252511212366, -0.113110263029, 0.010239026021]),
+                ("rodrigues:active", [-0.252511212366, 0.113110263029, -0.010239026021]),
+                ("quaternion:passive", [0.963741527961, 0.243355541633, -0.109009057719, 0.009867774582]),
+            ],
+        };
+        var expected = NeperOrientation.Matrix(rows[cell][0].Descriptor, rows[cell][0].Values);
+        foreach (var (descriptor, values) in rows[cell])
+        {
+            var g = NeperOrientation.Matrix(descriptor, values);
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                    Assert.True(Math.Abs(g[i, j] - expected[i, j]) < 1e-9, $"{descriptor}: g[{i},{j}] = {g[i, j]}, rotmat {expected[i, j]}");
+            // Back to Bunge angles and forward again.
+            var e = NeperOrientation.EulerBunge(g);
+            var again = NeperOrientation.Matrix("euler-bunge", e.Select(a => a * 180 / Math.PI).ToArray());
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                    Assert.Equal(g[i, j], again[i, j], 9);
+        }
+        Assert.Throws<FormatException>(() => NeperOrientation.Matrix("miller", [1, 0, 0]));
+        Assert.Throws<FormatException>(() => NeperOrientation.Matrix("rotmat", [1, 0, 0]));
+    }
 }

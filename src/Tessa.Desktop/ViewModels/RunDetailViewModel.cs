@@ -98,6 +98,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         Stages = stages.Select(s => new StageTiming(StageLabel(s.Name), s.Seconds, total > 0 ? s.Seconds / total : 0)).ToList();
 
         Section = new SectionViewModel(summary.WorkspaceDir, Run);
+        Section.ShowInGrainsRequested += ShowSelectedInGrains;
         Section.GrainSelected += cid => SelectedGrain = cid is { } c ? _allGrains.FirstOrDefault(g => g.Grain == c) : null;
 
         Files = BuildFiles();

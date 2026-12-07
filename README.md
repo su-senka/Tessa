@@ -36,7 +36,8 @@ dotnet run --project src/Tessa.Desktop
 ```
 
 Runs simulations from an editable configuration, lists and inspects runs (overview, grains
-table, exact sections through the microstructure, charts, files, log) and hosts the grain-structure (input generation),
+table, exact sections through the microstructure, charts, files, log), shows any Neper
+`.tess` file in the same section and 3D views, and hosts the grain-structure (input generation),
 orientation-sampling and regression tools. See
 [docs/desktop.md](docs/desktop.md).
 

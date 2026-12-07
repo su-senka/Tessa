@@ -28,6 +28,9 @@
           <NativeMenuItem Header="Open Study…" Gesture="Alt+Cmd+O" Command="{Binding OpenStudyCommand}" />
           <NativeMenuItem Header="Remove Study from Sidebar" Command="{Binding CloseStudyCommand}" />
           <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Open Tessellation…" Command="{Binding OpenTessellationCommand}" />
+          <NativeMenuItem Header="Remove Tessellation from Sidebar" Command="{Binding CloseTessellationCommand}" />
+          <NativeMenuItemSeparator />
           <NativeMenuItem Header="Add Results Folder…" Gesture="Shift+Cmd+O" Command="{Binding OpenResultsFolderCommand}" />
           <NativeMenuItem Header="Export Tables…" Gesture="Shift+Cmd+E" Command="{Binding ExportTablesCommand}" />
           <NativeMenuItem Header="Show in Finder" Gesture="Shift+Cmd+R" Command="{Binding RevealCurrentCommand}" />
@@ -188,6 +191,7 @@
           <DataTemplate DataType="vm:OrientationsViewModel"><views:OrientationsView /></DataTemplate>
           <DataTemplate DataType="vm:RegressionViewModel"><views:RegressionView /></DataTemplate>
           <DataTemplate DataType="vm:StudyViewModel"><views:StudyView /></DataTemplate>
+          <DataTemplate DataType="vm:TessellationViewModel"><views:TessellationView /></DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
     </Grid>
