@@ -94,6 +94,44 @@ isotropic model):
 Only about 30 grains of the default tessellation lie entirely inside the unit cube, so these
 summaries are noisy for a single realization.
 
+## Interaction model
+
+`tessa sample-orientations --interaction θ` samples the orientations from the pairwise
+interaction model of Karafiátová et al. (*Fitting the grain orientation distribution of a
+polycrystalline material conditioned on a Laguerre tessellation*, Spatial Statistics 55,
+2023, 100747; arXiv 2211.11536), Eq. (11):
+
+  f(g₁, …, gₙ | C) ∝ Πᵢ f_s(gᵢ) · exp{θ Σ_{i~j} wᵢⱼ inn(gᵢ, gⱼ)},
+
+over the pairs of cells sharing a face. inn is the inner product of their Eq. (7),
+Σₖₗ (Gₖ · Hₗ)⁴ − 9/5 over the crystal axes of the two orientations: 0 on average for
+independent uniform orientations, 6/5 for equal ones. As written, θ > 0 favours similar
+neighbours, θ < 0 dissimilar ones and θ = 0 is independent marking.
+
+```bash
+# The paper tessellation, uniform f_s, shared-area weights:
+tessa sample-orientations --out ori --interaction 1 --weights w2 --tessellation inputs/tessellation
+```
+
+- **Weights** (`--weights`): `w0` 1; `w1` the volume ratio min(|Cᵢ|/|Cⱼ|, |Cⱼ|/|Cᵢ|); `w2`
+  the shared face's area over the smaller surface area.
+- **Cells at the boundary.** The paper doesn't say how cells cut by the specimen enter the
+  model. Tessa takes every cell of the tessellation clipped to the unit cube: neighbours share
+  a face inside the cube, and volumes and surfaces are those of the clipped cells (surfaces
+  include the faces on the cube). Cells outside the cube have no pairs, so their orientations
+  are independent draws from f_s.
+- **f_s** is Tessa's independent marking of the texture (`--kappa`, `--u`, `--v`, or the
+  config's): ∝ exp Σ κ tilt(g; v, u), uniform for κ = 0. This is Tessa's choice. The paper
+  fits its own f_s to its data (a NiTi wire), and its fitted θ belong to that f_s, so they are
+  not meaningful with another one.
+- **Sampling** as in the paper: Metropolis-within-Gibbs, starting from an independent sample.
+  Each sweep visits the cells in order, proposes a new orientation from f_s and accepts it
+  with probability min{1, exp(θ Σ_{j~i} wᵢⱼ [inn(g′, gⱼ) − inn(gᵢ, gⱼ)])}. The paper found 1000
+  sweeps (`--sweeps`) sufficient. `<out>.json` records the model, the acceptance rate and the
+  mean inn over the pairs every 10 sweeps, to check convergence.
+
+It can't be combined with the moving average.
+
 ## Fitting the radii
 
 With weights wᵢ = rᵢ², the volume of each cell is a function of the weights whose Jacobian
