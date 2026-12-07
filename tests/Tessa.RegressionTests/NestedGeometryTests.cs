@@ -101,6 +101,31 @@ public sealed class NestedGeometryTests : IDisposable
         }
     }
 
+    // Lamellae across grain boundaries: every grain-boundary face counted once, in its pair,
+    // with consistent areas; trace angles only where both grains have lamellae.
+    [Fact]
+    public void BoundaryContactsAccountForEveryBoundaryFace()
+    {
+        var geometry = Build("medium").Geometry;
+        var contacts = BoundaryLamellae.Compute(geometry);
+        double boundaryArea = Enumerable.Range(0, geometry.Faces.Count)
+            .Where(f => geometry.Faces[f].Kind == FaceKind.GrainBoundary)
+            .Sum(f => Vec3.Newell(geometry.Polygon(f)).Length / 2);
+        Assert.Equal(boundaryArea, contacts.Sum(c => c.Area), 12);
+        Assert.Equal(contacts.Count, contacts.Select(c => (c.CellA, c.CellB)).Distinct().Count());
+        Assert.Contains(contacts, c => c.Both > 0);
+        foreach (var c in contacts)
+        {
+            Assert.NotEqual(c.CellA, c.CellB);
+            Assert.InRange(c.Both, 0, Math.Min(c.LamellaA, c.LamellaB) + 1e-15);
+            Assert.InRange(Math.Max(c.LamellaA, c.LamellaB), 0, c.Area + 1e-15);
+            if (c.LamellaA > 0) Assert.True(c.TwinnedA);
+            if (c.TwinnedA && c.TwinnedB) Assert.InRange(c.TraceAngle, 0, 90);
+            else Assert.True(double.IsNaN(c.TraceAngle));
+        }
+        Assert.InRange(BoundaryLamellae.PooledOverlap(contacts), 0.2, 5);
+    }
+
     // nested.tess is consistent: every face belongs to one or two polyhedra (opposite signs),
     // its edges chain its vertices, and the scale section gives each cell's grain and layer.
     [Fact]

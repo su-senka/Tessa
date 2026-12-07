@@ -64,7 +64,9 @@ tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <pa
 tessa plot distributions --run [label=]<run>... --out <prefix>
 tessa plot lamellae --run <run> --out <prefix>
 tessa plot lamella-counts --study <study> --x <key> [--by <key>] --out <prefix>
-          (distributions, lamellae, lamella-counts: --study <study> [--where key=value]... [--by key]... [--labels a,b,…])
+tessa plot disorientations --run <run>... [--permutations <n>] [--seed <n>] --out <prefix>
+tessa plot boundaries --run <run>... --out <prefix>
+          (distributions, lamellae, lamella-counts, disorientations, boundaries: --study <study> [--where key=value]... [--by key]... [--labels a,b,…])
 tessa plot grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>] --out <prefix>
 tessa doctor
 ```

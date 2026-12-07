@@ -562,4 +562,90 @@ public sealed class IpfColoringTests
             Tessa.Crystallography.IpfColoring.Cubic([0.3, 0.7, 1.1], [0, 0, 1]),
             Tessa.Crystallography.IpfColoring.Cubic([0.3, 0.7, 1.1], [0, 0, -1]));
     }
+
+    // ── Cubic disorientation ─────────────────────────────────────────────────
+
+    private static double[,] Mul(double[,] a, double[,] b)
+    {
+        var c = new double[3, 3];
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+                for (int k = 0; k < 3; k++)
+                    c[i, j] += a[i, k] * b[k, j];
+        return c;
+    }
+
+    // Rotation by angle t about the unit axis n (Rodrigues).
+    private static double[,] AxisAngle(double[] n, double t)
+    {
+        double c = Math.Cos(t), s = Math.Sin(t);
+        double[,] k = { { 0, -n[2], n[1] }, { n[2], 0, -n[0] }, { -n[1], n[0], 0 } };
+        var r = new double[3, 3];
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+                r[i, j] = (i == j ? c : 0) + (1 - c) * n[i] * n[j] + s * k[i, j];
+        return r;
+    }
+
+    [Fact]
+    public void CubeHasTwentyFourDistinctRotations()
+    {
+        var rs = CubicDisorientation.Rotations;
+        Assert.Equal(24, rs.Count);
+        string Key(double[,] m) => string.Join(",", m.Cast<double>());
+        Assert.Equal(24, rs.Select(Key).Distinct().Count());
+        // Closed under multiplication.
+        var keys = rs.Select(Key).ToHashSet();
+        Assert.All(rs, a => Assert.All(rs, b => Assert.Contains(Key(Mul(a, b)), keys)));
+    }
+
+    [Fact]
+    public void DisorientationIgnoresCrystalSymmetryAndFindsKnownAngles()
+    {
+        var g = CubicDisorientation.Matrix([0.3, 0.7, 1.1]);
+        Assert.Equal(0, CubicDisorientation.Angle(g, g), 7);
+        Assert.All(CubicDisorientation.Rotations, s => Assert.Equal(0, CubicDisorientation.Angle(g, Mul(s, g)), 7));
+        double u = 1 / Math.Sqrt(3);
+        // Σ3: 60° about <111>; 45° about <001>; 90° about <001> is a symmetry (0°).
+        Assert.Equal(60, CubicDisorientation.Angle(g, Mul(AxisAngle([u, u, u], Math.PI / 3), g)) * 180 / Math.PI, 9);
+        Assert.Equal(45, CubicDisorientation.Angle(g, Mul(AxisAngle([0, 0, 1], Math.PI / 4), g)) * 180 / Math.PI, 9);
+        Assert.Equal(0, CubicDisorientation.Angle(g, Mul(AxisAngle([0, 0, 1], Math.PI / 2), g)), 7);
+        // Symmetric in its arguments.
+        var h = CubicDisorientation.Matrix([2.0, 0.4, 5.0]);
+        Assert.Equal(CubicDisorientation.Angle(g, h), CubicDisorientation.Angle(h, g), 12);
+        // inn: 6/5 for equal orientations, invariant under symmetry.
+        Assert.Equal(1.2, CubicDisorientation.InnerProduct(g, g), 12);
+        Assert.Equal(CubicDisorientation.InnerProduct(g, h), CubicDisorientation.InnerProduct(Mul(CubicDisorientation.Rotations[7], g), h), 12);
+    }
+
+    [Fact]
+    public void UniformPairsFollowMackenzie()
+    {
+        // Mackenzie (1958), cubic: mean ≈ 40.7°, maximum ≈ 62.8°.
+        var a = CubicDisorientation.MackenzieSample(50_000, 3).Select(x => x * 180 / Math.PI).ToArray();
+        Assert.InRange(a.Average(), 40.5, 41.0);
+        Assert.True(a.Max() <= CubicDisorientation.MaxDegrees);
+        Assert.Contains(a, x => x > 60);
+    }
+
+    [Fact]
+    public void RandomLabellingDetectsAlikeNeighboursOnly()
+    {
+        // A chain of 200 grains: neighbours are i, i + 1.
+        var pairs = Enumerable.Range(0, 199).Select(i => (i, i + 1)).ToList();
+        var random = new Random(5);
+        var independent = Enumerable.Range(0, 200).Select(_ => CubicDisorientation.RandomRotation(random)).ToList();
+        // Slowly turning orientations: neighbours 1° apart.
+        var turning = Enumerable.Range(0, 200).Select(i => AxisAngle([0.6, 0, 0.8], i * Math.PI / 180)).ToList();
+
+        var free = OrientationStatistics.RandomLabelling(independent, pairs, 199, 1);
+        var alike = OrientationStatistics.RandomLabelling(turning, pairs, 199, 1);
+        Assert.Equal(2, free.Count);
+        Assert.True(free[0].PValue > 0.05);
+        Assert.Equal(0.01, alike[0].PValue, 12);   // the smallest possible with 199 permutations, two-sided
+        Assert.True(alike[0].Observed < alike[0].NullMean);
+        Assert.True(alike[1].Observed > alike[1].NullMean); // inn: larger for alike orientations
+        var randomPairs = OrientationStatistics.RandomPairAngles(independent, 1000, 2);
+        Assert.Equal(1000, randomPairs.Length);
+    }
 }
