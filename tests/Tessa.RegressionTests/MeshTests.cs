@@ -8,7 +8,9 @@ namespace Tessa.RegressionTests;
 // `tessa mesh` with the real Gmsh, when it is installed (it is not a build requirement).
 public sealed class MeshTests : IDisposable
 {
-    private readonly string _dir = Directory.CreateTempSubdirectory("tessa-mesh-").FullName;
+    // Under the current folder, so the test can also mesh by a relative path (see below).
+    private readonly string _dir = Directory.CreateDirectory(
+        Path.Combine(Environment.CurrentDirectory, "tessa-mesh-" + Guid.NewGuid().ToString("N")[..8])).FullName;
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
@@ -29,7 +31,10 @@ public sealed class MeshTests : IDisposable
 
         var gmsh = new GmshRunner(gmshPath);
         var raw = MeshStage.MeshRun(run.Workspace.WorkspaceDir, new MeshSizing(), gmsh, improve: null);
-        var q = MeshStage.MeshRun(run.Workspace.WorkspaceDir, new MeshSizing(), gmsh, new ImproveOptions());
+        // A path relative to the current folder works too (Gmsh runs in the mesh folder).
+        var relative = Path.GetRelativePath(Environment.CurrentDirectory, run.Workspace.WorkspaceDir);
+        Assert.False(Path.IsPathRooted(relative) || relative.StartsWith("..", StringComparison.Ordinal));
+        var q = MeshStage.MeshRun(relative, new MeshSizing(), gmsh, new ImproveOptions());
 
         // Tessa's improvement only raises the worst angle and keeps every volume exact.
         Assert.True(q["min_dihedral_degrees"]!.GetValue<double>() > raw["min_dihedral_degrees"]!.GetValue<double>());
