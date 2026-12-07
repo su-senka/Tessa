@@ -1,0 +1,4 @@
+# Reference outputs of the original code and the snapshots are compared with Tessa's output
+# byte for byte on the reference platform: never convert their line endings on checkout.
+tests/Tessa.RegressionTests/Fixtures/** -text
+tests/Tessa.RegressionTests/Snapshots/** -text

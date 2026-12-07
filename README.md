@@ -103,7 +103,9 @@ Each run creates a workspace under `target_path`:
 
 ## Reproducibility
 
-The same config and seed give bit-identical results. Every run writes `run.json` into its
+The same config and seed give bit-identical results on the same platform. Across operating
+systems, results agree to the last digit or two: each system's math library rounds sin, cos,
+exp, … differently in the last bit, so numbers may differ by about 1e-15 relative. Every run writes `run.json` into its
 workspace with the Tessa version (including the git commit), platform, model options, input
 file checksums, solver outcome, stage timings and outputs. Its `config` section is a complete
 config with the effective seed filled in — load it as a config file to repeat the run exactly,

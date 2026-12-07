@@ -16,8 +16,7 @@ public class NativeFeretTests
 {
     // The reference data was produced by Clang on Apple silicon. Other compilers or
     // architectures may round differently in the last bit (see native/CMakeLists.txt).
-    private static readonly bool IsReferencePlatform =
-        OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+    private static readonly bool IsReferencePlatform = TextParity.IsReferencePlatform;
 
     private static readonly double FullPrecisionTolerance = IsReferencePlatform ? 0.0 : 1e-12;
 
@@ -28,8 +27,9 @@ public class NativeFeretTests
     {
         var result = Compute(fixture).RoundedToLegacyPrecision();
 
-        Assert.Equal(ReadFixtureText(fixture, "feret"), LegacyText.FormatIntervals(result));
-        Assert.Equal(ReadFixtureText(fixture, "volume_function"), LegacyText.FormatVolumeFunctions(result));
+        TextParity.AssertMatches(ReadFixtureText(fixture, "feret"), LegacyText.FormatIntervals(result), $"{fixture}/feret");
+        TextParity.AssertMatches(ReadFixtureText(fixture, "volume_function"), LegacyText.FormatVolumeFunctions(result),
+            $"{fixture}/volume_function");
     }
 
     [Theory]
