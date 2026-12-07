@@ -271,4 +271,49 @@ public sealed class StudyTests : IDisposable
         var config = JsonNode.Parse(File.ReadAllText(Path.Combine(StudyRunner.RunDirectory(d, plan.Runs[1]), "run.json")))!["config"]!;
         Assert.Contains(Path.Combine("inputs", "r01", "geometry"), config["tessellation_path"]!.GetValue<string>());
     }
+
+    // Aspect regenerates one tessellation per value; size correlation couples each texture's
+    // sample among the inner cells (same orientations, different assignment).
+    [Fact]
+    public void AspectAndSizeCorrelationAreStudyAxes()
+    {
+        var d = Write("""
+            { "base_config": "BASE", "realizations": 1, "seed": 3, "geometry": "regenerate",
+              "generation": { "intensity": 40 },
+              "grid": { "generation.aspect": [1, 2], "size_correlation": [0, 0.9] } }
+            """);
+        var plan = StudyRunner.Plan(d);
+        Assert.Equal(["aspect-1_rho-0_r01", "aspect-1_rho-0p9_r01", "aspect-2_rho-0_r01", "aspect-2_rho-0p9_r01"],
+            plan.Runs.Select(r => r.Id).Order().ToArray());
+        Assert.Equal(4, StudyRunner.Run(plan).Done);
+
+        var r01 = Path.Combine(StudyRunner.InputsDirectory(d), "r01");
+        var stretched = JsonNode.Parse(File.ReadAllText(Path.Combine(r01, "geometry-aspect-2", "microstructure.json")))!;
+        Assert.Equal(2, stretched["parameters"]!["aspect"]!.GetValue<double>());
+        Assert.Null(JsonNode.Parse(File.ReadAllText(Path.Combine(r01, "geometry-aspect-1", "microstructure.json")))!["parameters"]!["aspect"]);
+
+        string Orientations(string id)
+        {
+            var config = JsonNode.Parse(File.ReadAllText(Path.Combine(
+                StudyRunner.RunDirectory(d, plan.Runs.Single(r => r.Id == id)), "run.json")))!["config"]!;
+            return config["orientation_sample_path"]!.GetValue<string>();
+        }
+        var plain = File.ReadAllLines(Orientations("aspect-1_rho-0_r01"));
+        var coupled = File.ReadAllLines(Orientations("aspect-1_rho-0p9_r01"));
+        Assert.NotEqual(plain, coupled);
+        Assert.Equal(plain.Order(), coupled.Order());
+        var record = JsonNode.Parse(File.ReadAllText(Orientations("aspect-1_rho-0p9_r01") + ".json"))!;
+        Assert.InRange(record["size_alignment_spearman_inner"]!.GetValue<double>(), 0.5, 1);
+        Assert.Null(JsonNode.Parse(File.ReadAllText(Orientations("aspect-1_rho-0_r01") + ".json"))!["size_correlation"]);
+    }
+
+    [Fact]
+    public void AspectNeedsRegeneratedGeometry()
+    {
+        var ex = Assert.Throws<StudyException>(() => Write("""
+            { "base_config": "BASE", "realizations": 1, "grid": { "generation.aspect": [2], "size_correlation": [2] } }
+            """));
+        Assert.Contains("generation.aspect needs \"geometry\": \"regenerate\"", ex.Message);
+        Assert.Contains("size_correlation values must be numbers in [-1, 1]", ex.Message);
+    }
 }

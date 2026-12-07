@@ -11,9 +11,19 @@ namespace Tessa.Studies;
 // (inner cells and neighbour matrix) from the thesis model.
 public enum StudyGeometry { Fixed, Regenerate }
 
-// One axis of the parameter grid: a config key (or model.<option>) and its values.
+// One axis of the parameter grid: a config key (or model.<option>), or one of the study's
+// own input keys (Aspect, SizeCorrelation), and its values.
 public sealed record GridAxis(string Key, IReadOnlyList<JsonNode> Values)
 {
+    // The stretch of the regenerated tessellation (PglParameters.Aspect; "regenerate" only).
+    public const string Aspect = "generation.aspect";
+
+    // ρ of SizeOrientationCoupling, applied to each texture's orientation sample.
+    public const string SizeCorrelation = "size_correlation";
+
+    // Keys the study applies to its inputs instead of the run config.
+    public bool IsInputKey => Key is Aspect or SizeCorrelation;
+
     // Short name used in run folder names.
     public string Label => Key switch
     {
@@ -21,6 +31,8 @@ public sealed record GridAxis(string Key, IReadOnlyList<JsonNode> Values)
         "min_lamella_width" => "zeta1",
         "max_lamella_width" => "zeta2",
         "max_lamellae_per_cell" => "lmax",
+        Aspect => "aspect",
+        SizeCorrelation => "rho",
         _ when Key.StartsWith("model.", StringComparison.Ordinal) => Key["model.".Length..],
         _ => Key,
     };
@@ -133,6 +145,12 @@ public sealed record StudyDefinition
                         errors.Add($"grid: {key} has a null value");
                     else if (array.Select(v => v!.ToJsonString()).Distinct().Count() != array.Count)
                         errors.Add($"grid: {key} lists a value twice");
+                    else if (key == GridAxis.Aspect && geometry != StudyGeometry.Regenerate)
+                        errors.Add($"grid: {key} needs \"geometry\": \"regenerate\"");
+                    else if (key == GridAxis.Aspect && !array.All(v => v is JsonValue av && av.TryGetValue(out double a) && a > 0 && double.IsFinite(a)))
+                        errors.Add($"grid: {key} values must be positive numbers");
+                    else if (key == GridAxis.SizeCorrelation && !array.All(v => v is JsonValue av && av.TryGetValue(out double c) && c >= -1 && c <= 1))
+                        errors.Add($"grid: {key} values must be numbers in [-1, 1]");
                     else
                         grid.Add(new GridAxis(key, array.Select(v => v!.DeepClone()).ToList()));
                 }

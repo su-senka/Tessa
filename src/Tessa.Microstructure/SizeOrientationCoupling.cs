@@ -13,8 +13,30 @@ namespace Tessa.Microstructure;
 // ρ > 0: larger grains are better aligned; ρ < 0: smaller grains are; ρ = 0 is a random
 // relabelling (independent marking). The rank correlation it gives is ≈ (6/π) asin(ρ/2).
 // Incompatible with the moving average, whose orientations depend on the neighbours.
+//
+// In a tessellation (CoupleInner) only the inner cells are coupled, among themselves, with
+// their exact volumes: the orientations sampled for them are reassigned, so their ODF is
+// unchanged, and the cells cut by the box (never simulated) keep theirs.
 public static class SizeOrientationCoupling
 {
+    // Seed of the coupling for an orientation sampler seed (generate-inputs and studies).
+    public static int SeedFor(uint orientationSeed) => unchecked((int)orientationSeed) ^ 0x5A17;
+
+    public static List<double[]> CoupleInner(IReadOnlyList<double[]> sample, IReadOnlyList<double> volumes,
+        IReadOnlyList<int> innerCells, TextureComponent component, double rho, int seed)
+    {
+        var coupled = Couple(innerCells.Select(i => sample[i]).ToList(), innerCells.Select(i => volumes[i]).ToList(),
+            component, rho, seed);
+        var result = sample.ToList();
+        for (int k = 0; k < innerCells.Count; k++) result[innerCells[k]] = coupled[k];
+        return result;
+    }
+
+    // Spearman correlation between volume and alignment over the given cells.
+    public static double Realized(IReadOnlyList<double[]> sample, IReadOnlyList<double> volumes,
+        IReadOnlyList<int> cells, TextureComponent component) =>
+        Spearman(cells.Select(i => volumes[i]).ToList(), cells.Select(i => Alignment(sample[i], component)).ToList());
+
     public static List<double[]> Couple(
         IReadOnlyList<double[]> sample, IReadOnlyList<double> volumes, TextureComponent component, double rho, int seed)
     {
