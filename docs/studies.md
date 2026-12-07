@@ -90,6 +90,14 @@ Each summary cell is `mean (SD)` over the realizations with the 95% confidence i
 the mean, mean ± t(0.975, n − 1)·SD/√n, as in the paper. NaN values (e.g. no twinned grain)
 are left out of n.
 
+### Outliers
+
+`study.csv` has a `<quantity>_outlier` column (1 or 0) for every quantity, and summary.md
+lists the flagged runs. The rule: a run is an outlier in a quantity when its value lies
+outside Tukey's fences of its grid point, [Q1 − 1.5·IQR, Q3 + 1.5·IQR], with R's default
+quartiles (type 7); grid points with fewer than 4 finished runs have no fences. (A z-score
+rule doesn't work with 10 realizations: the sample's own SD bounds |z| by (n − 1)/√n ≈ 2.85.)
+
 `study.csv` loads directly into `tessa fit`:
 
 ```
@@ -97,3 +105,16 @@ tessa fit --data study.csv --formula "vl ~ kappa * macroscopic_strain"
 ```
 
 `model.<option>` columns are written as `model_<option>`.
+
+## Packaging for FEM
+
+```
+tessa mesh path/to/runs/*
+tessa study path/to/study.json --package study-fem.zip
+```
+
+packs every run's `2scale.inp`, mesh `subcells.csv` and `mesh_quality.json`, the exact
+geometry (`nested.tess`, `subcells.csv`), `results.json`, `fraction_check.csv` and
+`run.json`, with study.json, the manifest and the tables and a README describing the files.
+Gmsh's intermediate files are left out. Every run must be done and meshed;
+`--finished-only` packs just those that are.

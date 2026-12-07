@@ -31,6 +31,7 @@ public partial class StudyView : UserControl
     private void ShowChart()
     {
         ChartHost.Content = null;
+        DistributionHost.Content = null;
         if (_vm is not { Results: { } results, Layout: { } layout } vm || results.Values.Count == 0) return;
         var theme = ActualThemeVariant == ThemeVariant.Dark ? ChartTheme.Dark : ChartTheme.Light;
         int series = layout.ColumnAxis is null ? 1 : layout.Rows;
@@ -49,6 +50,19 @@ public partial class StudyView : UserControl
             Tessa.Studies.StudySummary.Metrics[metric].Title,
             "Mean per grid point with its 95% confidence interval (Student's t)",
             plot => StudyCharts.MeansWithIntervals(plot, results, layout, metric, theme), height: 340);
+        DistributionHost.Content = ChartCard.Create(
+            "Distribution over the realizations",
+            "Every run as a dot; box from Q1 to Q3 with the median, whiskers to Tukey's fences (1.5·IQR); rings mark outliers",
+            plot => StudyCharts.Distribution(plot, results, layout, metric, theme), height: 340);
+    }
+
+    private async void OnPackage(object? sender, RoutedEventArgs e)
+    {
+        var dialogs = (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Dialogs;
+        if (_vm is not { Plan: { } plan } vm || dialogs is null) return;
+        vm.PackageText = vm.PackageReadiness();
+        if (await dialogs.SaveFileAsync("Package for FEM", plan.Definition.Name + "-fem.zip", ["*.zip"]) is not { } path) return;
+        await vm.PackageAsync(path);
     }
 
     private async void OnChooseBaseConfig(object? sender, RoutedEventArgs e)

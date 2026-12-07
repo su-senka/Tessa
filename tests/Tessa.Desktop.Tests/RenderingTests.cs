@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Tessa.Config;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
@@ -38,13 +39,13 @@ public sealed class RenderingTests : IDisposable
         if (gmshPath is not null)
             MeshStage.MeshRun(RunLibrary.Discover([_dir]).Single().WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath));
 
-        // A study to show: κ × ε on the tiny example, three realizations.
+        // A study to show: κ × ε on the tiny example, six realizations (enough for box plots).
         var studyFile = Path.Combine(_dir, "study", "study.json");
         Directory.CreateDirectory(Path.GetDirectoryName(studyFile)!);
         File.WriteAllText(studyFile, new System.Text.Json.Nodes.JsonObject
         {
             ["base_config"] = Path.Combine(Headless.RepoRoot, "examples", "tiny", "config.json"),
-            ["realizations"] = 3,
+            ["realizations"] = 6,
             ["seed"] = 5,
             ["grid"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "kappa": [0, 20], "macroscopic_strain": [0.1, 0.15, 0.2] }"""),
         }.ToJsonString());
@@ -157,6 +158,12 @@ public sealed class RenderingTests : IDisposable
                     study.SelectedTab = tab;
                     Capture($"study-{tab.ToString().ToLowerInvariant()}");
                 }
+                // The results page scrolled down to the distribution chart.
+                var results = window.GetVisualDescendants().OfType<ScrollViewer>()
+                    .First(s => s.IsEffectivelyVisible && s.GetVisualDescendants().OfType<ContentControl>().Any(c => c.Name == "DistributionHost"));
+                results.ScrollToEnd();
+                Capture("study-distribution");
+                results.ScrollToHome();
                 vm.Regression.DataPath = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "stats", "synthetic.csv");
                 vm.Regression.CompareFormula = "TSED ~ 0 + epsilon + I(epsilon^2)";
                 vm.Regression.FitCommand.Execute(null);
@@ -201,7 +208,7 @@ public sealed class RenderingTests : IDisposable
             }
         });
 
-        Assert.Equal(2 * (18 + (gmshPath is null ? 0 : 2)) + 1, frames);
+        Assert.Equal(2 * (19 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

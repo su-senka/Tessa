@@ -22,6 +22,11 @@ public static class StudySummary
     public const string SummaryCsv = "summary.csv";
     public const string SummaryMd = "summary.md";
 
+    public static readonly string OutlierRule = string.Create(CultureInfo.InvariantCulture,
+        $"A run is an outlier in a quantity when its value lies outside Tukey's fences of its grid point, " +
+        $"[Q1 − {TukeyFences.K}·IQR, Q3 + {TukeyFences.K}·IQR], with R's default quartiles (type 7); " +
+        $"grid points with fewer than {TukeyFences.MinCount} finished runs have no fences.");
+
     public static readonly IReadOnlyList<StudyMetric> Metrics =
     [
         new("vl", "Twinned volume fraction V_L (inner grains)",
@@ -62,12 +67,22 @@ public static class StudySummary
                 : Directory.Exists(StudyRunner.RunDirectory(d, run)) ? "incomplete" : "pending";
         }
         var summaries = new Dictionary<(int, int), MeanSummary>();
+        var fences = new Dictionary<(int, int), TukeyFences?>();
+        var outliers = values.ToDictionary(kv => kv.Key, _ => new bool?[Metrics.Count]);
         foreach (var group in plan.Runs.GroupBy(r => r.Point))
+        {
+            var done = group.Where(r => values.ContainsKey(r.Id)).ToList();
             for (int m = 0; m < Metrics.Count; m++)
-                summaries[(group.Key, m)] = Statistics.Summarize(group
-                    .Where(r => values.ContainsKey(r.Id))
-                    .Select(r => values[r.Id][m]));
-        return new StudyResults(plan, values, status, summaries);
+            {
+                summaries[(group.Key, m)] = Statistics.Summarize(done.Select(r => values[r.Id][m]));
+                var f = TukeyFences.Of(done.Select(r => values[r.Id][m]));
+                fences[(group.Key, m)] = f;
+                if (f is not null)
+                    foreach (var run in done)
+                        outliers[run.Id][m] = f.IsOutlier(values[run.Id][m]);
+            }
+        }
+        return new StudyResults(plan, values, status, summaries, fences, outliers);
     }
 
     public static IReadOnlyList<string> Write(StudyPlan plan) => Write(Compute(plan));
@@ -99,7 +114,8 @@ public static class StudySummary
         var (plan, values, status) = (results.Plan, results.Values, results.Status);
         var d = plan.Definition;
         var sb = new StringBuilder();
-        sb.AppendJoin(',', ["run", "point", "realization", .. GridColumns(d), "seed", "status", .. Metrics.Select(m => m.Column)])
+        sb.AppendJoin(',', ["run", "point", "realization", .. GridColumns(d), "seed", "status", .. Metrics.Select(m => m.Column),
+                .. Metrics.Select(m => m.Column + "_outlier")])
             .Append('\n');
         foreach (var run in plan.Runs)
         {
@@ -108,6 +124,9 @@ public static class StudySummary
             row.Add(Str(run.Seeds.Run));
             row.Add(status[run.Id]);
             row.AddRange(values.TryGetValue(run.Id, out var v) ? v.Select(F) : Metrics.Select(_ => ""));
+            row.AddRange(results.Outliers.TryGetValue(run.Id, out var o)
+                ? o.Select(flag => flag switch { true => "1", false => "0", null => "" })
+                : Metrics.Select(_ => ""));
             sb.AppendJoin(',', row).Append('\n');
         }
         return sb.ToString();
@@ -158,6 +177,17 @@ public static class StudySummary
                 sb.Append(" |\n");
             }
         }
+
+        sb.Append("\n## Outliers\n\n").Append(OutlierRule).Append("\n\n");
+        var flagged = plan.Runs.Where(r => results.Outliers.TryGetValue(r.Id, out var o) && o.Any(x => x == true)).ToList();
+        if (flagged.Count == 0) sb.Append("None.\n");
+        foreach (var run in flagged)
+        {
+            var o = results.Outliers[run.Id];
+            var which = Metrics.Select((m, i) => (m, i)).Where(t => o[t.i] == true)
+                .Select(t => $"{t.m.Column} = {results.Values[run.Id][t.i].ToString("F" + t.m.Digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)}");
+            sb.Append("- ").Append(run.Id).Append(": ").AppendJoin(", ", which).Append('\n');
+        }
         return sb.ToString();
     }
 
@@ -170,13 +200,16 @@ public static class StudySummary
     }
 }
 
-// The finished runs' quantities (by run id), every run's status and the summary per
-// (grid point, metric index).
+// The finished runs' quantities (by run id), every run's status, the summary and Tukey's
+// fences per (grid point, metric index), and the outlier flags per run and metric.
 public sealed record StudyResults(
     StudyPlan Plan,
     IReadOnlyDictionary<string, double[]> Values,
     IReadOnlyDictionary<string, string> Status,
-    IReadOnlyDictionary<(int Point, int Metric), MeanSummary> Summaries);
+    IReadOnlyDictionary<(int Point, int Metric), MeanSummary> Summaries,
+    IReadOnlyDictionary<(int Point, int Metric), TukeyFences?> Fences,
+    // Per run and metric: true or false, or null when its grid point has no fences.
+    IReadOnlyDictionary<string, bool?[]> Outliers);
 
 // The paper's table layout: the combinations of all grid keys but the last down, the last
 // key's values across (a single key goes down, with one column).

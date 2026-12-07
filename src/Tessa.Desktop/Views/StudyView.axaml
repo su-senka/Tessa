@@ -310,24 +310,31 @@
     </ScrollViewer>
 
     <!-- Results -->
-    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
+    <!-- No horizontal scrolling of the page, so the toolbar wraps; the table scrolls on its own. -->
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                   IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}">
       <StackPanel Margin="24,0,24,32" Spacing="10">
         <WrapPanel Orientation="Horizontal">
+          <WrapPanel.Styles>
+            <Style Selector="WrapPanel > Button"><Setter Property="Margin" Value="0,0,8,6" /></Style>
+          </WrapPanel.Styles>
           <ComboBox ItemsSource="{Binding MetricTitles}" SelectedIndex="{Binding SelectedMetric}" Width="320"
                     Margin="0,0,16,6" AutomationProperties.Name="Quantity" />
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
             <Button Content="Update Tables" Command="{Binding WriteTablesCommand}"
                     ToolTip.Tip="Read the finished runs again and write study.csv, summary.csv and summary.md" />
             <Button Content="Open summary.md" Command="{Binding OpenSummaryCommand}" />
             <Button Content="Fit in Regression" Command="{Binding OpenInRegressionCommand}"
                     ToolTip.Tip="Open study.csv in the Regression tool (one row per run)" />
-          </StackPanel>
+            <Button Content="Package for FEM…" Click="OnPackage" IsEnabled="{Binding !IsPackaging}"
+                    ToolTip.Tip="One zip with every meshed run's 2scale.inp, sub-cell table, geometry and run record, plus the study's tables" />
         </WrapPanel>
+        <TextBlock Classes="subheadline secondary" Text="{Binding PackageText}" TextWrapping="Wrap"
+                   IsVisible="{Binding PackageText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="callout secondary" Text="No finished runs yet." IsVisible="{Binding !HasResults}" />
         <StackPanel Spacing="10" IsVisible="{Binding HasResults}">
           <TextBlock Classes="subheadline secondary" Text="{Binding ResultsCaption}" TextWrapping="Wrap" />
           <!-- The paper's layout: the other parameters down, the last one across. -->
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
           <Border Classes="group" Padding="14,8" HorizontalAlignment="Left">
             <StackPanel>
               <StackPanel Orientation="Horizontal">
@@ -369,7 +376,9 @@
               </ItemsControl>
             </StackPanel>
           </Border>
+          </ScrollViewer>
           <ContentControl Name="ChartHost" Width="680" HorizontalAlignment="Left" />
+          <ContentControl Name="DistributionHost" Width="680" HorizontalAlignment="Left" />
         </StackPanel>
       </StackPanel>
     </ScrollViewer>

@@ -50,6 +50,22 @@ internal static class StudyCommand
             return 0;
         }
 
+        if (ArgParser.GetString(flags, "--package") is { } zip)
+        {
+            try
+            {
+                var p = StudyPackage.Write(plan, zip, finishedOnly: ArgParser.HasFlag(flags, "--finished-only"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"wrote {p.ZipPath}: {p.Runs} runs, {p.Bytes / 1e6:F1} MB"));
+                return 0;
+            }
+            catch (Exception ex) when (ex is StudyException or IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"ERROR: {ex.Message}");
+                return 1;
+            }
+        }
+
         if (ArgParser.HasFlag(flags, "--summary"))
         {
             foreach (var file in StudySummary.Write(plan)) Console.WriteLine($"wrote {file}");
@@ -109,7 +125,7 @@ internal static class StudyCommand
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Usage: tessa study <study.json | study dir> [--jobs <n>] [--plan | --summary]");
+        Console.WriteLine("Usage: tessa study <study.json | study dir> [--jobs <n>] [--plan | --summary | --package <zip>]");
         Console.WriteLine();
         Console.WriteLine("Runs every grid point of the study for each realization into <study dir>/runs and");
         Console.WriteLine("writes study.csv, summary.csv and summary.md (mean, SD and 95% t interval per grid");
@@ -120,5 +136,8 @@ internal static class StudyCommand
         Console.WriteLine("  --jobs <n>    Runs at a time (default: half the processor count).");
         Console.WriteLine("  --plan        List the runs, their seeds and state; run nothing.");
         Console.WriteLine("  --summary     Only rewrite the tables from the finished runs.");
+        Console.WriteLine("  --package <zip>   Pack the meshed runs for FEM: per run 2scale.inp, subcells.csv,");
+        Console.WriteLine("                    mesh quality, nested.tess, results and run.json, plus the tables.");
+        Console.WriteLine("  --finished-only   With --package: skip runs that aren't done or meshed.");
     }
 }
