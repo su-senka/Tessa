@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tessa.Analysis\Tessa.Analysis.csproj" />
+    <ProjectReference Include="..\Tessa.Config\Tessa.Config.csproj" />
+    <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
+    <ProjectReference Include="..\Tessa.Microstructure\Tessa.Microstructure.csproj" />
+    <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />
+    <ProjectReference Include="..\Tessa.Texture\Tessa.Texture.csproj" />
+  </ItemGroup>
+
+</Project>

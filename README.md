@@ -56,6 +56,7 @@ tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--ka
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
 tessa geometry <run dir>...
 tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [--no-improve] [--gmsh <path>]
+tessa study <study.json | study dir> [--jobs <n>] [--plan | --summary]
 tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <path>] [--grid "x=lo:hi:n,…" --grid-out <csv>]
           [--plot <prefix> [--curve "x=lo:hi"]]
 tessa plot distributions --run [label=]<run>... --out <prefix>
@@ -94,6 +95,10 @@ these commands.
   Neper's (`poly<N>` element sets), per-sub-cell volumes and a quality report; Tessa
   removes Gmsh's slivers (smoothing, flips, insertion) without changing the geometry. See
   [docs/meshing.md](docs/meshing.md).
+- `study` runs a parameter grid (any config keys) × realizations in parallel, continues an
+  interrupted study, and writes `study.csv` (one row per run, ready for `tessa fit`) and
+  per-grid-point summaries in the paper's form: mean, SD and the 95% Student-t interval. Mesh
+  its runs afterwards with `tessa mesh`. See [docs/studies.md](docs/studies.md).
 - `doctor` checks the .NET runtime, the native voro++ library, Neper, Gmsh and CMake.
 
 Each run creates a workspace under `target_path`:
@@ -163,6 +168,7 @@ between the smallest and the largest grain. The two end values are the optional 
 | `src/Tessa.Geometry` | Exact nested tessellation (grains split into layers, shared faces), `.tess` and `.vtu` writers |
 | `src/Tessa.Meshing` | Meshing with Gmsh (external process): `.geo` writer, `.msh` reader, element quality, Abaqus `.inp` writer |
 | `src/Tessa.Analysis` | Results tables, histograms, 2D KDE, linear regression |
+| `src/Tessa.Studies` | Studies: parameter grid × realizations, paired seeds, resumable runs, summary tables |
 | `src/Tessa.Plotting` | Thesis figures (ScottPlot) |
 | `src/Tessa.Texture` | Orientation sampling (textured, moving average) with NumPy's random stream |
 | `src/Tessa.Neper` | Two-scale Neper tessellation (grains split into twin lamellae) |
