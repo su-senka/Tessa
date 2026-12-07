@@ -181,7 +181,7 @@
                   <Border Classes="row">
                     <Grid ColumnDefinitions="220,*,Auto">
                       <AutoCompleteBox Text="{Binding Key}" ItemsSource="{Binding Owner.KnownKeys}" FilterMode="Contains"
-                                       MinimumPrefixLength="0" Watermark="config key" Classes="mono"
+                                       MinimumPrefixLength="0" PlaceholderText="config key" Classes="mono"
                                        AutomationProperties.Name="Parameter" />
                       <TextBox Grid.Column="1" Margin="8,0,0,0" Classes="mono" Text="{Binding Values}"
                                PlaceholderText="values, e.g. 0.15, 0.2, 0.25" AutomationProperties.Name="Values" />

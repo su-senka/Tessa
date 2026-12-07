@@ -33,7 +33,10 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(TessaSkipNativeBuild)' != 'true'">
-    <None Include="$(TessaNativeLibPath)" Link="$(TessaNativeLibName)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- ExcludeFromSingleFile: a single-file publish would otherwise embed a .dll (Windows)
+         in the executable, where it can't be loaded; it stays next to it on every platform. -->
+    <None Include="$(TessaNativeLibPath)" Link="$(TessaNativeLibName)" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
   </ItemGroup>
 
   <Target Name="BuildTessaNative"
