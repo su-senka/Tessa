@@ -118,3 +118,21 @@ geometry (`nested.tess`, `subcells.csv`), `results.json`, `fraction_check.csv` a
 `run.json`, with study.json, the manifest and the tables and a README describing the files.
 Gmsh's intermediate files are left out. Every run must be done and meshed;
 `--finished-only` packs just those that are.
+
+## Figures
+
+`tessa plot` draws the thesis figures from a study's finished runs, pooling the
+realizations of each panel:
+
+```
+tessa plot distributions --study S --where eps=0.1 --by kappa --out fig      # Figs. 5 and 6
+tessa plot lamella-counts --study S --by kappa --x eps --out fig            # Fig. 7
+tessa plot lamellae --study S --where kappa=0 --where eps=0.2 --out fig     # Fig. 8
+```
+
+`--where key=value` keeps runs with that grid value (repeatable; grid keys or their short
+names), `--by key` makes one panel per value, `--labels` renames the panels.
+`lamella-counts` plots the share of inner grains with 1, 2, … lamellae against `--x`, the
+mean over the realizations with its 95% t interval. Each figure also gets
+`<prefix>-<figure>-provenance.json`: the command, the Tessa version, the SHA-256 of
+study.json and study_manifest.json, and of every used run's run.json and results.json.

@@ -210,6 +210,33 @@ public sealed class StudyTests : IDisposable
             Assert.DoesNotContain(names, n => n.EndsWith("mesh.msh", StringComparison.Ordinal));
         }
 
+        // Selections for figures: by grid values (keys or short names), grouped by a key.
+        var groups = StudySelection.Select(plan, [("eps", "0.2")], ["kappa"]);
+        Assert.Equal(["kappa = 0", "kappa = 20"], groups.Select(g => g.Label));
+        Assert.All(groups, g => Assert.Equal(2, g.Runs.Count));
+        Assert.All(groups.SelectMany(g => g.Runs), r => Assert.Equal(0.2, r.Values[1].GetValue<double>()));
+        Assert.Single(StudySelection.Select(plan, [("macroscopic_strain", "0.10"), ("kappa", "20")], []));
+        Assert.Contains("no value 0.3", Assert.Throws<StudyException>(() => StudySelection.Select(plan, [("eps", "0.3")], [])).Message);
+        Assert.Contains("not a grid key", Assert.Throws<StudyException>(() => StudySelection.Select(plan, [], ["zeta1"])).Message);
+        var provenance = StudySelection.Provenance(plan, groups[0].Runs, ["tessa", "plot"], ["a.png"]);
+        Assert.Equal(2, provenance["runs"]!.AsArray().Count);
+        Assert.Equal(64, provenance["runs"]![0]!["run_json_sha256"]!.GetValue<string>().Length);
+        Assert.NotNull(provenance["study"]!["manifest_sha256"]);
+
+        // tessa plot from the study: Fig. 7 over ε per κ, and the pooled histograms.
+        var prefix = Path.Combine(_dir, "fig");
+        Assert.Equal(0, Tessa.Cli.Commands.PlotCommand.Handle(
+            ["lamella-counts", "--study", d.Directory, "--by", "kappa", "--x", "eps", "--out", prefix]));
+        Assert.True(new FileInfo(prefix + "-lamella-counts.png").Length > 1000);
+        var used = JsonNode.Parse(File.ReadAllText(prefix + "-lamella-counts-provenance.json"))!["runs"]!.AsArray();
+        Assert.Equal(8, used.Count);
+        Assert.Equal(0, Tessa.Cli.Commands.PlotCommand.Handle(
+            ["distributions", "--study", d.Directory, "--where", "eps=0.1", "--by", "kappa", "--labels", "κ = 0,κ = 20", "--out", prefix]));
+        Assert.True(File.Exists(prefix + "-volume-fraction.png"));
+        Assert.Equal(4, JsonNode.Parse(File.ReadAllText(prefix + "-distributions-provenance.json"))!["runs"]!.AsArray().Count);
+        Assert.Equal(2, Tessa.Cli.Commands.PlotCommand.Handle(
+            ["distributions", "--study", d.Directory, "--by", "kappa", "--labels", "one", "--out", prefix]));
+
         // A changed seed doesn't mix with the finished runs.
         File.WriteAllText(d.FilePath, File.ReadAllText(d.FilePath).Replace("\"seed\": 11", "\"seed\": 12"));
         var changed = StudyDefinition.Load(d.FilePath);

@@ -123,6 +123,60 @@ public static class Figures
         return SaveColumns([qq, rf], path, 1200, 500);
     }
 
+    // Fig. 7 of the paper: the share of inner grains with k = 1 … k_max lamellae against a
+    // swept parameter, one panel per group; per x the mean over the realizations with its
+    // 95% t interval. Line styles as the paper's (k = 1 solid, 2 dashed, 3 dotted where the
+    // paper dash-dots), also coloured.
+    public static string LamellaCounts(
+        IReadOnlyList<(string Label, IReadOnlyList<(double X, IReadOnlyList<double[]> Shares)> Points)> panels,
+        string xLabel, string path)
+    {
+        var palette = new ScottPlot.Palettes.Category10();
+        LinePattern[] patterns = [LinePattern.Solid, LinePattern.Dashed, LinePattern.Dotted, LinePattern.DenselyDashed];
+        int kMax = panels.SelectMany(p => p.Points).SelectMany(p => p.Shares).Select(s => s.Length).DefaultIfEmpty(0).Max();
+        var plots = panels.Select((panel, index) =>
+        {
+            var plot = new Plot();
+            var xs = panel.Points.Select(p => p.X).ToArray();
+            double span = xs.Length > 1 ? xs.Max() - xs.Min() : 1;
+            for (int k = 1; k <= kMax; k++)
+            {
+                var color = palette.GetColor(k - 1);
+                var summaries = panel.Points
+                    .Select(p => Statistics.Summarize(p.Shares.Select(s => k <= s.Length ? s[k - 1] : 0)))
+                    .ToList();
+                var line = plot.Add.ScatterLine(xs, summaries.Select(s => s.Mean).ToArray(), color);
+                line.LinePattern = patterns[(k - 1) % patterns.Length];
+                line.LineWidth = 2;
+                line.MarkerSize = 6;
+                line.MarkerShape = MarkerShape.FilledCircle;
+                line.LegendText = k == 1 ? "1 lamella" : $"{k} lamellae";
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    if (double.IsNaN(summaries[i].Low)) continue;
+                    var bar = plot.Add.Line(xs[i], summaries[i].Low, xs[i], summaries[i].High);
+                    bar.Color = color;
+                    bar.LineWidth = 1.5f;
+                    foreach (var y in new[] { summaries[i].Low, summaries[i].High })
+                    {
+                        var cap = plot.Add.Line(xs[i] - span * 0.01, y, xs[i] + span * 0.01, y);
+                        cap.Color = color;
+                        cap.LineWidth = 1.5f;
+                    }
+                }
+            }
+            plot.Title(panel.Label, 15);
+            plot.YLabel("Relative frequency", 15);
+            plot.XLabel(xLabel, 15);
+            plot.Axes.SetLimitsY(0, 1);
+            if (xs.Length > 0) plot.Axes.SetLimitsX(xs.Min() - span * 0.05, xs.Max() + span * 0.05);
+            if (index == 0) plot.ShowLegend(Alignment.UpperRight);
+            else plot.HideLegend();
+            return plot;
+        }).ToList();
+        return SaveRows(plots, path, 800, 360 * plots.Count);
+    }
+
     // linreg.R: data points of y against one variable, grouped by a categorical column,
     // with the fitted curve of each group.
     public static string RegressionCurves(

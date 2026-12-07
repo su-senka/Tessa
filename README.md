@@ -58,11 +58,13 @@ tessa sample-orientations --out <path> [--neighbors <M> | --config <path>] [--ka
 tessa export <run dir | results.json>... --out <dir> [--labels <csv>] [--all-cells]
 tessa geometry <run dir>...
 tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [--no-improve] [--gmsh <path>]
-tessa study <study.json | study dir> [--jobs <n>] [--plan | --summary]
+tessa study <study.json | study dir> [--jobs <n>] [--plan | --summary | --package <zip>]
 tessa fit --data <csv> --formula "y ~ terms" [--compare "y ~ terms"] [--json <path>] [--grid "x=lo:hi:n,…" --grid-out <csv>]
           [--plot <prefix> [--curve "x=lo:hi"]]
 tessa plot distributions --run [label=]<run>... --out <prefix>
 tessa plot lamellae --run <run> --out <prefix>
+tessa plot lamella-counts --study <study> --x <key> [--by <key>] --out <prefix>
+          (distributions, lamellae, lamella-counts: --study <study> [--where key=value]... [--by key]... [--labels a,b,…])
 tessa plot grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>] --out <prefix>
 tessa doctor
 ```
