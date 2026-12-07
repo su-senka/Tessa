@@ -319,19 +319,117 @@
         <CheckBox Content="Twinned grains only" IsChecked="{Binding TwinnedOnly}" />
       </StackPanel>
       <Border Grid.Row="1" Classes="group" Padding="0" ClipToBounds="True">
-        <DataGrid ItemsSource="{Binding Grains}" SelectedItem="{Binding SelectedGrain}" IsReadOnly="True" CanUserSortColumns="True" AutoGenerateColumns="False"
-                  AutomationProperties.Name="Grains">
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="Grain" Binding="{Binding Grain}" Width="Auto" />
-            <DataGridTextColumn Header="Inner" Binding="{Binding InnerText}" Width="Auto" />
-            <DataGridTextColumn Header="Propensity" Binding="{Binding Propensity, StringFormat={}{0:0.0000}}" Width="Auto" />
-            <DataGridTextColumn Header="Threshold" Binding="{Binding Threshold, StringFormat={}{0:0.0000}}" Width="Auto" />
-            <DataGridTextColumn Header="Vol. fraction" Binding="{Binding VolumeFraction, StringFormat={}{0:0.0000}}" Width="Auto" />
-            <DataGridTextColumn Header="Volume" Binding="{Binding Volume, StringFormat={}{0:0.000000}}" Width="Auto" />
-            <DataGridTextColumn Header="Feret length" Binding="{Binding FeretLength, StringFormat={}{0:0.0000}}" Width="Auto" />
-            <DataGridTextColumn Header="Lamellae" Binding="{Binding Lamellae}" Width="Auto" />
-          </DataGrid.Columns>
-        </DataGrid>
+        <!-- TableView (read-only, virtualized): Avalonia's DataGrid is deprecated. It has no
+             built-in sorting, so each header is a button that sorts in the view model. -->
+        <TableView ItemsSource="{Binding Grains}" SelectedItem="{Binding SelectedGrain}" SelectionMode="Single"
+                   AutomationProperties.Name="Grains">
+          <TableView.Columns>
+            <TableViewColumn Binding="{Binding Grain}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[0].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[0]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[0].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[0].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[0].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding InnerText}" Width="Auto">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[1].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[1]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[1].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[1].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[1].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding Propensity, StringFormat={}{0:0.0000}}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[2].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[2]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[2].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[2].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[2].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding Threshold, StringFormat={}{0:0.0000}}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[3].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[3]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[3].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[3].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[3].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding VolumeFraction, StringFormat={}{0:0.0000}}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[4].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[4]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[4].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[4].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[4].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding Volume, StringFormat={}{0:0.000000}}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[5].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[5]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[5].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[5].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[5].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding FeretLength, StringFormat={}{0:0.0000}}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[6].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[6]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[6].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[6].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[6].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+            <TableViewColumn Binding="{Binding Lamellae}" Width="Auto" HorizontalContentAlignment="Right">
+              <TableViewColumn.Header>
+                <Button Classes="sortHeader number"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[7].AccessibleName}"
+                        Command="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).SortGrainsCommand}"
+                        CommandParameter="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[7]}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[7].Title}" />
+                    <TextBlock Classes="sortArrow" Text="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[7].Arrow}" Opacity="{Binding $parent[UserControl].((vm:RunDetailViewModel)DataContext).GrainColumns[7].ArrowOpacity}" />
+                  </StackPanel>
+                </Button>
+              </TableViewColumn.Header>
+            </TableViewColumn>
+          </TableView.Columns>
+        </TableView>
       </Border>
     </Grid>
 

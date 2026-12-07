@@ -321,6 +321,31 @@ public sealed class ViewModelTests : IDisposable
         Assert.Contains(section.Shapes, s => !s.Dimmed);
     }
 
+    // Clicking a header sorts by it (again: reversed), within the filter, keeping the selection.
+    [Fact]
+    public void GrainsSortByColumnAndKeepTheSelection()
+    {
+        var run = MediumRun("sorting");
+        Assert.Equal(run.Grains.Select(g => g.Grain).Order(), run.Grains.Select(g => g.Grain));
+        var volume = run.GrainColumns.Single(c => c.Title == "Volume");
+        run.SelectedGrain = run.Grains[3];
+        var selected = run.SelectedGrain;
+
+        run.SortGrainsCommand.Execute(volume);
+        Assert.Equal(System.ComponentModel.ListSortDirection.Ascending, volume.Direction);
+        Assert.Equal("Volume ▲", volume.Text);
+        Assert.Equal(run.Grains.Select(g => g.Volume).Order(), run.Grains.Select(g => g.Volume));
+        Assert.Null(run.GrainColumns[0].Direction);
+        Assert.Same(selected, run.SelectedGrain);
+
+        run.SortGrainsCommand.Execute(volume);
+        Assert.Equal(run.Grains.Select(g => g.Volume).OrderDescending(), run.Grains.Select(g => g.Volume));
+
+        run.TwinnedOnly = true;
+        Assert.All(run.Grains, g => Assert.True(g.Twinned));
+        Assert.Equal(run.Grains.Select(g => g.Volume).OrderDescending(), run.Grains.Select(g => g.Volume));
+    }
+
     private RunDetailViewModel MediumRun(string name)
     {
         var fixture = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "medium");
