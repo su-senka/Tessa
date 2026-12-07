@@ -277,31 +277,72 @@ public sealed class ViewModelTests : IDisposable
         return Wall(p.X) || Wall(p.Y) || Wall(p.Z);
     }
 
-    // 3D with the run's mesh (needs Gmsh; skipped without it).
+    // 3D with the run's mesh: the elements of 2scale.inp, after Tessa removed Gmsh's slivers
+    // (needs Gmsh; skipped without it).
     [Fact]
-    public async Task ThreeDShowsTheMesh()
+    public async Task ThreeDShowsTheDeliveredMeshAndItsQuality()
     {
         var gmshPath = Tessa.Meshing.GmshExecutable.Discover();
         if (gmshPath is null) return;
         var run = MediumRun("meshed");
-        MeshStage.MeshRun(run.Summary.WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath),
-            improve: null);
+        var quality = MeshStage.MeshRun(run.Summary.WorkspaceDir, new Tessa.Meshing.MeshSizing(),
+            new Tessa.Meshing.GmshRunner(gmshPath), new Tessa.Meshing.ImproveOptions());
         run = new RunDetailViewModel(run.Summary);
         run.SelectedTab = RunTab.Section;
         var section = run.Section;
         section.Mode = SectionMode.ThreeD;
         Assert.True(section.HasMesh);
+        Assert.False(section.ShowsMeshOptions);
         int geometry = section.SceneTriangles.Count;
 
         section.ShowMesh = true;
         for (int i = 0; i < 600 && section.IsLoadingMesh; i++) await Task.Delay(50);
         Assert.False(section.IsLoadingMesh);
+        Assert.True(section.ShowsMeshOptions);
         Assert.True(section.SceneTriangles.Count > 5 * geometry);
         Assert.All(section.SceneTriangles, t => Assert.Equal(7, t.Edges));
+        Assert.All(section.SceneTriangles, t => Assert.True(t.Tag >= 0));
+        // The improved mesh, not Gmsh's: the same smallest angle as mesh_quality.json.
+        double min = quality["min_dihedral_degrees"]!.GetValue<double>();
+        Assert.Contains(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"smallest dihedral {min:0.00}°"), section.MeshStats);
+        Assert.StartsWith(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{quality["elements"]!.GetValue<int>():N0} elements"), section.MeshStats);
+
+        // Quality colours.
+        section.Coloring = SectionColoring.ElementQuality;
+        var palette = section.SceneTriangles.Select(t => t.Color).Distinct().ToList();
+        Assert.True(palette.Count > 10);
+        Assert.Equal(SectionLegend.Quality, section.Legend);
+
+        // Only the worst elements: anywhere in the cube, each marked.
+        section.WorstThreshold = 10;
+        section.WorstOnly = true;
+        int below10 = quality["elements_with_dihedral_below"]!["10"]!.GetValue<int>();
+        Assert.Equal(below10, section.SceneTriangles.Select(t => t.Tag).Distinct().Count());
+        Assert.Equal(below10 <= 300 ? below10 : 0, section.SceneMarkers.Count);
+
+        // Many worst elements: no markers.
+        section.WorstThreshold = 30;
+        Assert.Empty(section.SceneMarkers);
 
         // Without the cut, the mesh's surface is the cube's.
+        section.WorstOnly = false;
         section.CutAtPlane = false;
         Assert.All(section.SceneTriangles, t => Assert.True(OnCubeFace(t.A) && OnCubeFace(t.B) && OnCubeFace(t.C)));
+
+        // Leaving the mesh ends its options.
+        section.ShowMesh = false;
+        Assert.Equal(SectionColoring.Orientation, section.Coloring);
+        Assert.False(section.ShowsMeshOptions);
+    }
+
+    [Fact]
+    public void QualityColoursFollowTheStops()
+    {
+        Assert.Equal(SectionViewModel.QualityStops[0].Color, SectionViewModel.QualityColor(0));
+        Assert.Equal(SectionViewModel.QualityStops[2].Color, SectionViewModel.QualityColor(10));
+        Assert.Equal(SectionViewModel.QualityStops[^1].Color, SectionViewModel.QualityColor(65));
+        var mid = SectionViewModel.QualityColor(7.5);
+        Assert.InRange(mid.G, SectionViewModel.QualityStops[1].Color.G, SectionViewModel.QualityStops[2].Color.G);
     }
 }
 
@@ -322,6 +363,7 @@ public sealed class SoftwareRendererTests
 
         renderer.Render([.. Quad(0.2f, 1), .. Quad(0.8f, 2)], camera, centre, 1, 100, 100, 1);
         Assert.Equal(2, renderer.ItemAt(50, 50));
+        Assert.Equal(-1, renderer.TagAt(50, 50));
         Assert.Equal(-1, renderer.ItemAt(1, 1));
         Assert.Equal(0, renderer.Pixels[0]); // transparent where nothing is drawn
         Assert.NotEqual(0, renderer.Pixels[50 * 100 + 50]);
@@ -341,5 +383,28 @@ public sealed class SoftwareRendererTests
         Assert.Equal(fill, renderer.Pixels[100 * 200 + 100]);
         int left = Enumerable.Range(0, 200).First(x => renderer.Items[100 * 200 + x] == 0);
         Assert.NotEqual(fill, renderer.Pixels[100 * 200 + left]);
+    }
+
+    [Fact]
+    public void TagsAndPanAreApplied()
+    {
+        var renderer = new Tessa.Desktop.Rendering.SoftwareRenderer();
+        Tessa.Desktop.Rendering.SceneTriangle[] quad =
+        [
+            new(new(0.5f, 0, 0), new(0.5f, 1, 0), new(0.5f, 1, 1), 0xFF808080, 0, 0, 41),
+            new(new(0.5f, 0, 0), new(0.5f, 1, 1), new(0.5f, 0, 1), 0xFF808080, 0, 0, 42),
+        ];
+        var centre = new System.Numerics.Vector3(0.5f, 0.5f, 0.5f);
+        var camera = new Tessa.Desktop.Rendering.OrbitCamera(0, 0, 1);
+        renderer.Render(quad, camera, centre, 1, 100, 100, 1);
+        Assert.Equal(41, renderer.TagAt(70, 60)); // right of the diagonal, below it
+        Assert.Equal(42, renderer.TagAt(30, 40));
+
+        // Panning right by the quad's half width moves its left edge to the centre.
+        renderer.Render(quad, camera with { PanX = 0.5 }, centre, 1, 100, 100, 1);
+        Assert.Equal(-1, renderer.ItemAt(48, 50));
+        Assert.Equal(0, renderer.ItemAt(52, 50));
+        var p = (camera with { PanX = 0.5 }).Project(new(0.5f, 0, 0.5f), centre, 1, 100, 100);
+        Assert.Equal(50, p.X, 3);
     }
 }

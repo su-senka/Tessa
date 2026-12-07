@@ -138,6 +138,14 @@
                 <CheckBox Content="Only the selected grain" IsChecked="{Binding SelectedOnly}" />
                 <CheckBox Content="Show the mesh" IsChecked="{Binding ShowMesh}" IsEnabled="{Binding HasMesh}" />
                 <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshCaption}" />
+                <StackPanel Spacing="6" IsVisible="{Binding ShowsMeshOptions}">
+                  <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshStats}" />
+                  <CheckBox IsChecked="{Binding WorstOnly}">
+                    <TextBlock Text="{Binding WorstText}" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <Slider Minimum="1" Maximum="30" Value="{Binding WorstThreshold}" IsEnabled="{Binding WorstOnly}"
+                          TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Worst element threshold" />
+                </StackPanel>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -155,6 +163,9 @@
                            IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Propensity}" />
               <RadioButton GroupName="colour" Content="Twin fraction error"
                            IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=FractionError}" />
+              <RadioButton GroupName="colour" Content="Element quality (mesh)" IsVisible="{Binding ShowsMeshOptions}"
+                           ToolTip.Tip="Smallest dihedral angle of each element"
+                           IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=ElementQuality}" />
               <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding ShowsIpfReference}">
                 <TextBlock Classes="subheadline secondary" Text="Sample direction" />
                 <Border Classes="segmentTrack" HorizontalAlignment="Left">
@@ -211,7 +222,8 @@
         <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding Shows3D}">
           <c:SceneView Triangles="{Binding SceneTriangles}" Highlighted="{Binding SceneHighlight}"
                        FitMin="{Binding FitMin}" FitMax="{Binding FitMax}" ShowCube="{Binding SceneShowsCube}"
-                       HoveredItem="{Binding HoveredItem}" PickCommand="{Binding PickCommand}"
+                       HoveredItem="{Binding HoveredItem}" HoveredTag="{Binding HoveredTag}"
+                       Markers="{Binding SceneMarkers}" PickCommand="{Binding PickCommand}"
                        AutomationProperties.Name="3D view of the microstructure" />
         </Border>
         <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding ShowsSection}">
@@ -255,6 +267,24 @@
                 <TextBlock Classes="caption secondary" Text="{Binding LegendMinText}" />
                 <TextBlock Grid.Column="1" Classes="caption secondary" Text="{Binding LegendMaxText}" HorizontalAlignment="Right" />
               </Grid>
+            </StackPanel>
+            <StackPanel Spacing="2" IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Quality}">
+              <Border Width="200" Height="10" CornerRadius="2">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#B2182B" /><GradientStop Offset="0.125" Color="#E34A33" />
+                    <GradientStop Offset="0.25" Color="#FC8D59" /><GradientStop Offset="0.5" Color="#FDCC8A" />
+                    <GradientStop Offset="1" Color="#DCE3EA" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Canvas Width="200" Height="14">
+                <TextBlock Classes="caption secondary" Text="0°" Canvas.Left="0" />
+                <TextBlock Classes="caption secondary" Text="5°" Canvas.Left="20" />
+                <TextBlock Classes="caption secondary" Text="10°" Canvas.Left="44" />
+                <TextBlock Classes="caption secondary" Text="20°" Canvas.Left="93" />
+                <TextBlock Classes="caption secondary" Text="≥ 40°" Canvas.Left="170" />
+              </Canvas>
             </StackPanel>
             <StackPanel Spacing="2" IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Diverging}">
               <Border Width="200" Height="10" CornerRadius="2">

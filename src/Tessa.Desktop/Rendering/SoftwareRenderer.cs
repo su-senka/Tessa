@@ -5,12 +5,17 @@ namespace Tessa.Desktop.Rendering;
 // A triangle of a scene, oriented outwards (counter-clockwise seen from the front), with its
 // colour (0xAARRGGBB), the item it belongs to (for picking and highlighting) and which of its
 // edges to draw: bit 0 = AB, bit 1 = BC, bit 2 = CA (a polygon split into a fan draws only
-// its own edges, not the fan's diagonals).
-public readonly record struct SceneTriangle(Vector3 A, Vector3 B, Vector3 C, uint Color, int Item, byte Edges);
+// its own edges, not the fan's diagonals). Tag is a second, finer id (a mesh element), -1
+// for none.
+public readonly record struct SceneTriangle(Vector3 A, Vector3 B, Vector3 C, uint Color, int Item, byte Edges, int Tag = -1);
+
+// A point to mark in a 3D view (drawn as a ring over the image), with its colour.
+public readonly record struct SceneMarker(Vector3 Position, uint Color);
 
 // An orbit camera around a point: azimuth and elevation of the eye direction (degrees, z
-// up), and a zoom factor on top of fitting the given radius to the view.
-public readonly record struct OrbitCamera(double Azimuth, double Elevation, double Zoom)
+// up), a zoom factor on top of fitting the given radius to the view, and a pan (world units
+// along the screen's right and up).
+public readonly record struct OrbitCamera(double Azimuth, double Elevation, double Zoom, double PanX = 0, double PanY = 0)
 {
     public static OrbitCamera Default => new(-55, 28, 1);
 
@@ -24,6 +29,22 @@ public readonly record struct OrbitCamera(double Azimuth, double Elevation, doub
             var r = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, d));
             return (d, r, Vector3.Cross(d, r));
         }
+    }
+
+    // Pixels per world unit for a view of the given size fitting the given radius.
+    public float Scale(double width, double height, float radius) =>
+        (float)(Zoom * 0.5 * Math.Min(width, height) / Math.Max(radius, 1e-6f));
+
+    // Screen position (x right, y down) and depth (larger is nearer) of a point.
+    public Vector3 Project(Vector3 p, Vector3 centre, float radius, double width, double height)
+    {
+        var (d, r, u) = Basis;
+        float scale = Scale(width, height, radius);
+        var q = p - centre;
+        return new Vector3(
+            (float)(width / 2 + (Vector3.Dot(q, r) + PanX) * scale),
+            (float)(height / 2 - (Vector3.Dot(q, u) + PanY) * scale),
+            Vector3.Dot(q, d));
     }
 }
 
@@ -41,6 +62,7 @@ public sealed class SoftwareRenderer
     public int Height { get; private set; }
     public int[] Pixels { get; private set; } = [];
     public int[] Items { get; private set; } = [];
+    public int[] Tags { get; private set; } = [];
 
     // pixelsPerUnit: screen pixels per device-independent pixel (line widths are in the
     // latter). highlighted[item]: draw the item's edges in the highlight colour, wider.
@@ -51,13 +73,14 @@ public sealed class SoftwareRenderer
         Resize(width, height);
         Array.Fill(Pixels, 0);
         Array.Fill(Items, -1);
+        Array.Fill(Tags, -1);
         Array.Fill(_depth, float.NegativeInfinity);
         int n = triangles.Count;
         if (n == 0 || width == 0 || height == 0) return;
 
         var (d, r, u) = camera.Basis;
-        float scale = (float)(camera.Zoom * 0.5 * Math.Min(width, height) / Math.Max(radius, 1e-6f));
-        float cx = width / 2f, cy = height / 2f;
+        float scale = camera.Scale(width, height, radius);
+        float cx = width / 2f + (float)camera.PanX * scale, cy = height / 2f - (float)camera.PanY * scale;
         var light = Vector3.Normalize(0.35f * r + 0.6f * u + d);
 
         var screen = new Vector3[3 * n];
@@ -141,6 +164,7 @@ public sealed class SoftwareRenderer
                         if (z <= _depth[o]) continue;
                         _depth[o] = z;
                         Items[o] = tri.Item;
+                        Tags[o] = tri.Tag;
                         bool edge = (lbc > 0 && w0 * lbc < width0) || (lca > 0 && w1 * lca < width0) || (lab > 0 && w2 * lab < width0);
                         Pixels[o] = edge ? line : fill;
                     }
@@ -152,6 +176,9 @@ public sealed class SoftwareRenderer
     public int ItemAt(int x, int y) =>
         x < 0 || y < 0 || x >= Width || y >= Height ? -1 : Items[y * Width + x];
 
+    public int TagAt(int x, int y) =>
+        x < 0 || y < 0 || x >= Width || y >= Height ? -1 : Tags[y * Width + x];
+
     private void Resize(int width, int height)
     {
         if (width == Width && height == Height) return;
@@ -159,6 +186,7 @@ public sealed class SoftwareRenderer
         Height = height;
         Pixels = new int[width * height];
         Items = new int[width * height];
+        Tags = new int[width * height];
         _depth = new float[width * height];
     }
 

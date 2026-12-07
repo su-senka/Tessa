@@ -114,6 +114,11 @@ public sealed class RenderingTests : IDisposable
                         Thread.Sleep(20);
                     }
                     Capture("run-3d-mesh");
+                    run.Section.Coloring = SectionColoring.ElementQuality;
+                    run.Section.WorstThreshold = 10;
+                    run.Section.WorstOnly = true;
+                    Capture("run-3d-mesh-worst");
+                    run.Section.WorstOnly = false;
                     run.Section.ShowMesh = false;
                 }
                 run.Section.Mode = SectionMode.Section;
@@ -154,7 +159,7 @@ public sealed class RenderingTests : IDisposable
             window.Close();
         });
 
-        Assert.Equal(2 * (15 + (gmshPath is null ? 0 : 1)), frames);
+        Assert.Equal(2 * (15 + (gmshPath is null ? 0 : 2)), frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine
