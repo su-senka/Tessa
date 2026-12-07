@@ -441,7 +441,11 @@ public static class StudyRunner
             var temp = geometryDir + ".tmp";
             if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
             var grains = PglTessellation.Generate(generation, seeds.Tessellation);
-            var baseConfig = ConfigLoader.LoadFromJson(d.BaseConfig, d.BaseDirectory, inputsMustExist: false);
+            // Only the texture is read here; a base config without an orientation sample (the
+            // study supplies them) is fine, as in BuildConfig.
+            var json = (JsonObject)d.BaseConfig.DeepClone();
+            json["orientation_sample_path"] = "-";
+            var baseConfig = ConfigLoader.LoadFromJson(json, d.BaseDirectory, inputsMustExist: false);
             InputFiles.Write(grains, generation, seeds.Tessellation,
                 new OrientationSettings([new TextureComponent(baseConfig.Kappa, [.. baseConfig.Us], [.. baseConfig.Vs])],
                     baseConfig.UseMovingAverage, seeds.Orientations),
