@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,6 +27,41 @@ public sealed record GrainRow(
 {
     public bool Twinned => Lamellae > 0;
     public string InnerText => Inner ? "Yes" : "No";
+}
+
+// A sortable column header of the grains table. Clicking it sorts by the column; clicking
+// again reverses the order. Text carries the arrow of the current order. The header shows
+// Title and Arrow separately, the arrow always laid out (transparent when unsorted), because
+// auto-sized columns keep the width they were first measured at.
+public sealed partial class GrainColumn(string title, Comparison<GrainRow> compare, bool numeric = true) : ObservableObject
+{
+    public string Title { get; } = title;
+    public bool IsNumeric { get; } = numeric;
+    public string Arrow => Direction == ListSortDirection.Descending ? "▼" : "▲";
+    public double ArrowOpacity => Direction is null ? 0 : 1;
+    public Comparison<GrainRow> Compare { get; } = compare;
+
+    [ObservableProperty] private ListSortDirection? _direction;
+
+    public string Text => Direction switch
+    {
+        ListSortDirection.Ascending => Title + " ▲",
+        ListSortDirection.Descending => Title + " ▼",
+        _ => Title,
+    };
+
+    // For screen readers: the header button's name says what clicking does.
+    public string AccessibleName => Direction == ListSortDirection.Ascending
+        ? $"{Title}, sorted ascending; sort descending"
+        : $"{Title}{(Direction is null ? "" : ", sorted descending")}; sort ascending";
+
+    partial void OnDirectionChanged(ListSortDirection? value)
+    {
+        OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Arrow));
+        OnPropertyChanged(nameof(ArrowOpacity));
+        OnPropertyChanged(nameof(AccessibleName));
+    }
 }
 
 public sealed record OutputFile(string Name, string Description, string Path, string Size);
@@ -121,19 +157,56 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
 
     public ObservableCollection<GrainRow> Grains { get; } = [];
 
+    // Columns in table order: Grain, Inner, Propensity, Threshold, Vol. fraction, Volume,
+    // Feret length, Lamellae. The table starts sorted by grain.
+    public IReadOnlyList<GrainColumn> GrainColumns { get; } =
+    [
+        new("Grain", (a, b) => a.Grain.CompareTo(b.Grain)) { Direction = ListSortDirection.Ascending },
+        new("Inner", (a, b) => a.Inner.CompareTo(b.Inner), numeric: false),
+        new("Propensity", (a, b) => a.Propensity.CompareTo(b.Propensity)),
+        new("Threshold", (a, b) => a.Threshold.CompareTo(b.Threshold)),
+        new("Vol. fraction", (a, b) => a.VolumeFraction.CompareTo(b.VolumeFraction)),
+        new("Volume", (a, b) => a.Volume.CompareTo(b.Volume)),
+        new("Feret length", (a, b) => a.FeretLength.CompareTo(b.FeretLength)),
+        new("Lamellae", (a, b) => a.Lamellae.CompareTo(b.Lamellae)),
+    ];
+
+    [RelayCommand]
+    private void SortGrains(GrainColumn column)
+    {
+        var direction = column.Direction == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        foreach (var c in GrainColumns) c.Direction = null;
+        column.Direction = direction;
+        ApplyFilter();
+    }
+
     partial void OnTwinnedOnlyChanged(bool value) => ApplyFilter();
     partial void OnGrainSearchChanged(string value) => ApplyFilter();
 
     private void ApplyFilter()
     {
+        var selected = SelectedGrain;
         Grains.Clear();
         var search = GrainSearch.Trim();
-        foreach (var g in _allGrains)
+        var sorted = GrainColumns.FirstOrDefault(c => c.Direction is not null);
+        IEnumerable<GrainRow> rows = _allGrains;
+        if (sorted is not null)
+        {
+            // Stable, ties in grain order.
+            int sign = sorted.Direction == ListSortDirection.Descending ? -1 : 1;
+            rows = _allGrains.Order(Comparer<GrainRow>.Create((a, b) =>
+            {
+                int c = sign * sorted.Compare(a, b);
+                return c != 0 ? c : a.Grain.CompareTo(b.Grain);
+            }));
+        }
+        foreach (var g in rows)
         {
             if (TwinnedOnly && !g.Twinned) continue;
             if (search.Length > 0 && !g.Grain.ToString(CultureInfo.InvariantCulture).StartsWith(search, StringComparison.Ordinal)) continue;
             Grains.Add(g);
         }
+        if (selected is not null && Grains.Contains(selected)) SelectedGrain = selected;
     }
 
     [RelayCommand]

@@ -96,6 +96,19 @@ public sealed class RenderingTests : IDisposable
                     run.SelectedTab = tab;
                     Capture($"run-{tab.ToString().ToLowerInvariant()}");
                 }
+                // Sorting by clicking the real column headers (their bindings reach the view model).
+                run.SelectedTab = RunTab.Grains;
+                Dispatcher.UIThread.RunJobs();
+                Button Header(string title) => window.GetVisualDescendants().OfType<Button>()
+                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == title);
+                Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
+                Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
+                Assert.Equal(run.Grains.Max(g => g.Propensity), run.Grains[0].Propensity);
+                Assert.Equal("▼", Header("Propensity").GetVisualDescendants().OfType<TextBlock>().Last().Text);
+                Capture("run-grains-sorted");
+                Header("Grain").Command!.Execute(Header("Grain").CommandParameter);
+                Assert.Equal(run.Grains.Min(g => g.Grain), run.Grains[0].Grain);
+
                 run.SelectedTab = RunTab.Section;
                 run.Section.Axis = SectionAxis.Oblique;
                 run.Section.Coloring = SectionColoring.FractionError;
@@ -208,7 +221,7 @@ public sealed class RenderingTests : IDisposable
             }
         });
 
-        Assert.Equal(2 * (19 + (gmshPath is null ? 0 : 2)) + 1, frames);
+        Assert.Equal(2 * (20 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine

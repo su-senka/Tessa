@@ -27,7 +27,7 @@ dotnet run --project src/Tessa.Desktop
   they concern as you type; Run is enabled when the configuration is valid. *Run Again* on a
   run loads that run's exact configuration (including its seed) here.
 - **Run** — *Overview* (grains, twinned grains, lamellae, twinned volume fraction, time per
-  stage), *Grains* (sortable table — the accessible view of everything charted), *Section*
+  stage), *Grains* (sortable table: click a column header, again to reverse — the accessible view of everything charted), *Section*
   (see below), *Charts*
   (propensity and volume-fraction distributions, propensity against threshold, lamella
   position and width density; hover for values), *Files* (open or show outputs), *Log*.
