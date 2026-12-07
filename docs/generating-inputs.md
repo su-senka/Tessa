@@ -68,9 +68,9 @@ tessellation allows. `microstructure.json` records the largest relative volume c
 inner cell (rounding, ~10⁻¹²).
 
 **Orientation correlated with grain size (`--size-correlation ρ`).** Orientations are
-sampled from the texture as usual. They are then reassigned among the grains, so the
-orientation distribution and the volumes are both unchanged. The assignment gives log grain
-volume and the alignment t(g) = tilt(g; v, u) of the first texture component (crystal
+sampled from the texture as usual. Those of the inner cells are then reassigned among the
+inner cells, so their orientation distribution and their (exact) volumes are both unchanged;
+cells cut by the box keep theirs. The assignment gives log grain volume and the alignment t(g) = tilt(g; v, u) of the first texture component (crystal
 direction v along sample direction u, the quantity in the texture density) a Gaussian
 copula with correlation ρ:
 

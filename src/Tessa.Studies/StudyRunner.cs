@@ -11,6 +11,7 @@ using Tessa.Infra;
 using Tessa.Microstructure;
 using Tessa.Runner;
 using Tessa.Texture;
+using Tessa.Voronoi;
 
 namespace Tessa.Studies;
 
@@ -168,11 +169,26 @@ public static class StudyRunner
         string.Equals(Path.GetFullPath(pa), Path.GetFullPath(pb),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    // Where a realization's generated geometry goes (null for fixed geometry).
+    // Where a realization's generated geometry goes (null for fixed geometry); one per aspect
+    // when the grid varies it.
     private static InputPaths? GeometryPaths(StudyDefinition d, PlannedRun run) =>
         d.Geometry == StudyGeometry.Regenerate
-            ? InputPaths.In(Path.Combine(RealizationDirectory(d, run), "geometry"))
+            ? InputPaths.In(Path.Combine(RealizationDirectory(d, run),
+                InputValue(d, run, GridAxis.Aspect) is { } a
+                    ? "geometry-aspect-" + a.ToString("R", CultureInfo.InvariantCulture).Replace('.', 'p')
+                    : "geometry"))
             : null;
+
+    // The run's value of a study input key, or null when the grid doesn't vary it.
+    internal static double? InputValue(StudyDefinition d, PlannedRun run, string key)
+    {
+        int i = d.Grid.ToList().FindIndex(a => a.Key == key);
+        return i < 0 ? null : run.Values[i].GetValue<double>();
+    }
+
+    // The tessellation parameters of a run: the study's, with the run's aspect.
+    private static PglParameters GenerationFor(StudyDefinition d, PlannedRun run) =>
+        InputValue(d, run, GridAxis.Aspect) is { } a ? d.Generation with { Aspect = a } : d.Generation;
 
     private static string RealizationDirectory(StudyDefinition d, PlannedRun run) =>
         Path.Combine(InputsDirectory(d), "r" + (run.Realization + 1).ToString("D2", CultureInfo.InvariantCulture));
@@ -270,7 +286,8 @@ public static class StudyRunner
         var d = plan.Definition;
         var json = (JsonObject)d.BaseConfig.DeepClone();
         for (int i = 0; i < d.Grid.Count; i++)
-            Set(json, d.Grid[i].Key, run.Values[i].DeepClone());
+            if (!d.Grid[i].IsInputKey)
+                Set(json, d.Grid[i].Key, run.Values[i].DeepClone());
         json["seed"] = run.Seeds.Run;
         json["target_path"] = RunsDirectory(d);
         json["run_workdir_policy"] = ConfigLoader.RunWorkdirPolicyToString(RunWorkdirPolicy.TargetSubdir);
@@ -359,7 +376,7 @@ public static class StudyRunner
             if (generated is not null)
             {
                 var geometryDir = Path.GetDirectoryName(generated.Tessellation)!;
-                _ = _files.GetOrAdd(geometryDir, _ => new Lazy<string>(() => Generate(geometryDir, run.Seeds))).Value;
+                _ = _files.GetOrAdd(geometryDir, _ => new Lazy<string>(() => Generate(geometryDir, run))).Value;
             }
 
             // The texture of this run decides its sample.
@@ -374,18 +391,39 @@ public static class StudyRunner
                 ["neighbor_matrix_path"] = Path.GetFullPath(neighbours),
                 ["seed"] = run.Seeds.Orientations,
             };
+            // Only when set, so samples of studies without it keep their names.
+            double rho = InputValue(d, run, GridAxis.SizeCorrelation) ?? 0;
+            if (rho != 0)
+            {
+                if (config.UseMovingAverage)
+                    throw new StudyException($"{run.Id}: a size correlation can't be combined with the moving average.");
+                texture["size_correlation"] = rho;
+                texture["inner_cells_path"] = Path.GetFullPath(generated?.InnerCells ?? config.InnerCellsPath);
+                texture["tessellation_path"] = Path.GetFullPath(generated?.Tessellation ?? config.TessellationPath);
+            }
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(texture.ToJsonString())))[..10];
             var path = Path.Combine(dir, $"orientations-{hash}");
             var orientations = _files.GetOrAdd(path, p => new Lazy<string>(() =>
             {
                 if (File.Exists(p)) return p;
+                var components = new List<TextureComponent> { new(config.Kappa, [.. config.Us], [.. config.Vs]) };
                 var sample = OrientationSampling.Run(new SamplingRequest
                 {
-                    Components = [new TextureComponent(config.Kappa, [.. config.Us], [.. config.Vs])],
+                    Components = components,
                     Neighbors = OrientationSampling.ReadNeighborMatrix(neighbours),
                     MovingAverage = config.UseMovingAverage,
                     Seed = run.Seeds.Orientations,
                 });
+                if (rho != 0)
+                {
+                    var (generators, radii) = Pipeline.ReadTessellation(generated?.Tessellation ?? config.TessellationPath);
+                    var volumes = LaguerreCells.Compute(generators, radii).Volumes;
+                    var inner = Pipeline.ReadInnerCells(generated?.InnerCells ?? config.InnerCellsPath).Order().ToList(); // 0-based
+                    var component = InputFiles.CouplingComponent(components);
+                    sample = SizeOrientationCoupling.CoupleInner(sample, volumes, inner, component, rho,
+                        SizeOrientationCoupling.SeedFor(run.Seeds.Orientations));
+                    texture["size_alignment_spearman_inner"] = SizeOrientationCoupling.Realized(sample, volumes, inner, component);
+                }
                 Filesystem.WriteText(p + ".json", texture.ToJsonString(Indented) + "\n");
                 Filesystem.WriteText(p + ".tmp", OrientationSampling.Format(sample));
                 File.Move(p + ".tmp", p, overwrite: true);
@@ -394,15 +432,17 @@ public static class StudyRunner
             return (orientations, generated);
         }
 
-        private string Generate(string geometryDir, RealizationSeeds seeds)
+        private string Generate(string geometryDir, PlannedRun run)
         {
+            var seeds = run.Seeds;
+            var generation = GenerationFor(plan.Definition, run);
             if (File.Exists(Path.Combine(geometryDir, "microstructure.json"))) return geometryDir;
             var d = plan.Definition;
             var temp = geometryDir + ".tmp";
             if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
-            var grains = PglTessellation.Generate(d.Generation, seeds.Tessellation);
+            var grains = PglTessellation.Generate(generation, seeds.Tessellation);
             var baseConfig = ConfigLoader.LoadFromJson(d.BaseConfig, d.BaseDirectory, inputsMustExist: false);
-            InputFiles.Write(grains, d.Generation, seeds.Tessellation,
+            InputFiles.Write(grains, generation, seeds.Tessellation,
                 new OrientationSettings([new TextureComponent(baseConfig.Kappa, [.. baseConfig.Us], [.. baseConfig.Vs])],
                     baseConfig.UseMovingAverage, seeds.Orientations),
                 InputPaths.In(temp));

@@ -72,13 +72,10 @@ public static class InputFiles
         {
             if (orientations.MovingAverage)
                 throw new ArgumentException("a size correlation can't be combined with the moving average");
-            var component = CouplingComponent(orientations);
-            sample = SizeOrientationCoupling.Couple(sample, grains.PrescribedVolumes, component,
-                orientations.SizeCorrelation, unchecked((int)orientations.Seed) ^ 0x5A17);
-            var inner = grains.InnerCells;
-            spearman = SizeOrientationCoupling.Spearman(
-                inner.Select(i => grains.Cells.Volumes[i]).ToList(),
-                inner.Select(i => SizeOrientationCoupling.Alignment(sample[i], component)).ToList());
+            var component = CouplingComponent(orientations.Components);
+            sample = SizeOrientationCoupling.CoupleInner(sample, grains.Cells.Volumes, grains.InnerCells, component,
+                orientations.SizeCorrelation, SizeOrientationCoupling.SeedFor(orientations.Seed));
+            spearman = SizeOrientationCoupling.Realized(sample, grains.Cells.Volumes, grains.InnerCells, component);
         }
         Filesystem.WriteText(paths.Orientations, OrientationSampling.Format(sample));
 
@@ -87,8 +84,9 @@ public static class InputFiles
         Filesystem.WriteText(paths.Manifest, JsonSerializer.Serialize(manifest, Indented) + "\n");
     }
 
-    private static TextureComponent CouplingComponent(OrientationSettings orientations) =>
-        orientations.Components.Count > 0 ? orientations.Components[0] : new TextureComponent(0, [0, 0, 1], [1, 1, 1]);
+    // The texture component whose alignment the size correlation uses: the first one.
+    public static TextureComponent CouplingComponent(IReadOnlyList<TextureComponent> components) =>
+        components.Count > 0 ? components[0] : new TextureComponent(0, [0, 0, 1], [1, 1, 1]);
 
     // Grain shapes (always, as a baseline), the stretch and the size–orientation coupling.
     private static void AddMorphology(JsonObject manifest, GrainStructure grains, PglParameters parameters,

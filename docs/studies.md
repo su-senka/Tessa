@@ -26,12 +26,23 @@ tessa mesh path/to/runs/*          # optional, afterwards
 | --- | --- |
 | `base_config` | The config every run starts from (relative to study.json). Its input paths resolve against its own folder. |
 | `realizations` | Runs per grid point. |
-| `grid` | Config keys and the values to cross, in order (the last key varies fastest). Any top-level config key except `seed`, `target_path`, `run_id`, `run_workdir_policy` and `orientation_sample_path`, or `model.<option>`. Without a grid the study only repeats the base config. |
+| `grid` | Config keys and the values to cross, in order (the last key varies fastest). Any top-level config key except `seed`, `target_path`, `run_id`, `run_workdir_policy` and `orientation_sample_path`, or `model.<option>`; and the study's own input keys below. Without a grid the study only repeats the base config. |
 | `seed` | Study seed (optional). Without it a random seed is drawn, recorded in `study_manifest.json` and reused when the study continues. |
 | `geometry` | `"fixed"` (default): every run uses the base config's tessellation. `"regenerate"`: each realization generates its own (as `tessa generate-inputs`). |
 | `generation` | With `"regenerate"`: `intensity`, `mu`, `sigma`, `tolerance` of the Poisson–Gaussian Laguerre tessellation (defaults 100, 5.1, 1.3, 0.01), and `aspect`, `axis` of its stretch (default 1, `[0, 0, 1]`; see [generating inputs](generating-inputs.md#morphological-texture)). |
 | `neper` | `true` runs Neper's two-scale tessellation in every run (default `false`; `tessa mesh` doesn't need it). |
 | `description` | Free text, kept in the manifest. |
+
+Two grid keys change the study's inputs instead of the run config ([morphological
+texture](generating-inputs.md#morphological-texture)):
+
+| Grid key | Label | Meaning |
+| --- | --- | --- |
+| `generation.aspect` | `aspect` | Stretch of the tessellation along `generation.axis`; with `"regenerate"` only. Each realization generates one tessellation per value (`inputs/r<k>/geometry-aspect-<a>`). |
+| `size_correlation` | `rho` | ρ in [−1, 1]: each texture's orientation sample is reassigned among the inner cells so that grain size and alignment are correlated. Fixed or regenerated geometry, not with the moving average. The sample's `.json` record gives the realized Spearman correlation. |
+
+At ρ = 0 the sample is the plain one (the same file as without the key), so runs are paired
+across ρ: the same orientations, assigned differently.
 
 ## Realizations and seeds
 
