@@ -89,6 +89,9 @@ internal static class SampleOrientationsCommand
         return k.Select((kappa, i) => new TextureComponent(kappa, u[i], v[i])).ToList();
     }
 
+    internal static double[] ParseVector(string text, string option) =>
+        ParseVectors(text, option) is [var only] ? only : throw new ArgumentException($"{option}: one vector of 3 numbers, got '{text}'.");
+
     private static List<double[]> ParseVectors(string text, string option) =>
         text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(part =>

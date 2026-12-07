@@ -144,7 +144,7 @@ public sealed record StudyDefinition
             if (geometry != StudyGeometry.Regenerate)
                 errors.Add("generation: only used with \"geometry\": \"regenerate\"");
             else if (gen is not JsonObject genObject)
-                errors.Add("generation: an object (intensity, mu, sigma, tolerance)");
+                errors.Add("generation: an object (intensity, mu, sigma, tolerance, aspect, axis)");
             else
             {
                 double? Number(string key)
@@ -154,7 +154,7 @@ public sealed record StudyDefinition
                     errors.Add($"generation.{key}: a number");
                     return null;
                 }
-                foreach (var key in genObject.Select(kv => kv.Key).Where(k => k is not ("intensity" or "mu" or "sigma" or "tolerance")))
+                foreach (var key in genObject.Select(kv => kv.Key).Where(k => k is not ("intensity" or "mu" or "sigma" or "tolerance" or "aspect" or "axis")))
                     errors.Add($"generation: unknown key '{key}'");
                 generation = generation with
                 {
@@ -162,7 +162,15 @@ public sealed record StudyDefinition
                     Mu = Number("mu") ?? generation.Mu,
                     Sigma = Number("sigma") ?? generation.Sigma,
                     VolumeTolerance = Number("tolerance") ?? generation.VolumeTolerance,
+                    Aspect = Number("aspect") ?? generation.Aspect,
                 };
+                if (genObject["axis"] is { } axisNode)
+                {
+                    if (axisNode is JsonArray { Count: 3 } axis && axis.All(v => v is JsonValue av && av.TryGetValue(out double _)))
+                        generation = generation with { Axis = axis.Select(v => v!.GetValue<double>()).ToArray() };
+                    else
+                        errors.Add("generation.axis: three numbers");
+                }
                 errors.AddRange(generation.Validate().Select(e => $"generation: {e}"));
             }
         }

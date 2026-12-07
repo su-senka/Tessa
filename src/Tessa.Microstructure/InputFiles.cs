@@ -23,8 +23,11 @@ public sealed record InputPaths(string Tessellation, string InnerCells, string N
 
 // Orientation sampling for the generated grains (thesis, Section 1.2.3), done by the port
 // of osamp.py: preferential unimodal texture components and optionally the moving average
-// over the neighbour matrix M.
-public sealed record OrientationSettings(IReadOnlyList<TextureComponent> Components, bool MovingAverage, uint Seed);
+// over the neighbour matrix M. SizeCorrelation ρ ≠ 0 reassigns the sample among the grains
+// so that orientation and grain size are correlated (SizeOrientationCoupling, with the first
+// texture component's u and v).
+public sealed record OrientationSettings(IReadOnlyList<TextureComponent> Components, bool MovingAverage, uint Seed,
+    double SizeCorrelation = 0);
 
 public static class InputFiles
 {
@@ -64,9 +67,56 @@ public static class InputFiles
             MovingAverage = orientations.MovingAverage,
             Seed = orientations.Seed,
         });
+        double? spearman = null;
+        if (orientations.SizeCorrelation != 0)
+        {
+            if (orientations.MovingAverage)
+                throw new ArgumentException("a size correlation can't be combined with the moving average");
+            var component = CouplingComponent(orientations);
+            sample = SizeOrientationCoupling.Couple(sample, grains.PrescribedVolumes, component,
+                orientations.SizeCorrelation, unchecked((int)orientations.Seed) ^ 0x5A17);
+            var inner = grains.InnerCells;
+            spearman = SizeOrientationCoupling.Spearman(
+                inner.Select(i => grains.Cells.Volumes[i]).ToList(),
+                inner.Select(i => SizeOrientationCoupling.Alignment(sample[i], component)).ToList());
+        }
         Filesystem.WriteText(paths.Orientations, OrientationSampling.Format(sample));
 
-        Filesystem.WriteText(paths.Manifest, JsonSerializer.Serialize(Manifest(grains, parameters, seed, orientations, paths), Indented) + "\n");
+        var manifest = Manifest(grains, parameters, seed, orientations, paths);
+        AddMorphology(manifest, grains, parameters, orientations, spearman);
+        Filesystem.WriteText(paths.Manifest, JsonSerializer.Serialize(manifest, Indented) + "\n");
+    }
+
+    private static TextureComponent CouplingComponent(OrientationSettings orientations) =>
+        orientations.Components.Count > 0 ? orientations.Components[0] : new TextureComponent(0, [0, 0, 1], [1, 1, 1]);
+
+    // Grain shapes (always, as a baseline), the stretch and the size–orientation coupling.
+    private static void AddMorphology(JsonObject manifest, GrainStructure grains, PglParameters parameters,
+        OrientationSettings orientations, double? spearman)
+    {
+        var axis = grains.Stretch?.Axis ?? [.. parameters.Axis];
+        var shape = GrainShapes.Summarize(GrainShapes.Compute(grains, axis), axis);
+        manifest["grain_shape"] = new JsonObject
+        {
+            ["grains_inside_unit_cube"] = shape.Grains,
+            ["mean_aspect"] = shape.MeanAspect,
+            ["direction"] = new JsonArray(shape.Direction.Select(v => (JsonNode)v).ToArray()),
+            ["mean_abs_cos_major_axis"] = shape.MeanAbsCosMajorAxis,
+            ["median_elongation"] = shape.MedianElongation,
+        };
+        if (grains.Stretch is { } stretch)
+        {
+            var p = (JsonObject)manifest["parameters"]!;
+            p["aspect"] = stretch.Aspect;
+            p["axis"] = new JsonArray(stretch.Axis.Select(v => (JsonNode)v).ToArray());
+            p["stretch_max_relative_volume_error"] = grains.StretchVolumeError;
+        }
+        if (spearman is { } rs)
+        {
+            var o = (JsonObject)manifest["orientations"]!;
+            o["size_correlation"] = orientations.SizeCorrelation;
+            o["size_alignment_spearman_inner"] = rs;
+        }
     }
 
     private static string FormatMatrix(int[,] m)
