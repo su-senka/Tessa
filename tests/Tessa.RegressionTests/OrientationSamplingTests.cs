@@ -39,7 +39,7 @@ public class OrientationSamplingTests
     public void PreferentialSampleMatchesOriginalByteForByte(string name, TextureComponent[] components)
     {
         var sample = OrientationSampling.Run(new SamplingRequest { Components = components, Neighbors = M60 });
-        Assert.Equal(Expected(name), OrientationSampling.Format(sample));
+        TextParity.AssertMatches(Expected(name), OrientationSampling.Format(sample), $"texture/{name}.ori");
     }
 
     [Fact]

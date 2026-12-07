@@ -33,10 +33,10 @@ public sealed class TwoScaleExportTests : IDisposable
         Assert.Equal(golden, Directory.GetFiles(_dir).Select(Path.GetFileName).Order().ToList());
         foreach (var name in golden)
         {
-            Assert.True(
-                File.ReadAllBytes(RepoPaths.Fixture(fixture, "neper", name!)).AsSpan()
-                    .SequenceEqual(File.ReadAllBytes(Path.Combine(_dir, name!))),
-                $"{fixture}/neper/{name} differs from the original code's output");
+            TextParity.AssertMatches(
+                File.ReadAllText(RepoPaths.Fixture(fixture, "neper", name!)),
+                File.ReadAllText(Path.Combine(_dir, name!)),
+                $"{fixture}/neper/{name}");
         }
     }
 

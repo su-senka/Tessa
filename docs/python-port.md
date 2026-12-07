@@ -4,6 +4,12 @@ Everything the original research code did in Python or R now runs in C#; only vo
 remains native. This page maps each script to its replacement and states how closely the
 port was checked against the original.
 
+"Byte-identical" and "bit-identical" below hold on macOS on Apple silicon, where the original
+outputs were recorded. On Linux and Windows the operating system's math library rounds sin,
+cos, exp, … differently in the last bit, so the same files can differ by one unit in their
+last printed digit (1e-14 relative at full precision); the tests check exactly that
+(`TextParity`).
+
 | Original | Tessa | Verified against the original |
 | --- | --- | --- |
 | `Lamella-2.2_/core/runner.py` (`deform_tessellation`) | `tessa run` | `results.json` identical for the recorded parity run (see `LegacyParityTests` for the documented sign-flip differences) |
