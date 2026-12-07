@@ -102,7 +102,7 @@ public partial class LocalizationTests
     [GeneratedRegex(@"\{l:T '([^']*)'(?:, Context=(\w+))?\}")]
     private static partial Regex XamlLiteral();
 
-    [GeneratedRegex(@"BeginStage\(PipelineStage\.\w+, ""([^""]+)""")]
+    [GeneratedRegex(@"(?:BeginStage|new PipelineProgress)\(PipelineStage\.\w+, ""([^""]+)""")]
     private static partial Regex StageMessage();
 
     [GeneratedRegex(@"new PglProgress\(""([^""]+)""")]

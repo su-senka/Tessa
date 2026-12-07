@@ -20,6 +20,9 @@ internal static partial class RunnerLog
     [LoggerMessage(Level = LogLevel.Information, Message = "Stage {Number}/{Count}: {Description}")]
     public static partial void StageStarted(ILogger logger, int number, int count, string description);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Boundary mismatch {Initial:G4} -> {Final:G4} ({Accepted} of {Moves} moves accepted)")]
+    public static partial void MismatchSearched(ILogger logger, double initial, double final, int accepted, int moves);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Wrote run manifest: {ManifestPath}")]
     public static partial void ManifestWritten(ILogger logger, string manifestPath);
 
