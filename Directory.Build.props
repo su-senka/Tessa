@@ -23,6 +23,7 @@
   <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('Tests'))">
     <InternalsVisibleTo Include="Tessa.UnitTests" />
     <InternalsVisibleTo Include="Tessa.RegressionTests" />
+    <InternalsVisibleTo Include="Tessa.Desktop.Tests" />
   </ItemGroup>
 
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">

@@ -8,6 +8,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Packages must run without a compiler's runtime installed: link the C++ runtime
+# statically (MSVC: no Visual C++ Redistributable needed; Linux: only glibc needed). This
+# changes linking only, not code generation.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -43,6 +48,9 @@ target_include_directories(tessa_voro PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/tessa_
 target_link_libraries(tessa_voro PRIVATE voropp)
 target_compile_definitions(tessa_voro PRIVATE TESSA_VORO_BUILDING)
 target_compile_options(tessa_voro PRIVATE ${TESSA_NATIVE_FLAGS})
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(tessa_voro PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 set_target_properties(tessa_voro PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON

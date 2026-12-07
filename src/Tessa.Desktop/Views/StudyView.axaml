@@ -313,17 +313,17 @@
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"
                   IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}">
       <StackPanel Margin="24,0,24,32" Spacing="10">
-        <Grid ColumnDefinitions="*,Auto">
-          <ComboBox ItemsSource="{Binding MetricTitles}" SelectedIndex="{Binding SelectedMetric}" MinWidth="280" MaxWidth="320"
-                    HorizontalAlignment="Left" AutomationProperties.Name="Quantity" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+        <WrapPanel Orientation="Horizontal">
+          <ComboBox ItemsSource="{Binding MetricTitles}" SelectedIndex="{Binding SelectedMetric}" Width="320"
+                    Margin="0,0,16,6" AutomationProperties.Name="Quantity" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
             <Button Content="Update Tables" Command="{Binding WriteTablesCommand}"
                     ToolTip.Tip="Read the finished runs again and write study.csv, summary.csv and summary.md" />
             <Button Content="Open summary.md" Command="{Binding OpenSummaryCommand}" />
             <Button Content="Fit in Regression" Command="{Binding OpenInRegressionCommand}"
                     ToolTip.Tip="Open study.csv in the Regression tool (one row per run)" />
           </StackPanel>
-        </Grid>
+        </WrapPanel>
         <TextBlock Classes="callout secondary" Text="No finished runs yet." IsVisible="{Binding !HasResults}" />
         <StackPanel Spacing="10" IsVisible="{Binding HasResults}">
           <TextBlock Classes="subheadline secondary" Text="{Binding ResultsCaption}" TextWrapping="Wrap" />

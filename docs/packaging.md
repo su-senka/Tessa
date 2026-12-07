@@ -1,4 +1,36 @@
-# Packaging (macOS)
+# Packaging
+
+Tessa ships for macOS, Linux and Windows, self-contained (no .NET installation needed).
+
+## Linux and Windows
+
+```bash
+packaging/portable/package.sh [--smoke]
+```
+
+run on Linux, or on Windows in Git Bash, builds into `artifacts/package/<rid>/`
+(`linux-x64`, `linux-arm64`, `win-x64`):
+
+| Output | Content |
+| --- | --- |
+| `tessa-<version>-<rid>.tar.gz` / `.zip` | The command-line tool (`tessa`, the native library next to it), `QUICKSTART.txt`, and the tiny example with its parameter files, ready to run. Uses invariant globalization, so it needs no ICU. |
+| `Tessa-<version>-<rid>.tar.gz` / `.zip` | The desktop app: `bin/Tessa`, `Resources/Example` (copied to the data folder on first start) and `Resources/Docs`. Linux needs an X11 or XWayland desktop with fontconfig. |
+
+The native library links the C++ runtime statically (`native/CMakeLists.txt`): on Windows
+no Visual C++ Redistributable is needed, on Linux only glibc (the packages are built on
+Ubuntu 22.04, so glibc 2.35 or newer). `--smoke` unpacks the CLI archive into a temporary
+folder and runs, exports and checks its example.
+
+The `Package` workflow (`.github/workflows/package.yml`) builds both on GitHub Actions for
+pull requests that touch packaging or the native code, for `v*` tags and on demand, runs
+the smoke test, runs the Linux CLI once more in a bare `debian:bookworm-slim` container,
+and attaches the archives to the run.
+
+On Windows and Linux the desktop app shows its menu inside the window, uses Ctrl where
+macOS uses ⌘ (⌃⌘ shortcuts become Ctrl+Alt, full screen is F11), and says Explorer or the
+file manager instead of Finder (`src/Tessa.Desktop/Services/PlatformUi.cs`).
+
+## macOS
 
 ```bash
 packaging/macos/package.sh

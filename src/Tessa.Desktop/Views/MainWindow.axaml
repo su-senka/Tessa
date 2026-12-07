@@ -87,13 +87,16 @@
     </NativeMenu>
   </NativeMenu.Menu>
 
+  <DockPanel>
+  <!-- Windows and Linux: the menu inside the window (macOS uses the menu bar). -->
+  <NativeMenuBar Name="MenuBar" DockPanel.Dock="Top" IsVisible="False" />
   <Grid ColumnDefinitions="Auto,*,Auto">
 
     <!-- Sidebar (translucent material, traffic lights above). -->
     <Border Grid.Column="0" Width="230" IsVisible="{Binding SidebarVisible}"
             Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0">
-      <ListBox Classes="sidebar" Margin="10,52,10,10"
+      <ListBox Name="SidebarList" Classes="sidebar" Margin="10,52,10,10"
                ItemsSource="{Binding SidebarItems}"
                SelectedItem="{Binding SelectedItem}"
                AutomationProperties.Name="Sidebar">
@@ -198,4 +201,5 @@
       </ScrollViewer>
     </Border>
   </Grid>
+  </DockPanel>
 </Window>

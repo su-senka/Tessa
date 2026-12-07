@@ -17,6 +17,7 @@ public partial class RunDetailView : UserControl
     public RunDetailView()
     {
         InitializeComponent();
+        Services.PlatformUi.Adapt(this);
         ActualThemeVariantChanged += (_, _) => { if (_chartsBuilt) BuildCharts(); };
     }
 

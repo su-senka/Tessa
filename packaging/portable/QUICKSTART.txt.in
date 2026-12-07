@@ -1,0 +1,29 @@
+Tessa @VERSION@ (@COMMIT@) — command-line tool for @RID@
+==========================================================
+
+Self-contained: no .NET installation is needed. Keep tessa@EXE@ and the native library
+(libtessa_voro.so or tessa_voro.dll) in the same folder.
+
+Try it on the bundled example (a few seconds):
+
+    ./tessa@EXE@ doctor
+    ./tessa@EXE@ run --config examples/tiny/config.json --no-neper
+    ./tessa@EXE@ export examples/tiny/result --out tables
+
+A run writes examples/tiny/result/runs/<id>/ with results.json, run.json (the full
+configuration, seed and versions) and artifacts/geometry/ (the exact nested
+tessellation: nested.tess, nested.vtu, subcells.csv).
+
+Meshing for FEM needs Gmsh (https://gmsh.info) on PATH:
+
+    ./tessa@EXE@ mesh examples/tiny/result/runs/<id>
+
+writes artifacts/mesh/2scale.inp (10-node tetrahedra, one poly<N> element set per
+sub-cell), subcells.csv and mesh_quality.json.
+
+Parameter studies (grid × realizations, summary tables):
+
+    ./tessa@EXE@ study path/to/study.json --jobs 4
+
+See README.md and https://github.com/su-senka/Tessa for everything else
+(docs/studies.md, docs/meshing.md, docs/geometry.md).

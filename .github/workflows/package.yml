@@ -1,0 +1,56 @@
+name: Package
+
+# Linux and Windows packages (self-contained CLI and desktop app), each smoke-tested on the
+# bundled example. The Linux CLI is also run in a minimal Debian container without .NET or
+# ICU. macOS packages are built locally with packaging/macos/package.sh (signing).
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - 'native/**'
+      - '.github/workflows/package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Ubuntu: the native library then needs only glibc 2.35.
+          - os: ubuntu-22.04
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Package and smoke-test
+        shell: bash
+        run: packaging/portable/package.sh --smoke
+
+      - name: Run the Linux CLI in a minimal container
+        if: matrix.rid == 'linux-x64'
+        run: |
+          mkdir -p /tmp/clean && tar -xzf artifacts/package/linux-x64/tessa-*-linux-x64.tar.gz -C /tmp/clean
+          docker run --rm -v /tmp/clean:/work -w /work debian:bookworm-slim sh -c \
+            'cd tessa-* && ./tessa run --config examples/tiny/config.json --run-id clean --no-neper && test -f examples/tiny/result/runs/clean/run.json'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessa-${{ matrix.rid }}
+          path: |
+            artifacts/package/${{ matrix.rid }}/*.tar.gz
+            artifacts/package/${{ matrix.rid }}/*.zip
+          if-no-files-found: error

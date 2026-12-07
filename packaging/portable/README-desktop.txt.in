@@ -1,0 +1,13 @@
+Tessa @VERSION@ (@COMMIT@) — desktop app for @RID@
+====================================================
+
+Self-contained: no .NET installation is needed. Start bin/Tessa@EXE@.
+
+On first start Tessa copies its example (Resources/Example) to its data folder and opens
+it in New Run; Run (Ctrl+R) simulates it in a few seconds. The menu is at the top of the
+window; File → Open Study… opens a parameter study.
+
+Linux: the app needs an X11 or XWayland desktop with fontconfig (present on standard
+desktop installations).
+
+Documentation: Resources/Docs (README.md, docs/desktop.md).

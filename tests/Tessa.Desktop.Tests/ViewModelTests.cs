@@ -17,6 +17,30 @@ public sealed class ViewModelTests : IDisposable
     private static ConfigField Field(ConfigEditorViewModel editor, string key) =>
         editor.Sections.SelectMany(s => s.Fields).Single(f => f.Key == key);
 
+    [Fact]
+    public void ShortcutsBecomeCtrlOffTheMac()
+    {
+        PlatformUi.OverrideIsMac = false;
+        try
+        {
+            Assert.Equal("Stop the run (Ctrl+.)", PlatformUi.Text("Stop the run (⌘.)"));
+            Assert.Equal("Ctrl+Shift+E", PlatformUi.Text("⇧⌘E"));
+            Assert.Equal("Inspector (Ctrl+Alt+I)", PlatformUi.Text("Inspector (⌥⌘I)"));
+            Assert.Equal("Sidebar (Ctrl+Alt+S)", PlatformUi.Text("Sidebar (⌃⌘S)"));
+            Assert.Equal("Show in " + PlatformUi.FileManager + " (Ctrl+Shift+R)", PlatformUi.Text("Show in Finder (⇧⌘R)"));
+            var g = (string text) => PlatformUi.Gesture(Avalonia.Input.KeyGesture.Parse(text)).ToString();
+            Assert.Equal(Avalonia.Input.KeyGesture.Parse("Ctrl+R").ToString(), g("Cmd+R"));
+            Assert.Equal(Avalonia.Input.KeyGesture.Parse("Ctrl+Shift+S").ToString(), g("Shift+Cmd+S"));
+            Assert.Equal(Avalonia.Input.KeyGesture.Parse("Ctrl+Alt+S").ToString(), g("Ctrl+Cmd+S"));
+            Assert.Equal(Avalonia.Input.KeyGesture.Parse("F11").ToString(), g("Ctrl+Cmd+F"));
+        }
+        finally
+        {
+            PlatformUi.OverrideIsMac = null;
+        }
+        Assert.Equal("Stop the run (⌘.)", PlatformUi.Text("Stop the run (⌘.)"));
+    }
+
     // A study edited, saved, run and summarized through its page.
     [Fact]
     public async Task StudyPageEditsRunsAndSummarizes()
