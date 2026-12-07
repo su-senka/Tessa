@@ -29,6 +29,34 @@ public static class Statistics
 
 public sealed record MeanSummary(int N, double Mean, double StandardDeviation, double Low, double High);
 
+// Tukey's fences: a value is an outlier when it lies below Q1 − k·IQR or above Q3 + k·IQR
+// (k = 1.5), with the quartiles of R's default quantile (type 7). Fewer than four values
+// give no fences.
+public sealed record TukeyFences(double Q1, double Median, double Q3, double Lower, double Upper)
+{
+    public const double K = 1.5;
+    public const int MinCount = 4;
+
+    public bool IsOutlier(double value) => !double.IsNaN(value) && (value < Lower || value > Upper);
+
+    public static TukeyFences? Of(IEnumerable<double> values, double k = K)
+    {
+        var x = values.Where(v => !double.IsNaN(v)).Order().ToArray();
+        if (x.Length < MinCount) return null;
+        double q1 = Quantile(x, 0.25), q3 = Quantile(x, 0.75), iqr = q3 - q1;
+        return new TukeyFences(q1, Quantile(x, 0.5), q3, q1 - k * iqr, q3 + k * iqr);
+    }
+
+    // R's quantile type 7 on sorted values: linear between order statistics at (n − 1)p.
+    public static double Quantile(IReadOnlyList<double> sorted, double p)
+    {
+        double h = (sorted.Count - 1) * p;
+        int lo = (int)Math.Floor(h);
+        int hi = Math.Min(lo + 1, sorted.Count - 1);
+        return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]);
+    }
+}
+
 // Histogram with NumPy's binning rules (np.histogram / plt.hist): `bins` equal-width bins
 // over [min, max]; every bin is half-open except the last, which includes max.
 public sealed record Histogram(double[] Edges, double[] Counts)

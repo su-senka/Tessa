@@ -567,6 +567,42 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         ComputeResults();
     }
 
+    // The FEM package (see StudyPackage): what it would hold, and writing it.
+    [ObservableProperty] private string? _packageText;
+    [ObservableProperty] private bool _isPackaging;
+
+    public string PackageReadiness()
+    {
+        if (Plan is null) return "";
+        var missing = StudyPackage.Missing(Plan);
+        int notMeshed = missing.Count(m => m.Reason == "not meshed"), notRun = missing.Count - notMeshed;
+        return missing.Count == 0
+            ? $"All {Plan.Runs.Count} runs are meshed."
+            : string.Create(CultureInfo.InvariantCulture,
+                $"{Plan.Runs.Count - missing.Count} of {Plan.Runs.Count} runs are meshed ({notRun} not run, {notMeshed} not meshed); the package will hold those and list the rest as missing.");
+    }
+
+    public async Task PackageAsync(string zipPath)
+    {
+        if (Plan is not { } plan || IsPackaging) return;
+        IsPackaging = true;
+        PackageText = "Packing…";
+        try
+        {
+            var outcome = await Task.Run(() => StudyPackage.Write(plan, zipPath, finishedOnly: true));
+            PackageText = string.Create(CultureInfo.InvariantCulture,
+                $"Wrote {Path.GetFileName(outcome.ZipPath)}: {outcome.Runs} of {plan.Runs.Count} runs, {outcome.Bytes / 1e6:F1} MB.");
+        }
+        catch (Exception ex) when (ex is StudyException or IOException or UnauthorizedAccessException)
+        {
+            PackageText = $"Could not write the package: {ex.Message}";
+        }
+        finally
+        {
+            IsPackaging = false;
+        }
+    }
+
     // ── Inspector ───────────────────────────────────────────────────────────
 
     public object? Inspector

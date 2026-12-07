@@ -80,8 +80,12 @@ dotnet run --project src/Tessa.Desktop
     going when you switch pages.
   - *Results* — per quantity, the table in the paper's layout (the other parameters down, the
     last one across; mean (SD) above the 95% t interval) and a chart of the means with their
-    intervals (up to six table rows). *Update Tables* rereads the runs and writes study.csv,
-    summary.csv and summary.md; *Fit in Regression* opens study.csv in Regression.
+    intervals (up to six table rows), and below it the distribution over the realizations:
+    every run as a dot over a box plot (quartiles, median, whiskers to Tukey's fences), with
+    outliers as rings (the rule is in [studies.md](studies.md#outliers)). *Update Tables*
+    rereads the runs and writes study.csv, summary.csv and summary.md; *Fit in Regression*
+    opens study.csv in Regression; *Package for FEM…* writes one zip with the meshed runs
+    (`tessa study --package`; runs not yet meshed are listed in its README as missing).
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
   and **Use in New Run** points the configuration at the new files. Replacing existing inputs

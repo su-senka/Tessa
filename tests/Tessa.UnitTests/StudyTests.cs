@@ -50,6 +50,19 @@ public sealed class StudyTests : IDisposable
     }
 
     [Fact]
+    public void TukeyFencesUseRsQuartiles()
+    {
+        // R: quantile(1:10) gives 3.25, 5.5, 7.75 (type 7).
+        var f = TukeyFences.Of([10, 9, 8, 7, 6, 5, 4, 3, 2, 1])!;
+        Assert.Equal((3.25, 5.5, 7.75), (f.Q1, f.Median, f.Q3));
+        Assert.Equal((3.25 - 1.5 * 4.5, 7.75 + 1.5 * 4.5), (f.Lower, f.Upper));
+        var g = TukeyFences.Of([1, 2, 3, 4, 100])!;
+        Assert.True(g.IsOutlier(100));
+        Assert.False(g.IsOutlier(4));
+        Assert.Null(TukeyFences.Of([1, 2, 3, double.NaN]));
+    }
+
+    [Fact]
     public void PlanCrossesTheGridRealizationByRealization()
     {
         var d = Write("""
@@ -170,6 +183,32 @@ public sealed class StudyTests : IDisposable
         File.WriteAllText(d.FilePath, File.ReadAllText(d.FilePath).Replace(TinyConfig().Replace("\\", "\\\\"), baseCopy.Replace("\\", "\\\\")));
         var edited = StudyDefinition.Load(d.FilePath);
         Assert.Contains("min_lamella_width", Assert.Throws<StudyException>(() => StudyRunner.Run(StudyRunner.Plan(edited))).Message);
+
+        // Outlier flags: a column per quantity, 0 or 1 here (two finished runs per point
+        // give no fences, so they are empty).
+        Assert.All(csv.Categorical("vl_outlier"), v => Assert.Equal("", v));
+
+        // The FEM package needs every run meshed; with stand-in meshes it packs them all.
+        Assert.Contains("not meshed", Assert.Throws<StudyException>(() => StudyPackage.Write(plan, Path.Combine(_dir, "fem.zip"))).Message);
+        foreach (var run in plan.Runs)
+        {
+            var mesh = Path.Combine(StudyRunner.RunDirectory(d, run), "artifacts", "mesh");
+            Directory.CreateDirectory(mesh);
+            File.WriteAllText(Path.Combine(mesh, "2scale.inp"), "*Heading\n");
+            File.WriteAllText(Path.Combine(mesh, "mesh.msh"), "large intermediate");
+        }
+        var package = StudyPackage.Write(plan, Path.Combine(_dir, "fem.zip"));
+        Assert.Equal(8, package.Runs);
+        using (var zip = System.IO.Compression.ZipFile.OpenRead(package.ZipPath))
+        {
+            var names = zip.Entries.Select(e => e.FullName).ToHashSet();
+            Assert.Contains("study/README.txt", names);
+            Assert.Contains("study/study.csv", names);
+            Assert.Contains($"study/runs/{plan.Runs[0].Id}/mesh/2scale.inp", names);
+            Assert.Contains($"study/runs/{plan.Runs[0].Id}/run.json", names);
+            Assert.Contains($"study/runs/{plan.Runs[0].Id}/geometry/nested.tess", names);
+            Assert.DoesNotContain(names, n => n.EndsWith("mesh.msh", StringComparison.Ordinal));
+        }
 
         // A changed seed doesn't mix with the finished runs.
         File.WriteAllText(d.FilePath, File.ReadAllText(d.FilePath).Replace("\"seed\": 11", "\"seed\": 12"));
