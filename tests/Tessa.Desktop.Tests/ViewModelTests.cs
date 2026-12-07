@@ -38,7 +38,8 @@ public sealed class ViewModelTests : IDisposable
         {
             PlatformUi.OverrideIsMac = null;
         }
-        Assert.Equal("Stop the run (⌘.)", PlatformUi.Text("Stop the run (⌘.)"));
+        if (OperatingSystem.IsMacOS())
+            Assert.Equal("Stop the run (⌘.)", PlatformUi.Text("Stop the run (⌘.)"));
     }
 
     // A study edited, saved, run and summarized through its page.

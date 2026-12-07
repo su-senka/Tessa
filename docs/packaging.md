@@ -18,7 +18,8 @@ run on Linux, or on Windows in Git Bash, builds into `artifacts/package/<rid>/`
 
 The native library links the C++ runtime statically (`native/CMakeLists.txt`): on Windows
 no Visual C++ Redistributable is needed, on Linux only glibc (the packages are built on
-Ubuntu 22.04, so glibc 2.35 or newer). `--smoke` unpacks the CLI archive into a temporary
+Ubuntu 22.04, so glibc 2.35 or newer; .NET also needs OpenSSL's libssl, present on any
+standard installation). `--smoke` unpacks the CLI archive into a temporary
 folder and runs, exports and checks its example.
 
 The `Package` workflow (`.github/workflows/package.yml`) builds both on GitHub Actions for

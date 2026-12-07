@@ -40,12 +40,14 @@ jobs:
         shell: bash
         run: packaging/portable/package.sh --smoke
 
+      # A bare Debian image plus OpenSSL (.NET uses it for SHA-256; every desktop or server
+      # installation has it).
       - name: Run the Linux CLI in a minimal container
         if: matrix.rid == 'linux-x64'
         run: |
           mkdir -p /tmp/clean && tar -xzf artifacts/package/linux-x64/tessa-*-linux-x64.tar.gz -C /tmp/clean
           docker run --rm -v /tmp/clean:/work -w /work debian:bookworm-slim sh -c \
-            'cd tessa-* && ./tessa run --config examples/tiny/config.json --run-id clean --no-neper && test -f examples/tiny/result/runs/clean/run.json'
+            'apt-get update -qq && apt-get install -y -qq --no-install-recommends libssl3 > /dev/null && cd tessa-* && ./tessa run --config examples/tiny/config.json --run-id clean --no-neper && test -f examples/tiny/result/runs/clean/run.json'
 
       - uses: actions/upload-artifact@v4
         with:
