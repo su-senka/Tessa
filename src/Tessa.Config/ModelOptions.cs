@@ -65,10 +65,18 @@ public sealed record ModelOptions
     // sweeps: moves per twinning grain. 0 (default) leaves the lamellae as placed.
     public int MismatchSearchSweeps { get; init; }
 
+    // The energy the min-TSED search lowers. 0 (default): the mean square of the eigenstrain
+    // jump, Σ_F ∫|J|² dA. ℓ > 0 (in cube lengths): Σ_F (uniform_F + fluctuation_F · h_F / ℓ),
+    // the uniform part of each boundary's jump plus its fluctuation weighted by the thickness
+    // h_F of the lamellae meeting there (MismatchEnergy). Fitted to the linear-elastic energy
+    // (tessa plot tsed-lin): ℓ ≈ 0.039 (docs/model-options.md).
+    public double MismatchFluctuationScale { get; init; }
+
     // True when the options give the reference simulation results (results.json); the
-    // Neper export options don't affect them.
+    // Neper export options don't affect them, nor does the fluctuation scale without a search
+    // (with one, MismatchSearchSweeps > 0 already makes the model differ).
     public bool IsReferenceModel =>
-        this with { ConsistentNeperExport = false, NeperRegularization = false } == Default;
+        this with { ConsistentNeperExport = false, NeperRegularization = false, MismatchFluctuationScale = 0 } == Default;
 }
 
 public enum RandomStreams

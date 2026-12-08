@@ -67,6 +67,25 @@ public sealed class MarkingTestsTests
         Assert.True(MarkingTests.ErlPValue([middle, .. simulated]) > 0.9);
     }
 
+    // The 95 % global envelope holds the permutation mean; a function above all the others
+    // everywhere leaves it, one in the middle stays inside, and only the most extreme
+    // α (s + 1) functions are left out.
+    [Fact]
+    public void GlobalEnvelopeExcludesOnlyTheExtremeFunctions()
+    {
+        var random = new Random(9);
+        var simulated = Enumerable.Range(0, 199).Select(_ => Enumerable.Range(0, 20).Select(_ => random.NextDouble()).ToArray()).ToList();
+        var high = Enumerable.Repeat(2.0, 20).ToArray();
+        var (mean, lower, upper) = MarkingTests.Envelope([high, .. simulated], 0.05);
+        for (int r = 0; r < 20; r++)
+        {
+            Assert.InRange(mean[r], lower[r], upper[r]);
+            Assert.True(high[r] > upper[r]);
+        }
+        int outside = simulated.Count(f => f.Where((v, r) => v < lower[r] || v > upper[r]).Any());
+        Assert.InRange(outside, 1, 10); // ≤ α (s + 1) = 10
+    }
+
     // Independently marked: both tests keep the level; spatially smooth orientations
     // (rotation angle growing along x) are rejected.
     [Fact]

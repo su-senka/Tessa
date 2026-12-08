@@ -27,7 +27,9 @@ public static class MarkingTests
     public sealed record Result(
         Weight Weight, int Groups, int Permutations,
         double MeanDisorientation, double NullMean, double NullSd, double AvgPValue, double ErlPValue,
-        double[] Distribution); // observed F̄ on the grid
+        double[] Distribution, // observed F̄ on the grid
+        double[] NullDistribution, // mean of the permuted F̄
+        double[] EnvelopeLower, double[] EnvelopeUpper); // 95 % global ERL envelope of the permuted F̄
 
     // Grid of β (degrees) on which F̄ is evaluated.
     public static double[] Grid { get; } =
@@ -86,7 +88,9 @@ public static class MarkingTests
             double sd = nulls.Length > 1 ? Math.Sqrt(nulls.Sum(v => (v - mean) * (v - mean)) / (nulls.Length - 1)) : double.NaN;
             int below = nulls.Count(v => v <= t[0]), above = nulls.Count(v => v >= t[0]);
             double avg = Math.Min(1, 2 * (1.0 + Math.Min(below, above)) / (1.0 + nulls.Length));
-            return new Result((Weight)w, groups, permutations, t[0], mean, sd, avg, ErlPValue(functions[w]), functions[w][0]);
+            var (nullMean, lower, upper) = Envelope(functions[w], 0.05);
+            return new Result((Weight)w, groups, permutations, t[0], mean, sd, avg, ErlPValue(functions[w]), functions[w][0],
+                nullMean, lower, upper);
         }).ToList();
     }
 
@@ -118,6 +122,52 @@ public static class MarkingTests
     // p-value of the extreme rank length envelope test; functions[0] is the observed one.
     internal static double ErlPValue(double[][] functions)
     {
+        var ranks = SortedRanks(functions);
+        int extreme = 0;
+        for (int i = 0; i < ranks.Length; i++)
+            if (Compare(ranks[i], ranks[0]) <= 0) extreme++;
+        return (double)extreme / ranks.Length;
+    }
+
+    // The pointwise mean of the permuted functions (functions[1..]) and their 100(1 − α) %
+    // global envelope for the ERL measure (Myllymäki et al. 2017, Section 3): the threshold
+    // e_α is the least extreme ERL value with #{i: e_i more extreme than e_α} ≤ α (s + 1),
+    // and the envelope spans the permuted functions not more extreme than e_α.
+    internal static (double[] Mean, double[] Lower, double[] Upper) Envelope(double[][] functions, double alpha)
+    {
+        int count = functions.Length, points = functions[0].Length;
+        var mean = new double[points];
+        for (int i = 1; i < count; i++)
+            for (int r = 0; r < points; r++) mean[r] += functions[i][r] / (count - 1);
+        var ranks = SortedRanks(functions);
+        var order = Enumerable.Range(0, count).ToArray();
+        Array.Sort(order, (a, b) => Compare(ranks[a], ranks[b])); // most extreme first
+        double limit = alpha * count;
+        int threshold = 0; // index in `order` of e_α
+        for (int j = 0; j < count; j++)
+        {
+            if (j > 0 && Compare(ranks[order[j]], ranks[order[j - 1]]) == 0) continue; // ties: first index
+            if (j <= limit) threshold = j; else break;
+        }
+        var lower = Enumerable.Repeat(double.PositiveInfinity, points).ToArray();
+        var upper = Enumerable.Repeat(double.NegativeInfinity, points).ToArray();
+        for (int j = threshold; j < count; j++)
+        {
+            int i = order[j];
+            if (i == 0) continue;
+            for (int r = 0; r < points; r++)
+            {
+                lower[r] = Math.Min(lower[r], functions[i][r]);
+                upper[r] = Math.Max(upper[r], functions[i][r]);
+            }
+        }
+        return (mean, lower, upper);
+    }
+
+    // Per function, its pointwise ranks (ties get the maximum rank; the rank of a value is the
+    // smaller of #{≤} and #{≥}), sorted ascending: the extreme rank length vector.
+    private static int[][] SortedRanks(double[][] functions)
+    {
         int count = functions.Length, points = functions[0].Length;
         var ranks = new int[count][];
         for (int i = 0; i < count; i++) ranks[i] = new int[points];
@@ -129,17 +179,13 @@ public static class MarkingTests
             Array.Sort(sorted);
             for (int i = 0; i < count; i++)
             {
-                // Ties get the maximum rank: #{≤} from below, #{≥} from above.
                 int atMost = UpperBound(sorted, column[i]);
                 int atLeast = count - LowerBound(sorted, column[i]);
                 ranks[i][r] = Math.Min(atMost, atLeast);
             }
         }
         foreach (var rank in ranks) Array.Sort(rank);
-        int extreme = 0;
-        for (int i = 0; i < count; i++)
-            if (Compare(ranks[i], ranks[0]) <= 0) extreme++;
-        return (double)extreme / count;
+        return ranks;
     }
 
     // Lexicographic comparison of sorted rank vectors: smaller is more extreme.

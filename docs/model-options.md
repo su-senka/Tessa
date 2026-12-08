@@ -16,7 +16,8 @@ results so far. Every run records its options in `run.json` (`model`, with
   "random_streams": "shared",
   "consistent_neper_export": false,
   "neper_regularization": false,
-  "mismatch_search_sweeps": 0
+  "mismatch_search_sweeps": 0,
+  "mismatch_fluctuation_scale": 0
 }
 ```
 
@@ -31,6 +32,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
 | `neper_regularization` | `false` | Run Neper's lamellar pass with `-regularization 1`, as the original code did. |
 | `mismatch_search_sweeps` | `0` | Min-TSED search: re-place lamellae to lower the eigenstrain mismatch on grain boundaries. |
+| `mismatch_fluctuation_scale` | `0` | The energy of the min-TSED search: 0 for the mean-square mismatch, ℓ > 0 for the calibrated proxy. |
 
 ## `exact_cell_volume` (S1)
 
@@ -209,16 +211,50 @@ before and after.
 In tests on 5 realizations each of κ ∈ {0, 30} and ε ∈ {0.1, 0.2}:
 
 - the mismatch fell by 20–50 %;
-- the twinned volume fraction was unchanged;
+- every grain kept its twinned volume fraction;
 - lamellae continued across boundaries more often;
 - grains ended up with fewer, wider lamellae;
 - the linear-elastic energy TSED-lin (`tessa plot tsed-lin`) fell in every run, by 15 % on
   average.
 
-The proxy is local: it doesn't reward finely alternating lamellae, whose mismatch elastic
-fields cancel a short distance from the boundary. Its relation to the TSED of the FEM
-simulations (with plasticity) has not been calibrated yet. Treat the option as a research
-tool, not a model change.
+**The cube faces.** About 40 % of the twinning grains are cut by the faces of the unit cube.
+The energy has no faces on the cube walls, so the search lowers it by moving these grains'
+lamellae out of the cube: the twinned volume inside the cube fell by about 11 %. Most of the
+TSED-lin drop comes from that: per unit of twinned volume in the cube it fell by only 2 %.
+How lamellae ending on the cube faces should count depends on the FEM boundary conditions
+and is still open.
+
+The mean-square proxy is local: it doesn't reward finely alternating lamellae, whose mismatch
+elastic fields cancel a short distance from the boundary. `mismatch_fluctuation_scale` (below)
+accounts for that. Its relation to the TSED of the FEM simulations (with plasticity) has not
+been calibrated yet. Treat the option as a research tool, not a model change.
+
+## `mismatch_fluctuation_scale` (calibrated proxy)
+
+The energy the search lowers. With the default 0 it is Σ_F ∫|J|² dA. With ℓ > 0 (in cube
+lengths) each boundary face F counts as
+
+  U_F + Φ_F · h_F / ℓ
+
+- U_F = |∫_F J dA|² / |F|: the uniform part, the mismatch of a homogeneous twinned fraction on
+  each side;
+- Φ_F = ∫_F |J|² dA − U_F: the fluctuation, from where lamellae end on the face;
+- h_F: the mean thickness of the lamellae on F (area-weighted over both sides).
+
+A uniform jump relaxes over the grain, a fluctuating one only over about a lamella thickness,
+so the fluctuation counts in proportion to h_F. `tessa plot tsed-lin` writes the terms per
+run (`proxy_uniform`, `proxy_fluctuation`, `proxy_fluctuation_thickness`). A least-squares fit
+of TSED-lin on 280 runs with independent placement (the paper's κ × ε design, 10 realizations each) gave
+549 U + 14 240 Φh (MJ/m³), so ℓ = 549 / 14 240 ≈ 0.039.
+
+- **Fit:** R² = 0.98 on the fitted runs. On 40 runs before and after a search with the mean
+  square it kept R² = 0.96; the mean square alone dropped from 0.94 to 0.76 there.
+- **Search with ℓ = 0.039** (the same 20 starting configurations, 50 sweeps): TSED-lin fell
+  by 19 % on average against 15 % with the mean square, more in all 20 runs, and twice as
+  much at ε = 0.2. Per unit of twinned volume in the cube it fell by 11 % against 2 %. The
+  cube faces still cost twinned volume (8 %).
+- The coefficients depend on the elastic constants and on TSED-lin's periodic boundary
+  conditions. Without a search (`mismatch_search_sweeps` 0) the option changes nothing.
 
 ## Not available as options
 
