@@ -9,29 +9,10 @@
              x:DataType="vm:RunDetailViewModel">
   <Grid RowDefinitions="Auto,*">
 
-    <!-- Header: badges and actions, then the tab control. -->
-    <StackPanel Grid.Row="0" Margin="24,4,24,12" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto">
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Border Classes="badge" Classes.warning="{Binding !IsReferenceModel}" Margin="0,0,6,4">
-            <TextBlock Text="{Binding ModelLabel}" />
-          </Border>
-          <Border Classes="badge" Margin="0,0,6,4" IsVisible="{Binding HasManifest}">
-            <TextBlock Text="{Binding SolverLabel}" />
-          </Border>
-          <Border Classes="badge" Margin="0,0,6,4" IsVisible="{Binding HasManifest}">
-            <TextBlock Text="{Binding SeedLabel}" />
-          </Border>
-        </WrapPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-          <Button Content="{l:T 'Run Again…'}" ToolTip.Tip="{l:T 'Open this run’s settings in New Run (⌥⌘R)'}"
-                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RerunCurrentCommand}"
-                  IsEnabled="{Binding HasManifest}" />
-          <Button Content="{l:T 'Export Tables…'}" ToolTip.Tip="{l:T 'runs.csv, cells.csv, lamellae.csv, cells_local.csv (⇧⌘E)'}"
-                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportTablesCommand}" />
-        </StackPanel>
-      </Grid>
-      <Border Classes="segmentTrack" HorizontalAlignment="Center">
+    <!-- One header row on the content's leading edge: the view switcher, then the run's
+         actions (one visible, the rest in More). Run facts live in the summary and inspector. -->
+    <Grid Grid.Row="0" Margin="24,4,24,14" ColumnDefinitions="Auto,*,Auto">
+      <Border Classes="segmentTrack">
         <StackPanel Orientation="Horizontal">
           <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Overview'}" ToolTip.Tip="⌘1"
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}" />
@@ -47,38 +28,70 @@
                        IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Log}" />
         </StackPanel>
       </Border>
-    </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Content="{l:T 'Run Again…'}" ToolTip.Tip="{l:T 'Open this run’s settings in New Run (⌥⌘R)'}"
+                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RerunCurrentCommand}"
+                IsEnabled="{Binding HasManifest}" />
+        <Button Classes="more" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
+          <PathIcon Data="{StaticResource IconMore}" Width="14" Height="14" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{l:T 'Export Tables…'}" InputGesture="Shift+Cmd+E"
+                        ToolTip.Tip="{l:T 'runs.csv, cells.csv, lamellae.csv, cells_local.csv (⇧⌘E)'}"
+                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportTablesCommand}" />
+              <MenuItem Header="{l:T 'Show in Finder'}" InputGesture="Shift+Cmd+R"
+                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RevealCurrentCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+    </Grid>
 
-    <!-- Overview -->
+    <!-- Overview: one summary box led by the run's result, then where the time went. -->
     <ScrollViewer Grid.Row="1" IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}">
-      <StackPanel Margin="24,0,24,24" Spacing="16">
-        <ItemsControl ItemsSource="{Binding Tiles}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:StatTile">
-              <Border Classes="group" Padding="14,12" Margin="0,0,10,0">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="callout secondary" Text="{Binding Label}" />
-                  <TextBlock Classes="statValue" Text="{Binding Value}" />
-                  <TextBlock Classes="subheadline secondary" Text="{Binding Caption}" TextWrapping="Wrap"
-                             IsVisible="{Binding Caption, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+      <StackPanel Margin="24,0,24,24" Spacing="24">
+        <StackPanel Spacing="8">
+          <Border Classes="group" Padding="20,16">
+            <Grid ColumnDefinitions="Auto,Auto,*">
+              <StackPanel Spacing="0" MinWidth="200">
+                <TextBlock Classes="callout secondary" Text="{Binding LeadTile.Label}" />
+                <TextBlock Classes="leadValue" Text="{Binding LeadTile.Value}" />
+                <TextBlock Classes="subheadline secondary" Text="{Binding LeadTile.Caption}" />
+              </StackPanel>
+              <Border Grid.Column="1" Classes="vrule" />
+              <ItemsControl Grid.Column="2" ItemsSource="{Binding SecondaryTiles}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:StatTile">
+                    <StackPanel Spacing="1" Margin="0,0,16,0">
+                      <TextBlock Classes="callout secondary" Text="{Binding Label}" />
+                      <TextBlock Classes="statValue" Text="{Binding Value}" />
+                      <TextBlock Classes="subheadline secondary" Text="{Binding Caption}" TextWrapping="Wrap"
+                                 IsVisible="{Binding Caption, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,0">
+            <PathIcon Data="{StaticResource IconWarning}" Width="12" Height="12" Foreground="{DynamicResource WarningBrush}"
+                      IsVisible="{Binding !IsReferenceModel}" />
+            <TextBlock Classes="callout secondary" Text="{Binding RunFacts}" />
+          </StackPanel>
+        </StackPanel>
 
-        <StackPanel Spacing="6" IsVisible="{Binding HasStages}">
-          <TextBlock Classes="headline" Text="{l:T 'Time per stage'}" />
-          <Border Classes="group" Padding="14,10">
+        <StackPanel Spacing="8" IsVisible="{Binding HasStages}">
+          <TextBlock Classes="headline" Text="{l:T 'Time per stage'}" Margin="4,0" />
+          <Border Classes="group" Padding="20,10">
             <ItemsControl ItemsSource="{Binding Stages}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:StageTiming">
                   <Grid ColumnDefinitions="190,*,70" Margin="0,4">
                     <TextBlock Text="{Binding Stage}" />
-                    <ProgressBar Grid.Column="1" Height="8" MinHeight="8" CornerRadius="4" VerticalAlignment="Center"
+                    <ProgressBar Grid.Column="1" Classes="data" Height="6" MinHeight="6" CornerRadius="3" VerticalAlignment="Center"
                                  Maximum="1" Value="{Binding Fraction}" AutomationProperties.Name="{Binding Stage}" />
                     <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding SecondsText}" TextAlignment="Right" />
                   </Grid>

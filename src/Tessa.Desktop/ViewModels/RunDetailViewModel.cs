@@ -119,6 +119,11 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     public object? Inspector { get; }
 
     public IReadOnlyList<StatTile> Tiles { get; }
+    // The summary's one lead figure (the twinned volume fraction, the run's result) and the rest.
+    public StatTile LeadTile => Tiles[^1];
+    public IReadOnlyList<StatTile> SecondaryTiles => Tiles.Take(Tiles.Count - 1).ToList();
+    // Model · placement · seed, under the summary (the inspector has the details).
+    public string RunFacts => string.Join(" · ", new[] { ModelLabel, SolverLabel, SeedLabel }.Where(t => t.Length > 0));
     public IReadOnlyList<StageTiming> Stages { get; }
     public bool HasStages => Stages.Count > 0;
     public IReadOnlyList<OutputFile> Files { get; }

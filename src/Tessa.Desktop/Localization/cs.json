@@ -611,5 +611,8 @@
   "Sweeps of simulated annealing that re-place single grains' lamellae to lower the eigenstrain mismatch on grain boundaries. Empty: off (reference).": "Počet průchodů simulovaného žíhání, které znovu rozmisťuje lamely jednotlivých zrn tak, aby se snížil nesoulad vlastních deformací na hranicích zrn. Prázdné: vypnuto (referenční model).",
   "{0} sweep|{0} sweeps|{0} sweeps": "{0} průchod|{0} průchody|{0} průchodů",
   "Lowering the boundary mismatch": "Snižování nesouladu na hranicích zrn",
+  "More": "Další",
+  "Search energy scale": "Měřítko energie hledání",
+  "0: the search lowers the mean-square mismatch. ℓ > 0 (cube lengths): the uniform part plus the fluctuating part weighted by lamella thickness / ℓ, fitted to the linear-elastic energy at ℓ = 0.039.": "0: hledání snižuje střední kvadratický nesoulad. ℓ > 0 (v délkách krychle): rovnoměrná část plus kolísající část vážená tloušťkou lamel / ℓ, kalibrováno na lineárně elastickou energii při ℓ = 0.039.",
   ", mismatch {0:G3} → {1:G3}": ", nesoulad {0:G3} → {1:G3}"
 }

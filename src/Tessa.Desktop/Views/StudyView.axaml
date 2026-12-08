@@ -32,16 +32,24 @@
 
   <Grid RowDefinitions="Auto,*">
     <StackPanel Grid.Row="0" Margin="24,4,24,12" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto">
+      <!-- One header row: the view switcher on the leading edge, the run controls trailing. -->
+      <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Classes="badge" IsVisible="{Binding HasPlan}">
-            <TextBlock Text="{Binding PlanText}" />
+          <Border Classes="segmentTrack">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Definition'}" ToolTip.Tip="⌘1"
+                           IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Definition}" />
+              <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Runs'}" ToolTip.Tip="⌘2"
+                           IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}" />
+              <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Results'}" ToolTip.Tip="⌘3"
+                           IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}" />
+            </StackPanel>
           </Border>
           <Border Classes="badge warning" IsVisible="{Binding IsDirty}">
             <TextBlock Text="{l:T 'Unsaved changes'}" />
           </Border>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
           <TextBlock Text="{l:T 'Runs at a time'}" VerticalAlignment="Center" Classes="callout secondary" />
           <NumericUpDown Value="{Binding Jobs}" Minimum="1" Maximum="64" Increment="1" FormatString="0" Width="96"
                          IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{l:T 'Runs at a time'}"
@@ -62,16 +70,6 @@
           </Button>
         </StackPanel>
       </Grid>
-      <Border Classes="segmentTrack" HorizontalAlignment="Center">
-        <StackPanel Orientation="Horizontal">
-          <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Definition'}" ToolTip.Tip="⌘1"
-                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Definition}" />
-          <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Runs'}" ToolTip.Tip="⌘2"
-                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}" />
-          <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Results'}" ToolTip.Tip="⌘3"
-                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}" />
-        </StackPanel>
-      </Border>
       <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid ColumnDefinitions="Auto,*">
           <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}"
@@ -315,20 +313,26 @@
     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                   IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}">
       <StackPanel Margin="24,0,24,32" Spacing="10">
-        <WrapPanel Orientation="Horizontal">
-          <WrapPanel.Styles>
-            <Style Selector="WrapPanel > Button"><Setter Property="Margin" Value="0,0,8,6" /></Style>
-          </WrapPanel.Styles>
+        <!-- The quantity, the one frequent action, and the rest in More. -->
+        <StackPanel Orientation="Horizontal" Spacing="8">
           <ComboBox ItemsSource="{Binding MetricTitles}" SelectedIndex="{Binding SelectedMetric}" Width="320"
-                    Margin="0,0,16,6" AutomationProperties.Name="{l:T 'Quantity'}" />
-            <Button Content="{l:T 'Update Tables'}" Command="{Binding WriteTablesCommand}"
-                    ToolTip.Tip="{l:T 'Read the finished runs again and write study.csv, summary.csv and summary.md'}" />
-            <Button Content="{l:T 'Open summary.md'}" Command="{Binding OpenSummaryCommand}" />
-            <Button Content="{l:T 'Fit in Regression'}" Command="{Binding OpenInRegressionCommand}"
-                    ToolTip.Tip="{l:T 'Open study.csv in the Regression tool (one row per run)'}" />
-            <Button Content="{l:T 'Package for FEM…'}" Click="OnPackage" IsEnabled="{Binding !IsPackaging}"
-                    ToolTip.Tip="{l:T 'One zip with every meshed run’s 2scale.inp, sub-cell table, geometry and run record, plus the study’s tables'}" />
-        </WrapPanel>
+                    AutomationProperties.Name="{l:T 'Quantity'}" />
+          <Button Content="{l:T 'Update Tables'}" Command="{Binding WriteTablesCommand}"
+                  ToolTip.Tip="{l:T 'Read the finished runs again and write study.csv, summary.csv and summary.md'}" />
+          <Button Classes="more" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
+            <PathIcon Data="{StaticResource IconMore}" Width="14" Height="14" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="{l:T 'Open summary.md'}" Command="{Binding OpenSummaryCommand}" />
+                <MenuItem Header="{l:T 'Fit in Regression'}" Command="{Binding OpenInRegressionCommand}"
+                          ToolTip.Tip="{l:T 'Open study.csv in the Regression tool (one row per run)'}" />
+                <Separator />
+                <MenuItem Header="{l:T 'Package for FEM…'}" Click="OnPackage" IsEnabled="{Binding !IsPackaging}"
+                          ToolTip.Tip="{l:T 'One zip with every meshed run’s 2scale.inp, sub-cell table, geometry and run record, plus the study’s tables'}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
         <TextBlock Classes="subheadline secondary" Text="{Binding PackageText}" TextWrapping="Wrap"
                    IsVisible="{Binding PackageText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="callout secondary" Text="{l:T 'No finished runs yet.'}" IsVisible="{Binding !HasResults}" />
