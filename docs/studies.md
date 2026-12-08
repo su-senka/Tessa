@@ -262,6 +262,11 @@ times (default 1999):
 `<prefix>-marking-tests.csv` has one row per run, k and weight: Δ̄, its null mean and SD, and
 the two p-values.
 
+`<prefix>-marking-tests.png` is the paper's Fig. 8 for the first run of each panel (binary
+weights, the first k): F̄(β) minus the mean of the permuted functions, against the 95 %
+global envelope of the permuted functions for the ERL measure. Centring makes small departures
+visible; the test rejects at 5 % where the curve leaves the band.
+
 On a lattice test case:
 
 - independent marking kept the 5 % level;

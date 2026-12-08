@@ -69,6 +69,38 @@ public sealed class MismatchSearchTests : IDisposable
         }
     }
 
+    // The parts add up to the mean-square total; with a fluctuation scale the energy is the
+    // uniform part plus the thickness-weighted fluctuation, and Change still matches Total.
+    [Fact]
+    public void WeightedEnergyIsConsistent()
+    {
+        var s = Solved();
+        var slabs = s.Cells.Select(c => MismatchSearch.Slabs(c.Lamellae)).ToArray();
+        var plain = MismatchSearch.Energy(s.Inputs, s.Twinning);
+        var parts = plain.Components(slabs);
+        Assert.Equal(plain.Total(slabs), parts.Uniform + parts.Fluctuation, 12);
+        Assert.True(parts.Uniform > 0 && parts.Fluctuation > 0);
+
+        const double scale = 0.04;
+        var weighted = MismatchSearch.Energy(s.Inputs, s.Twinning, fluctuationScale: scale);
+        Assert.Equal(parts.Uniform + parts.FluctuationTimesThickness / scale, weighted.Total(slabs), 10);
+        var rng = new Xoshiro256StarStar(3);
+        var place = Placement(s);
+        foreach (int i in Enumerable.Range(0, s.Cells.Count).Where(i => Tessa.Solver.Solver.Twins(s.Cells[i])).Take(5))
+        {
+            var replacement = MismatchSearch.Slabs(place(s.Cells[i], rng));
+            var after = slabs.ToArray();
+            after[i] = replacement;
+            Assert.Equal(weighted.Total(after) - weighted.Total(slabs), weighted.Change(i, replacement, slabs), 12);
+        }
+
+        var result = MismatchSearch.Run(s.Cells, weighted, place, sweeps: 2, seed: 5);
+        Assert.Equal(scale, result.FluctuationScale);
+        Assert.True(result.FinalEnergy < result.InitialEnergy);
+        Assert.Equal(parts.Uniform + parts.Fluctuation, result.InitialMismatch * plain.BoundaryArea, 10);
+        Assert.Equal(result.FinalEnergy, weighted.Total(s.Cells.Select(c => MismatchSearch.Slabs(c.Lamellae)).ToArray()), 10);
+    }
+
     // The search lowers the mismatch, keeps every cell's lamellae a placement of the per-cell
     // model, and a seed reproduces it.
     [Fact]

@@ -290,15 +290,16 @@ internal static class PlotCommand
                 options = apply(options, double.Parse(value, CultureInfo.InvariantCulture));
 
         var csv = new System.Text.StringBuilder(
-            "panel,run,grid,iterations,converged,lamella_fraction,tsed_lin,tsed_lin_lamella,tsed_lin_matrix,core_tsed_lin,core_tsed_lin_lamella,core_tsed_lin_matrix,mismatch_mean_square,mismatch_uniform,mismatch_fluctuation\n");
+            "panel,run,grid,iterations,converged,lamella_fraction,tsed_lin,tsed_lin_lamella,tsed_lin_matrix,core_tsed_lin,core_tsed_lin_lamella,core_tsed_lin_matrix,mismatch_mean_square,mismatch_uniform,mismatch_fluctuation,proxy_uniform,proxy_fluctuation,proxy_uniform_size,proxy_fluctuation_thickness\n");
         foreach (var (label, runs) in panels)
             foreach (var (id, dir) in runs)
             {
                 var r = LinearTsed.Compute(dir, options);
                 var (_, mismatches) = Pipeline.BoundaryAnalysis(dir);
                 var (ms, uniform, fluctuation) = Tessa.Geometry.BoundaryMismatch.Pooled(mismatches);
+                var p = Pipeline.MismatchParts(dir);
                 csv.Append(CultureInfo.InvariantCulture,
-                    $"\"{label}\",{id},{r.Grid},{r.Iterations},{r.Converged},{r.LamellaFraction:R},{r.Total:R},{r.Lamella:R},{r.Matrix:R},{r.CoreTotal:R},{r.CoreLamella:R},{r.CoreMatrix:R},{ms:R},{uniform:R},{fluctuation:R}\n");
+                    $"\"{label}\",{id},{r.Grid},{r.Iterations},{r.Converged},{r.LamellaFraction:R},{r.Total:R},{r.Lamella:R},{r.Matrix:R},{r.CoreTotal:R},{r.CoreLamella:R},{r.CoreMatrix:R},{ms:R},{uniform:R},{fluctuation:R},{p.Uniform:R},{p.Fluctuation:R},{p.UniformTimesSize:R},{p.FluctuationTimesThickness:R}\n");
             }
         var csvPath = outPrefix + "-tsed-lin.csv";
         File.WriteAllText(csvPath, csv.ToString());
@@ -307,7 +308,8 @@ internal static class PlotCommand
 
     // Tests of independent and conditionally independent marking (Pawlas, Karafiátová & Heller
     // 2020; MarkingTests) of each run's inner grains: <prefix>-marking-tests.csv, one row per
-    // run, number of volume groups k (--groups 1,10,…; 1 = independent marking) and weight.
+    // run, number of volume groups k (--groups 1,10,…; 1 = independent marking) and weight;
+    // <prefix>-marking-tests.png, F̄ against its global envelope for the first run of each panel.
     private static List<string> MarkingTestsFigure(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix, StudyArgs? study)
     {
         int permutations = ArgParser.GetInt(flags, "--permutations") ?? 1999;
@@ -322,18 +324,26 @@ internal static class PlotCommand
 
         var csv = new System.Text.StringBuilder(
             "panel,run,cells,pairs,groups,weight,mean_disorientation_deg,null_mean,null_sd,p_avg,p_erl,permutations\n");
+        // The figure: the first run of each panel, binary weights, independent marking (k = 1),
+        // as in the paper's Fig. 8.
+        var envelopes = new List<(string, double[], double[], double[], double[], double[], double, double, int)>();
         foreach (var (label, runs) in panels)
             foreach (var (id, dir) in runs)
             {
                 var (orientations, volumes, pairs) = Pipeline.MarkedTessellation(dir);
                 foreach (int k in groups)
                     foreach (var r in MarkingTests.Run(orientations, volumes, pairs, permutations, seed, k))
+                    {
                         csv.Append(CultureInfo.InvariantCulture,
                             $"\"{label}\",{id},{orientations.Count},{pairs.Count},{k},{WeightName(r.Weight)},{r.MeanDisorientation:R},{r.NullMean:R},{r.NullSd:R},{r.AvgPValue:R},{r.ErlPValue:R},{permutations}\n");
+                        if (k == groups[0] && r.Weight == MarkingTests.Weight.Binary && id == runs[0].Item1)
+                            envelopes.Add((study is null ? label : $"{label} ({id})", MarkingTests.Grid, r.Distribution, r.NullDistribution,
+                                r.EnvelopeLower, r.EnvelopeUpper, r.AvgPValue, r.ErlPValue, permutations));
+                    }
             }
         var csvPath = outPrefix + "-marking-tests.csv";
         File.WriteAllText(csvPath, csv.ToString());
-        return [csvPath];
+        return [Figures.MarkingEnvelopes(envelopes, outPrefix + "-marking-tests.png"), csvPath];
 
         static string WeightName(MarkingTests.Weight w) => w switch
         {

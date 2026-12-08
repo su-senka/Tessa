@@ -27,19 +27,34 @@ internal static class MismatchSearch
     public sealed record Result(
         int Sweeps, int Moves, int Accepted, double InitialMismatch, double FinalMismatch, double BoundaryArea)
     {
-        public JsonObject ToJson() => new()
+        // With a fluctuation scale (ModelOptions.MismatchFluctuationScale): the energy searched, before and after.
+        public double FluctuationScale { get; init; }
+        public double InitialEnergy { get; init; }
+        public double FinalEnergy { get; init; }
+
+        public JsonObject ToJson()
         {
-            ["sweeps"] = Sweeps,
-            ["moves"] = Moves,
-            ["accepted"] = Accepted,
-            ["boundary_area"] = BoundaryArea,
-            // Pooled mean square of the in-plane eigenstrain jump (BoundaryMismatch), before and after.
-            ["initial_mean_square"] = InitialMismatch,
-            ["final_mean_square"] = FinalMismatch,
-        };
+            var json = new JsonObject
+            {
+                ["sweeps"] = Sweeps,
+                ["moves"] = Moves,
+                ["accepted"] = Accepted,
+                ["boundary_area"] = BoundaryArea,
+                // Pooled mean square of the in-plane eigenstrain jump (BoundaryMismatch), before and after.
+                ["initial_mean_square"] = InitialMismatch,
+                ["final_mean_square"] = FinalMismatch,
+            };
+            if (FluctuationScale > 0)
+            {
+                json["fluctuation_scale"] = FluctuationScale;
+                json["initial_energy"] = InitialEnergy;
+                json["final_energy"] = FinalEnergy;
+            }
+            return json;
+        }
     }
 
-    public static MismatchEnergy Energy(SimulationInputs inputs, TwinningParameters twinning, CellPolyhedra? polyhedra = null)
+    public static MismatchEnergy Energy(SimulationInputs inputs, TwinningParameters twinning, CellPolyhedra? polyhedra = null, double fluctuationScale = 0)
     {
         polyhedra ??= CellPolyhedra.Compute(inputs.Generators, inputs.Radii);
         var grains = new MismatchEnergy.Grain?[inputs.Radii.Count];
@@ -47,11 +62,12 @@ internal static class MismatchSearch
         for (int i = 0; i < grains.Length; i++)
         {
             if (polyhedra.IsEmpty(i)) continue;
+            var vertices = polyhedra.VerticesOf(i);
             grains[i] = new MismatchEnergy.Grain(
                 Vec3.From(inputs.Generators[i]),
                 Vec3.From(twinning.Normals[i]).Normalized(),
-                BoundaryMismatch.Sym3.From(twinning.LamellaEigenstrains[i]));
-            var vertices = polyhedra.VerticesOf(i);
+                BoundaryMismatch.Sym3.From(twinning.LamellaEigenstrains[i]))
+            { Size = Math.Cbrt(Volume(polyhedra, i)) };
             foreach (var (neighbor, local) in polyhedra.FacesOf(i))
             {
                 if (neighbor <= i) continue; // walls (< 0) and each boundary once
@@ -62,7 +78,22 @@ internal static class MismatchSearch
             }
         }
         // A face lists a neighbour only if that neighbour is non-empty.
-        return new MismatchEnergy(grains, faces.Where(f => grains[f.Item2] is not null));
+        return new MismatchEnergy(grains, faces.Where(f => grains[f.Item2] is not null), fluctuationScale);
+    }
+
+    // Volume of a clipped cell: (1/6) Σ_faces p₀ · N_f with N_f the Newell vector (2 × area).
+    private static double Volume(CellPolyhedra polyhedra, int cell)
+    {
+        var vertices = polyhedra.VerticesOf(cell).ToArray();
+        double volume = 0;
+        foreach (var (_, local) in polyhedra.FacesOf(cell))
+        {
+            var polygon = new Vec3[local.Length];
+            for (int k = 0; k < local.Length; k++)
+                polygon[k] = new Vec3(vertices[3 * local[k]], vertices[3 * local[k] + 1], vertices[3 * local[k] + 2]);
+            volume += Vec3.Dot(polygon[0], Vec3.Newell(polygon));
+        }
+        return Math.Abs(volume) / 6;
     }
 
     public static IReadOnlyList<MismatchEnergy.Slab> Slabs(IEnumerable<Lamella> lamellae) =>
@@ -79,10 +110,11 @@ internal static class MismatchSearch
         double area = energy.BoundaryArea;
         double current = energy.Total(slabs);
         double initial = current;
+        double initialMeanSquare = energy.FluctuationScale > 0 ? MeanSquare(energy, slabs) : initial;
         var twinning = Enumerable.Range(0, cells.Count).Where(i => Tessa.Solver.Solver.Twins(cells[i])).ToArray();
         int moves = sweeps * twinning.Length;
         if (moves == 0 || area <= 0)
-            return new Result(sweeps, 0, 0, initial / area, current / area, area);
+            return Finish(sweeps, 0, 0, energy, slabs, initialMeanSquare, initial, initial);
 
         // T₀ from the uphill moves of a few unaccepted proposals.
         double uphill = 0;
@@ -127,6 +159,29 @@ internal static class MismatchSearch
         for (int c = 0; c < cells.Count; c++) cells[c].Lamellae = best[c];
         progress?.Report((moves, moves));
         // Recomputed rather than accumulated, so rounding doesn't drift.
-        return new Result(sweeps, moves, accepted, initial / area, energy.Total(cells.Select(c => Slabs(c.Lamellae)).ToArray()) / area, area);
+        var final = cells.Select(c => Slabs(c.Lamellae)).ToArray();
+        return Finish(sweeps, moves, accepted, energy, final, initialMeanSquare, initial, energy.Total(final));
+    }
+
+    private static double MeanSquare(MismatchEnergy energy, IReadOnlyList<IReadOnlyList<MismatchEnergy.Slab>> slabs)
+    {
+        var parts = energy.Components(slabs);
+        return parts.Uniform + parts.Fluctuation;
+    }
+
+    // The result with the pooled mean square before and after; with a fluctuation scale the
+    // searched energy differs from it and is reported as well.
+    private static Result Finish(int sweeps, int moves, int accepted, MismatchEnergy energy,
+        IReadOnlyList<IReadOnlyList<MismatchEnergy.Slab>> finalSlabs, double initialMeanSquare, double initialEnergy, double finalEnergy)
+    {
+        double area = energy.BoundaryArea;
+        if (energy.FluctuationScale <= 0)
+            return new Result(sweeps, moves, accepted, initialEnergy / area, finalEnergy / area, area);
+        return new Result(sweeps, moves, accepted, initialMeanSquare / area, MeanSquare(energy, finalSlabs) / area, area)
+        {
+            FluctuationScale = energy.FluctuationScale,
+            InitialEnergy = initialEnergy,
+            FinalEnergy = finalEnergy,
+        };
     }
 }

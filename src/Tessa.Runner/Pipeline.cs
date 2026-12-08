@@ -113,7 +113,7 @@ public static class Pipeline
         if (config.Model.MismatchSearchSweeps > 0)
         {
             var search = MismatchSearch.Run(
-                cells, MismatchSearch.Energy(inputs, twinning), solver.Placement(cells, solverSettings),
+                cells, MismatchSearch.Energy(inputs, twinning, fluctuationScale: config.Model.MismatchFluctuationScale), solver.Placement(cells, solverSettings),
                 config.Model.MismatchSearchSweeps, request.Seed,
                 progress is null ? null : new SyncProgress<(int Done, int Total)>(p => progress.Report(
                     new PipelineProgress(PipelineStage.PlacingLamellae, "Lowering the boundary mismatch", p.Done, p.Total))),
@@ -256,6 +256,13 @@ public static class Pipeline
     {
         var (result, twinning) = LoadGeometryAndTwinning(runDirectory);
         return (BoundaryLamellae.Compute(result.Geometry), Mismatches(result.Geometry, twinning));
+    }
+
+    // The boundary mismatch of a finished run split into the proxy terms of MismatchEnergy.Parts.
+    public static MismatchEnergy.Parts MismatchParts(string runDirectory)
+    {
+        var (_, inputs, twinning, cells) = LoadRun(runDirectory);
+        return MismatchSearch.Energy(inputs, twinning).Components(cells.Select(c => MismatchSearch.Slabs(c.Lamellae)).ToList());
     }
 
     internal static IReadOnlyList<BoundaryMismatch.Contact> Mismatches(NestedGeometry geometry, TwinningParameters twinning) =>
