@@ -16,7 +16,7 @@ tessa mesh <run dir>... [--max-size <h>] [--edge-factor <f>] [--min-size <m>] [-
 | File | Contents |
 | --- | --- |
 | `2scale.inp` | Part `tess`, nodes, `C3D10` elements, an element set `poly<N>` per sub-cell, node sets of the cube's faces, edges and corners (`x0` … `z1`, `x0y1` …, `x0y0z0` …) and element-face surfaces `x0` … `z1`: the same keywords, names and order as Neper's `.inp`. |
-| `subcells.csv` | `geometry/subcells.csv` (grain, phase, orientation, eigenstrain, exact volume) plus `elements`, `volume_mesh` and `min_dihedral_degrees`. |
+| `subcells.csv` | `geometry/subcells.csv` (grain, phase, orientation, eigenstrain, exact volume) plus `elements`, `volume_mesh` and `min_dihedral_degrees` (and `piece`, `family` when lamellae end inside grains, [model-options.md](model-options.md)). |
 | `mesh_quality.json` | Sizes, Gmsh version, time and the quality measures below. |
 | `nested.geo`, `mesh.msh`, `gmsh.log` | Gmsh's input, its raw output and its log. |
 

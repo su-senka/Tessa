@@ -364,7 +364,11 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
     "count_mean": 2,
     "count_size_exponent": 1,
     "band_count": 1,
-    "band_gap_ratio": 1
+    "band_gap_ratio": 1,
+    "termination_share": 0,
+    "termination_min_length": 0.2,
+    "termination_max_length": 0.8,
+    "termination_compensation": "widen"
   }
 }
 ```
@@ -380,6 +384,9 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
 | `count_size_exponent` | `1` | `"size-power"`: a in mean count ∝ L^a. |
 | `band_count` | `1` | k > 1: every lamella is a band of k thin parallel twins with the same volume. |
 | `band_gap_ratio` | `1` | k > 1: matrix gap between the twins of a band, in twin thicknesses. |
+| `termination_share` | `0` | q > 0: a share q of lamellae end inside their grain (slab ∩ half-space). No Neper export; mesh the exact geometry. |
+| `termination_min_length`, `termination_max_length` | `0.2`, `0.8` | q > 0: the length kept before the end, a fraction of the lamella's extent, drawn uniformly between the two. |
+| `termination_compensation` | `"widen"` | q > 0: `"widen"` restores each grain's twinned volume; `"none"` loses the cut-off part. |
 
 ### `spacing`
 

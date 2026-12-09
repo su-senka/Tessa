@@ -20,6 +20,10 @@ public static class LamellaOptionsJson
         ["count_size_exponent"] = options.CountSizeExponent,
         ["band_count"] = options.BandCount,
         ["band_gap_ratio"] = options.BandGapRatio,
+        ["termination_share"] = options.TerminationShare,
+        ["termination_min_length"] = options.TerminationMinLength,
+        ["termination_max_length"] = options.TerminationMaxLength,
+        ["termination_compensation"] = options.TerminationCompensation == TerminationCompensation.Widen ? "widen" : "none",
     };
 
     public static string CountLawToString(LamellaCountLaw law) => law switch
@@ -64,6 +68,11 @@ public static class LamellaOptionsJson
             CountSizeExponent = reader.Number("count_size_exponent", d.CountSizeExponent, -3, 3, "a number in [-3, 3]"),
             BandCount = reader.Whole("band_count", d.BandCount, 1, "a whole number >= 1"),
             BandGapRatio = reader.Number("band_gap_ratio", d.BandGapRatio, 0, 100, "a number in (0, 100]", lowerOpen: true),
+            TerminationShare = reader.Number("termination_share", d.TerminationShare, 0, 1, "a number in [0, 1]"),
+            TerminationMinLength = reader.Number("termination_min_length", d.TerminationMinLength, 0, 1, "a number in (0, 1]", lowerOpen: true),
+            TerminationMaxLength = reader.Number("termination_max_length", d.TerminationMaxLength, 0, 1, "a number in (0, 1]", lowerOpen: true),
+            TerminationCompensation = reader.Choice("termination_compensation", d.TerminationCompensation,
+                ("widen", TerminationCompensation.Widen), ("none", TerminationCompensation.None)),
         };
     }
 
@@ -73,6 +82,12 @@ public static class LamellaOptionsJson
         var o = config.Model.Lamellae;
         if (config.SolverBackend != SolverBackend.Deterministic && o.Spacing != LamellaSpacing.Rsa)
             yield return "model.lamellae.spacing: only the deterministic solver (solver_backend \"deterministic\") places lamellae this way";
+        if (o.TerminationMinLength > o.TerminationMaxLength)
+            yield return "model.lamellae.termination_min_length: must be <= termination_max_length";
+        if (o.HasPieces && config.Model.MismatchSearchSweeps > 0)
+            yield return "model.lamellae: terminating lamellae and a second twin family can't be combined with mismatch_search_sweeps > 0 (the search re-places slabs)";
+        if (o.HasPieces && config.Model.NeighbourCoupling != NeighbourCouplingKind.None)
+            yield return "model.lamellae: terminating lamellae and a second twin family can't be combined with neighbour_coupling (it re-places slabs)";
         if (config.SolverBackend != SolverBackend.Deterministic && o.CountLaw != LamellaCountLaw.Reference)
             yield return "model.lamellae.count_law: only the deterministic solver (solver_backend \"deterministic\") draws the count this way";
     }
@@ -81,6 +96,7 @@ public static class LamellaOptionsJson
     [
         "spacing", "spacing_jitter", "cluster_count", "cluster_spread",
         "count_law", "count_mean", "count_size_exponent", "band_count", "band_gap_ratio",
+        "termination_share", "termination_min_length", "termination_max_length", "termination_compensation",
     ];
 
     private sealed class Reader(JsonElement el, List<string> errors)

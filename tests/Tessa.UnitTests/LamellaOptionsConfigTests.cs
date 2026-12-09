@@ -86,6 +86,10 @@ public class LamellaOptionsConfigTests
     [InlineData("""{ "count_size_exponent": 5 }""", "model.lamellae.count_size_exponent: expected a number in [-3, 3]")]
     [InlineData("""{ "band_count": 0 }""", "model.lamellae.band_count: expected a whole number >= 1")]
     [InlineData("""{ "band_gap_ratio": 0 }""", "model.lamellae.band_gap_ratio: expected a number in (0, 100]")]
+    [InlineData("""{ "termination_share": 1.5 }""", "model.lamellae.termination_share: expected a number in [0, 1]")]
+    [InlineData("""{ "termination_min_length": 0 }""", "model.lamellae.termination_min_length: expected a number in (0, 1]")]
+    [InlineData("""{ "termination_share": 0.5, "termination_min_length": 0.9, "termination_max_length": 0.5 }""", "model.lamellae.termination_min_length: must be <= termination_max_length")]
+    [InlineData("""{ "termination_compensation": "shift" }""", "model.lamellae.termination_compensation: expected one of widen, none")]
     [InlineData("""{ "spacings": "rsa" }""", "model.lamellae: unknown keys: spacings")]
     [InlineData("""[]""", "model.lamellae: expected an object")]
     public void InvalidOptionsFail(string lamellae, string error) => Assert.Contains(error, Errors(lamellae));
@@ -96,5 +100,22 @@ public class LamellaOptionsConfigTests
         Assert.Contains(Errors("""{ "spacing": "regular" }""", "annealing"), e => e.StartsWith("model.lamellae.spacing: only the deterministic solver", StringComparison.Ordinal));
         Assert.Equal(LamellaSpacing.Regular, Load("""{ "spacing": "regular" }""").Model.Lamellae.Spacing);
         Assert.Contains(Errors("""{ "count_law": "size-power" }""", "annealing"), e => e.StartsWith("model.lamellae.count_law:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TerminationsAreParsedAndRefusedWithSlabSearches()
+    {
+        var o = Load("""{ "termination_share": 0.3, "termination_max_length": 0.6, "termination_compensation": "none" }""").Model.Lamellae;
+        Assert.Equal(0.3, o.TerminationShare);
+        Assert.Equal(0.6, o.TerminationMaxLength);
+        Assert.Equal(TerminationCompensation.None, o.TerminationCompensation);
+        Assert.False(o.IsReference);
+        Assert.True(o.HasPieces);
+        // Their parameters alone keep the reference model.
+        Assert.True(Load("""{ "termination_max_length": 0.6, "termination_compensation": "none" }""").Model.IsReferenceModel);
+        var cfg = Tiny("""{ "termination_share": 0.3 }""");
+        cfg["model"] = JsonElement.Parse("""{ "lamellae": { "termination_share": 0.3 }, "mismatch_search_sweeps": 2 }""");
+        var errors = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir())).Errors;
+        Assert.Contains(errors, e => e.Contains("mismatch_search_sweeps", StringComparison.Ordinal));
     }
 }

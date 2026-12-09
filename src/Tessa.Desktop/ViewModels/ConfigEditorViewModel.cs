@@ -335,6 +335,14 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 L.T("Each lamella becomes a band of this many thin parallel twins with the same twinned volume. 1: single lamellae (reference)."), placeholder: "1"),
             F("model.lamellae.band_gap_ratio", L.T("Gap in a band"), FieldKind.Number,
                 L.T("Matrix gap between the twins of a band, in twin thicknesses."), placeholder: "1"),
+            F("model.lamellae.termination_share", L.T("Lamellae ending inside the grain"), FieldKind.Number,
+                L.T("Share of lamellae cut by a plane across them, so that they end inside their grain. 0: every lamella crosses its grain (reference). Not exported to Neper: mesh the exact geometry."), placeholder: "0"),
+            F("model.lamellae.termination_min_length", L.T("Shortest ending lamella"), FieldKind.Number,
+                L.T("Length kept before the end, as a fraction of the lamella's extent in the grain (drawn uniformly between the shortest and the longest)."), placeholder: "0.2"),
+            F("model.lamellae.termination_max_length", L.T("Longest ending lamella"), FieldKind.Number, placeholder: "0.8"),
+            F("model.lamellae.termination_compensation", L.T("Twinned volume of ending lamellae"), FieldKind.Choice,
+                L.T("Widen: the ending lamellae widen (and, if that isn't enough, reach further) until the grain holds its twin fraction again."),
+                [new("widen", L.T("Kept by widening")), new("none", L.T("Lost with the cut"))]),
         ]));
         Sections.Add(new ConfigSection(L.T("Output"), null,
         [
