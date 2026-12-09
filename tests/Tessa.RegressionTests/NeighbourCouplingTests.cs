@@ -71,12 +71,12 @@ public sealed class NeighbourCouplingTests : IDisposable
         var rng = new Xoshiro256StarStar(5);
         var slabs = candidates.Cells[0].Select(c => MismatchSearch.Slabs(c.Lamellae)).ToArray();
         var variants = new int[slabs.Length];
-        foreach (var kind in new[] { CouplingEnergy.Kind.Positions, CouplingEnergy.Kind.Variants })
+        foreach (var kind in new[] { CouplingEnergy.Kind.Positions, CouplingEnergy.Kind.Variants, CouplingEnergy.Kind.Continuation })
         {
-            var energy = new CouplingEnergy(kind, grains, faces, reference: 0.01);
+            var energy = new CouplingEnergy(kind, grains, faces, reference: 0.01, weight: (a, b) => 0.25 + (a + b) % 4 / 4.0);
             foreach (int i in Enumerable.Range(0, slabs.Length).Where(i => Tessa.Solver.Solver.Twins(candidates.Cells[2][i])).Take(5))
             {
-                int k = kind == CouplingEnergy.Kind.Variants ? 2 : 0;
+                int k = kind == CouplingEnergy.Kind.Positions ? 0 : 2;
                 var replacement = MismatchSearch.Slabs(candidates.Place[k](candidates.Cells[k][i], rng));
                 var after = slabs.ToArray();
                 after[i] = replacement;
@@ -86,6 +86,23 @@ public sealed class NeighbourCouplingTests : IDisposable
                     energy.Change(i, k, replacement, variants, slabs), 10);
             }
         }
+    }
+
+    // θ > 0 on continuation raises the meeting area above its chance value (which positions
+    // can't do by piling lamellae onto boundaries); variants may change.
+    [Fact]
+    public void ContinuationMeetsAboveChance()
+    {
+        NeighbourCoupling.Result Sample(double theta)
+        {
+            var (_, inputs, candidates) = Setup(NeighbourCoupling.VariantCount);
+            return NeighbourCoupling.Run(NeighbourCouplingKind.Continuation, theta, sweeps: 10, seed: 7, inputs, candidates, Polyhedra(inputs));
+        }
+        var free = Sample(0);
+        var coupled = Sample(30);
+        Assert.True(coupled.FinalMeetingVsChance > free.FinalMeetingVsChance + 0.1, $"{free.FinalMeetingVsChance} -> {coupled.FinalMeetingVsChance}");
+        Assert.Contains(coupled.Variants, v => v != 0);
+        Assert.True(coupled.FinalScore > free.FinalScore);
     }
 
     // A run with the variant coupling records its variants; rebuilding the run from run.json

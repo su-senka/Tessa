@@ -127,7 +127,7 @@ public static class Pipeline
         if (config.Model.NeighbourCoupling != NeighbourCouplingKind.None)
         {
             var kind = config.Model.NeighbourCoupling;
-            int ranks = kind == NeighbourCouplingKind.Variants ? NeighbourCoupling.VariantCount : 1;
+            int ranks = NeighbourCoupling.ChoosesVariants(kind) ? NeighbourCoupling.VariantCount : 1;
             var byRank = new List<TwinningParameters> { twinning };
             var cellsByRank = new List<List<Cell>> { cells };
             for (int k = 1; k < ranks; k++)
@@ -143,7 +143,7 @@ public static class Pipeline
                     new PipelineProgress(PipelineStage.PlacingLamellae, "Sampling neighbour-aware lamellae", p.Done, p.Total))),
                 cancellationToken);
             manifest.NeighbourCoupling = coupled.ToJson();
-            if (kind == NeighbourCouplingKind.Variants)
+            if (NeighbourCoupling.ChoosesVariants(kind))
             {
                 // Each grain on its chosen variant: the twinning analysis, cells and data files.
                 twinning = NeighbourCoupling.Compose(byRank, coupled.Variants);

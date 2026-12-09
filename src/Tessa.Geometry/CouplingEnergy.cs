@@ -9,23 +9,27 @@ namespace Tessa.Geometry;
 //   Variants:  s_F = −∫_F |χ_A J_A − χ_B J_B|² dA / (Ā m₀), the eigenstrain mismatch of
 //              BoundaryMismatch with m₀ a reference mean square. θ > 0 favours compatible
 //              neighbours.
+//   Continuation: s_F = w_F (|F ∩ L_A ∩ L_B| − |F ∩ L_A| |F ∩ L_B| / |F|) / Ā, the meeting
+//              area beyond its value for independent positions, with a pair weight w_F
+//              (e.g. falling with the grains' disorientation).
 //
 // Each grain can take one of several variants (its twinning normal and eigenstrain); L is the
 // union of its lamella slabs along the variant's normal (MismatchEnergy).
 public sealed class CouplingEnergy
 {
-    public enum Kind { Positions, Variants }
+    public enum Kind { Positions, Variants, Continuation }
 
-    private sealed record Face(int A, int B, Vec3[] Polygon, double Area, (double, double, double)[] JA, (double, double, double)[] JB);
+    private sealed record Face(int A, int B, Vec3[] Polygon, double Area, (double, double, double)[] JA, (double, double, double)[] JB, double Weight);
 
     private readonly IReadOnlyList<MismatchEnergy.Grain[]?> _grains;
     private readonly List<Face> _faces = [];
     private readonly List<int>[] _facesOf;
 
     // grains[cell][variant]: null for cells without boundary faces. faces: each boundary once.
-    // reference: m₀ for Variants (ignored for Positions).
+    // reference: m₀ for Variants (ignored otherwise). weight(A, B): Continuation's pair weight
+    // (1 when null).
     public CouplingEnergy(Kind kind, IReadOnlyList<MismatchEnergy.Grain[]?> grains,
-        IEnumerable<(int A, int B, Vec3[] Polygon)> faces, double reference = 1)
+        IEnumerable<(int A, int B, Vec3[] Polygon)> faces, double reference = 1, Func<int, int, double>? weight = null)
     {
         if (kind == Kind.Variants && !(reference > 0)) throw new ArgumentOutOfRangeException(nameof(reference));
         Type = kind;
@@ -42,7 +46,8 @@ public sealed class CouplingEnergy
             var (t1, t2) = BoundaryMismatch.PlaneBasis(newell.Normalized());
             _faces.Add(new Face(a, b, polygon, area,
                 grains[a]!.Select(g => InPlane(g.Eigenstrain, t1, t2)).ToArray(),
-                grains[b]!.Select(g => InPlane(g.Eigenstrain, t1, t2)).ToArray()));
+                grains[b]!.Select(g => InPlane(g.Eigenstrain, t1, t2)).ToArray(),
+                kind == Kind.Continuation && weight is not null ? weight(a, b) : 1));
             _facesOf[a].Add(_faces.Count - 1);
             _facesOf[b].Add(_faces.Count - 1);
         }
@@ -112,12 +117,37 @@ public sealed class CouplingEnergy
         return _faces.Count == 0 ? 0 : both / BoundaryArea;
     }
 
+    // Meeting area over its value for independent positions on each face,
+    // Σ_F |F ∩ L_A ∩ L_B| / Σ_F |F ∩ L_A| |F ∩ L_B| / |F| (1 = chance; faces with lamellae on both sides).
+    public double MeetingVsChance(IReadOnlyList<int> variants, IReadOnlyList<IReadOnlyList<MismatchEnergy.Slab>> slabs)
+    {
+        double both = 0, chance = 0;
+        for (int f = 0; f < _faces.Count; f++)
+        {
+            var face = _faces[f];
+            if (slabs[face.A].Count == 0 || slabs[face.B].Count == 0) continue;
+            var m = Measure(f, variants[face.A], slabs[face.A], variants[face.B], slabs[face.B]);
+            both += m.Both;
+            chance += m.AreaA * m.AreaB / face.Area;
+        }
+        return chance > 0 ? both / chance : double.NaN;
+    }
+
     private double FaceScore(int f, int va, IReadOnlyList<MismatchEnergy.Slab> sa, int vb, IReadOnlyList<MismatchEnergy.Slab> sb)
     {
         if (sa.Count == 0 && sb.Count == 0) return 0;
-        return Type == Kind.Positions
-            ? Measure(f, va, sa, vb, sb).Both / MeanArea
-            : -Mismatch(f, va, sa, vb, sb) / (MeanArea * Reference);
+        switch (Type)
+        {
+            case Kind.Positions:
+                return Measure(f, va, sa, vb, sb).Both / MeanArea;
+            case Kind.Continuation:
+                var face = _faces[f];
+                if (face.Weight == 0 || sa.Count == 0 || sb.Count == 0) return 0;
+                var (areaA, areaB, both) = Measure(f, va, sa, vb, sb);
+                return face.Weight * (both - areaA * areaB / face.Area) / MeanArea;
+            default:
+                return -Mismatch(f, va, sa, vb, sb) / (MeanArea * Reference);
+        }
     }
 
     // ∫_F |χ_A J_A − χ_B J_B|² dA.
