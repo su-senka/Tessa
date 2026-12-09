@@ -87,6 +87,13 @@ public sealed record ModelOptions
     // compatible with the neighbours'. None (default): the paper's independent model.
     public NeighbourCouplingKind NeighbourCoupling { get; init; } = NeighbourCouplingKind.None;
 
+    // How lamella widths scale with grain size: min/max_lamella_width are fractions of the
+    // grain's Feret length L, times (L / L_med)^(α − 1) with L_med the median Feret length of the
+    // inner grains. α = 1 (default): widths ∝ L, the paper's model; α = 0.5: widths ∝ √L
+    // (Kittel-type balance of elastic and twin-wall energy), so larger grains get relatively
+    // thinner lamellae and a median grain keeps its widths.
+    public double LamellaWidthExponent { get; init; } = 1;
+
     // θ of the coupled model (> 0: favour meeting / compatibility; 0: no coupling).
     public double NeighbourCouplingStrength { get; init; }
 

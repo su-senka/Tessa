@@ -179,6 +179,73 @@ public sealed class ElasticityTests
         }
     }
 
+    // The rotated-scheme Green operator: identical to Moulinec–Suquet for a grid-aligned layer;
+    // for an inclined layer with stiffness contrast (normal (1, 2, 0)/√5, off the grid diagonals,
+    // so the two operators differ) it converges at first order.
+    [Fact]
+    public void RotatedSchemeMatchesAlignedLayersAndConvergesOnInclinedOnes()
+    {
+        var soft = Stiffness.Isotropic(100, 20);
+        var stiff = Stiffness.Isotropic(150, 60);
+        var matrix = new SpectralSolver.Phase(soft, new double[6]);
+        var layer = new SpectralSolver.Phase(stiff, Mandel.FromTensor(0.01, -0.005, 0, 0.004, 0, 0));
+
+        int n = 16;
+        var aligned = Slab(n, j => j < n / 2);
+        var standard = SpectralSolver.Solve(n, aligned, [matrix, layer], new SpectralSolver.Options { Tolerance = 1e-10, MaxIterations = 5000 });
+        var rotated = SpectralSolver.Solve(n, aligned, [matrix, layer], new SpectralSolver.Options { Tolerance = 1e-10, MaxIterations = 5000, Rotated = true });
+        Assert.Equal(standard.Mean(_ => true), rotated.Mean(_ => true), 1e-12);
+
+        // Inclined layer with exact laminate voxels: the standard operator is then nearly exact;
+        // the rotated one carries a first-order dispersion error (6 % at 16³, halving per
+        // doubling). On real runs, where staircase grain boundaries dominate, it converges at
+        // about second order instead.
+        var coarse = InclinedErrors(16, matrix, layer);
+        var fine = InclinedErrors(32, matrix, layer);
+        Assert.True(coarse[false] < 1e-3 && fine[false] < 1e-3, $"standard {coarse[false]}, {fine[false]}");
+        Assert.InRange(fine[true] / coarse[true], 0.4, 0.6);
+    }
+
+    private static Dictionary<bool, double> InclinedErrors(int n, SpectralSolver.Phase matrix, SpectralSolver.Phase layer)
+    {
+        // Inclined: the layer is the half where frac(x + 2y) < 1/2, periodic in the unit cell and
+        // an exact laminate with f = 1/2 and normal (1, 2, 0)/√5.
+        double[] normal = [1 / Math.Sqrt(5), 2 / Math.Sqrt(5), 0];
+        double exact = new Laminate(matrix, layer, 0.5, normal).Effective.ResidualEnergy;
+        var errors = new Dictionary<bool, double>();
+        foreach (bool rot in new[] { false, true })
+        {
+            var phases = new List<SpectralSolver.Phase> { matrix, layer };
+            var index = new Dictionary<int, int>();
+            var phaseOf = new int[n * n * n];
+            const int m = 64; // sub-samples per voxel along x + y
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++)
+                {
+                    int inside = 0;
+                    for (int a = 0; a < m; a++)
+                        for (int b = 0; b < m; b++)
+                        {
+                            double t = (i + (a + 0.5) / m) / n + 2 * (j + (b + 0.5) / m) / n;
+                            if (t - Math.Floor(t) < 0.5) inside++;
+                        }
+                    int p;
+                    if (inside == 0) p = 0;
+                    else if (inside == m * m) p = 1;
+                    else if (!index.TryGetValue(inside, out p))
+                    {
+                        p = phases.Count;
+                        phases.Add(new Laminate(matrix, layer, inside / (double)(m * m), normal).Effective);
+                        index[inside] = p;
+                    }
+                    for (int k = 0; k < n; k++) phaseOf[(i * n + j) * n + k] = p;
+                }
+            var result = SpectralSolver.Solve(n, phaseOf, phases, new SpectralSolver.Options { Tolerance = 1e-10, MaxIterations = 5000, Rotated = rot });
+            errors[rot] = Math.Abs(result.Mean(_ => true) - exact) / exact;
+        }
+        return errors;
+    }
+
     // Box-spline CDF (the share of a voxel on one side of a plane) against a fine midpoint sum.
     [Fact]
     public void VoxelShareOfAHalfSpaceIsExact()

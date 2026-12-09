@@ -42,11 +42,12 @@ internal static class PlotCommand
                 "lamellae" => Lamellae(flags, outPrefix, study),
                 "lamella-counts" => LamellaCounts(flags, outPrefix, study),
                 "disorientations" => Disorientations(args[1..], flags, outPrefix, study),
-                "boundaries" => Boundaries(args[1..], outPrefix, study),
+                "boundaries" => Boundaries(args[1..], flags, outPrefix, study),
                 "tsed-lin" => TsedLin(args[1..], flags, outPrefix, study),
+                "sections" => Sections(args[1..], flags, outPrefix, study),
                 "marking-tests" => MarkingTestsFigure(args[1..], flags, outPrefix, study),
                 "grains" => Grains(flags, outPrefix),
-                var other => throw new ArgumentException($"Unknown figure '{other}'. Use distributions, lamellae, lamella-counts, disorientations, boundaries, tsed-lin, marking-tests or grains."),
+                var other => throw new ArgumentException($"Unknown figure '{other}'. Use distributions, lamellae, lamella-counts, disorientations, boundaries, tsed-lin, sections, marking-tests or grains."),
             };
             if (study is not null && written.Count > 0)
             {
@@ -239,7 +240,7 @@ internal static class PlotCommand
 
     // Lamellae across grain boundaries from each run's rebuilt exact geometry
     // (Tessa.Geometry.BoundaryLamellae): figure per panel, and per run <prefix>-boundaries.csv.
-    private static List<string> Boundaries(string[] args, string outPrefix, StudyArgs? study)
+    private static List<string> Boundaries(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix, StudyArgs? study)
     {
         var panels = study is not null
             ? study.Groups().Select(g => (g.Label, g.Group.Runs.Select(r => (r.Id, StudyRunner.RunDirectory(study.Plan.Definition, r))).ToList())).ToList()
@@ -249,12 +250,18 @@ internal static class PlotCommand
 
         var csv = new System.Text.StringBuilder(
             "panel,run,boundaries,twinned_pairs,pairs_with_overlap,pooled_overlap,mean_trace_angle_deg,boundary_area,lamella_on_both_sides_area,mismatch_mean_square,mismatch_uniform,mismatch_fluctuation\n");
+        bool perContact = ArgParser.HasFlag(flags, "--contacts");
+        var contactCsv = new System.Text.StringBuilder("panel,run,cell_a,cell_b,area,lamella_a,lamella_b,both,trace_angle_deg,disorientation_deg\n");
         var figure = new List<(string, double[], double[], double[], double)>();
         foreach (var (label, runs) in panels)
         {
             var all = new List<Tessa.Geometry.BoundaryLamellae.Contact>();
             foreach (var (id, dir) in runs)
             {
+                if (perContact)
+                    foreach (var (c, angle) in Pipeline.ContactsWithDisorientation(dir))
+                        contactCsv.Append(CultureInfo.InvariantCulture,
+                            $"\"{label}\",{id},{c.CellA},{c.CellB},{c.Area:R},{c.LamellaA:R},{c.LamellaB:R},{c.Both:R},{c.TraceAngle:R},{angle:R}\n");
                 var (contacts, mismatches) = Pipeline.BoundaryAnalysis(dir);
                 var (ms, uniform, fluctuation) = Tessa.Geometry.BoundaryMismatch.Pooled(mismatches);
                 all.AddRange(contacts);
@@ -270,7 +277,43 @@ internal static class PlotCommand
         }
         var csvPath = outPrefix + "-boundaries.csv";
         File.WriteAllText(csvPath, csv.ToString());
-        return [Figures.BoundaryLamellae(figure, outPrefix + "-boundaries.png"), csvPath];
+        if (!perContact) return [Figures.BoundaryLamellae(figure, outPrefix + "-boundaries.png"), csvPath];
+        var contactPath = outPrefix + "-boundary-contacts.csv";
+        File.WriteAllText(contactPath, contactCsv.ToString());
+        return [Figures.BoundaryLamellae(figure, outPrefix + "-boundaries.png"), csvPath, contactPath];
+    }
+
+    // What random planar sections (EBSD-like maps) of each run show (Tessa.Runner.SectionStatistics):
+    // <prefix>-sections-grains.csv (one row per grain section) and -sections-lamellae.csv (one row
+    // per lamella section). The same planes for every run (--planes n, --seed s).
+    private static List<string> Sections(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix, StudyArgs? study)
+    {
+        var panels = study is not null
+            ? study.Groups().Select(g => (g.Label, g.Group.Runs.Select(r => (r.Id, StudyRunner.RunDirectory(study.Plan.Definition, r))).ToList())).ToList()
+            : ArgParser.GetAll(args, "--run").Select(path => (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
+                new List<(string, string)> { (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path) })).ToList();
+        if (panels.Count == 0) throw new ArgumentException("Give --run <run dir>... or --study.");
+        int planes = ArgParser.GetInt(flags, "--planes") ?? 20;
+        int seed = ArgParser.GetInt(flags, "--seed") ?? 1;
+        if (planes < 1) throw new ArgumentException("--planes: expected a whole number >= 1.");
+        var grainCsv = new System.Text.StringBuilder("panel,run,plane,cell,area,equivalent_diameter,twinned_fraction,lamellae,on_edge\n");
+        var lamellaCsv = new System.Text.StringBuilder("panel,run,plane,cell,area,apparent_thickness,true_thickness,inclination_deg,on_edge\n");
+        foreach (var (label, runs) in panels)
+            foreach (var (id, dir) in runs)
+            {
+                var r = SectionStatistics.Compute(dir, planes, seed);
+                foreach (var g in r.Grains)
+                    grainCsv.Append(CultureInfo.InvariantCulture,
+                        $"\"{label}\",{id},{g.Plane},{g.Cell},{g.Area:R},{g.EquivalentDiameter:R},{g.TwinnedFraction:R},{g.Lamellae},{g.OnEdge}\n");
+                foreach (var l in r.Lamellae)
+                    lamellaCsv.Append(CultureInfo.InvariantCulture,
+                        $"\"{label}\",{id},{l.Plane},{l.Cell},{l.Area:R},{l.ApparentThickness:R},{l.TrueThickness:R},{l.Inclination:R},{l.OnEdge}\n");
+            }
+        var grainPath = outPrefix + "-sections-grains.csv";
+        var lamellaPath = outPrefix + "-sections-lamellae.csv";
+        File.WriteAllText(grainPath, grainCsv.ToString());
+        File.WriteAllText(lamellaPath, lamellaCsv.ToString());
+        return [grainPath, lamellaPath];
     }
 
     // TSED-lin (Tessa.Runner.LinearTsed) of each run next to its boundary mismatch:
@@ -293,8 +336,11 @@ internal static class PlotCommand
                  })
             if (ArgParser.GetString(flags, flag) is { } value)
                 options = apply(options, double.Parse(value, CultureInfo.InvariantCulture));
-        options = options with { LaminateVoxels = ArgParser.HasFlag(flags, "--laminate-voxels") };
+        options = options with { LaminateVoxels = ArgParser.HasFlag(flags, "--laminate-voxels"), RotatedScheme = ArgParser.HasFlag(flags, "--rotated") };
         bool perGrain = ArgParser.HasFlag(flags, "--grains");
+        int blocks = ArgParser.GetInt(flags, "--blocks") ?? 0;
+        if (blocks > 0) options = options with { KeepFields = true };
+        var blockCsv = new System.Text.StringBuilder("panel,run,i,j,k,boundary,energy,lamella_share\n");
         var grainCsv = new System.Text.StringBuilder(
             "panel,run,cell,inner,in_cube,in_core,volume,voxel_volume,target_fraction,lamella_share,lamellae,propensity,energy,matrix_energy,lamella_energy,max_energy,neighbours,boundary_area,termination_share,meeting_share,mismatch_mean_square,mean_disorientation,max_disorientation\n");
 
@@ -312,6 +358,9 @@ internal static class PlotCommand
                             $"\"{label}\",{id},{g.Cell},{g.Inner},{g.InCube},{g.InCore},{g.Volume:R},{g.VoxelVolume:R},{g.TargetFraction:R},{g.LamellaShare:R},{g.Lamellae},{g.Propensity:R},{g.Energy:R},{g.MatrixEnergy:R},{g.LamellaEnergy:R},{g.MaxEnergy:R},{g.Neighbours},{g.BoundaryArea:R},{g.TerminationShare:R},{g.MeetingShare:R},{g.MismatchMeanSquare:R},{g.MeanDisorientation:R},{g.MaxDisorientation:R}\n");
                 }
                 else r = LinearTsed.Compute(dir, options);
+                if (blocks > 0)
+                    foreach (var b in LinearTsed.Blocks(r, blocks))
+                        blockCsv.Append(CultureInfo.InvariantCulture, $"\"{label}\",{id},{b.I},{b.J},{b.K},{b.Boundary},{b.Energy:R},{b.LamellaShare:R}\n");
                 var (_, mismatches) = Pipeline.BoundaryAnalysis(dir);
                 var (ms, uniform, fluctuation) = Tessa.Geometry.BoundaryMismatch.Pooled(mismatches);
                 var p = Pipeline.MismatchParts(dir);
@@ -320,10 +369,18 @@ internal static class PlotCommand
             }
         var csvPath = outPrefix + "-tsed-lin.csv";
         File.WriteAllText(csvPath, csv.ToString());
-        if (!perGrain) return [csvPath];
-        var grainPath = outPrefix + "-tsed-lin-grains.csv";
-        File.WriteAllText(grainPath, grainCsv.ToString());
-        return [csvPath, grainPath];
+        var written = new List<string> { csvPath };
+        if (perGrain)
+        {
+            written.Add(outPrefix + "-tsed-lin-grains.csv");
+            File.WriteAllText(written[^1], grainCsv.ToString());
+        }
+        if (blocks > 0)
+        {
+            written.Add(outPrefix + "-tsed-lin-blocks.csv");
+            File.WriteAllText(written[^1], blockCsv.ToString());
+        }
+        return written;
     }
 
     // Tests of independent and conditionally independent marking (Pawlas, Karafiátová & Heller
@@ -429,10 +486,16 @@ internal static class PlotCommand
         Console.WriteLine("                                          Neighbour disorientations vs random pairs and Mackenzie;");
         Console.WriteLine("                                          random-labelling tests per run (orientation-tests.csv).");
         Console.WriteLine("  boundaries --run <run>...               Lamellae across grain boundaries (exact geometry): trace");
-        Console.WriteLine("                                          angles and overlap on shared faces; boundaries.csv per run.");
-        Console.WriteLine("  tsed-lin --run <run>... [--grid <n>] [--laminate-voxels] [--grains] [--c11 --c12 --c44 <GPa>]");
+        Console.WriteLine("                                          angles and overlap on shared faces; boundaries.csv per run;");
+        Console.WriteLine("                                          --contacts: one row per contact (boundary-contacts.csv).");
+        Console.WriteLine("  tsed-lin --run <run>... [--grid <n>] [--laminate-voxels] [--rotated] [--grains] [--blocks <k>] [--c11 --c12 --c44 <GPa>]");
         Console.WriteLine("                                          Linear-elastic energy (FFT); laminate voxels where lamella");
-        Console.WriteLine("                                          interfaces cut a voxel; --grains: a per-grain table.");
+        Console.WriteLine("                                          interfaces cut a voxel; --grains: a per-grain table;");
+        Console.WriteLine("                                          --blocks k: means over k³ sub-cubes (grid a multiple of k);");
+        Console.WriteLine("                                          --rotated: Willot's rotated-scheme Green operator.");
+        Console.WriteLine("  sections --run <run>... [--planes <n>] [--seed <s>]");
+        Console.WriteLine("                                          What random planar sections (EBSD-like maps) show: grain");
+        Console.WriteLine("                                          sections and apparent lamella thicknesses (two CSVs).");
         Console.WriteLine("  grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>]");
         Console.WriteLine("                                          Neighbour counts and volumes of the inner grains.");
         Console.WriteLine();
