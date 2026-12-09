@@ -349,6 +349,10 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 [new("widen", L.T("Kept by widening")), new("none", L.T("Lost with the cut"))]),
             F("model.lamellae.second_family_probability", L.T("Grains with a second twin family"), FieldKind.Number,
                 L.T("Probability that a twinned grain also twins on its second-best variant, in the matrix between its first lamellae. 0: one family (reference). Not exported to Neper: mesh the exact geometry."), placeholder: "0"),
+            F("model.lamellae.continuation_probability", L.T("Lamellae continuing into neighbours"), FieldKind.Number,
+                L.T("Probability that a lamella continues across a grain boundary into the neighbour (whose nearest lamella moves to meet it). 0: grains place lamellae independently (reference)."), placeholder: "0"),
+            F("model.lamellae.continuation_max_disorientation", L.T("Largest disorientation for continuing (°)"), FieldKind.Number,
+                L.T("Lamellae continue only across boundaries with a smaller disorientation."), placeholder: "50"),
             F("model.lamellae.second_family_share", L.T("Second family's share"), FieldKind.Number,
                 L.T("Share of the grain's twinned volume in the second family; the first family thins to keep the total."), placeholder: "0.3"),
         ]));

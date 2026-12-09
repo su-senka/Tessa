@@ -64,6 +64,14 @@ public sealed record LamellaOptions
     public double SecondFamilyProbability { get; init; }
     public double SecondFamilyShare { get; init; } = 0.3;
 
+    // Continuation: lamellae that continue across grain boundaries. Each boundary between two
+    // twinned grains with a cubic disorientation below ContinuationMaxDisorientation (degrees)
+    // is, with probability ContinuationProbability, crossed by a lamella: the neighbour's
+    // nearest lamella moves to continue one of the grain's (its widths rescaled to keep the
+    // twinned volume, the hard core kept).
+    public double ContinuationProbability { get; init; }
+    public double ContinuationMaxDisorientation { get; init; } = 50;
+
     // Lamellae that aren't slabs through the grain, which the layered Neper export can't describe.
     public bool HasPieces => TerminationShare > 0 || SecondFamilyProbability > 0;
 
@@ -81,6 +89,7 @@ public sealed record LamellaOptions
         TerminationMaxLength = TerminationShare > 0 ? TerminationMaxLength : Default.TerminationMaxLength,
         TerminationCompensation = TerminationShare > 0 ? TerminationCompensation : Default.TerminationCompensation,
         SecondFamilyShare = SecondFamilyProbability > 0 ? SecondFamilyShare : Default.SecondFamilyShare,
+        ContinuationMaxDisorientation = ContinuationProbability > 0 ? ContinuationMaxDisorientation : Default.ContinuationMaxDisorientation,
     };
 
     public bool IsReference => Effective == Default;

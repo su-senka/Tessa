@@ -232,14 +232,16 @@ public static class Pipeline
 
     // ── Stages (internal so tests can run the model without the I/O around it) ─────
 
-    // The lamella model steps after the solver (LamellaOptions): terminations and a second twin
-    // family. Returns their
+    // The lamella model steps after the solver (LamellaOptions), in this order: continuation
+    // across boundaries, terminations and a second twin family. Returns their
     // summary for run.json, or null when the options don't ask for any.
     internal static JsonObject? ApplyLamellaModel(AppConfig config, SimulationInputs inputs, List<Cell> cells, int seed)
     {
         var o = config.Model.Lamellae;
-        if (!o.HasPieces) return null;
+        if (!o.HasPieces && o.ContinuationProbability <= 0) return null;
         var summary = new JsonObject();
+        if (o.ContinuationProbability > 0)
+            summary["continuation"] = Continuations.Apply(inputs, cells, o, seed).ToJson();
         if (o.TerminationShare > 0)
             summary["terminations"] = Terminations.Apply(inputs, cells, o, seed).ToJson();
         if (o.SecondFamilyProbability > 0)

@@ -170,6 +170,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         "termination_compensation" => L.T("Twinned volume of ending lamellae"),
         "second_family_probability" => L.T("Grains with a second twin family"),
         "second_family_share" => L.T("Second family's share"),
+        "continuation_probability" => L.T("Lamellae continuing into neighbours"),
+        "continuation_max_disorientation" => L.T("Largest disorientation for continuing (°)"),
         _ => key,
     };
 

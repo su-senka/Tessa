@@ -27,6 +27,8 @@ public static class LamellaOptionsJson
         ["termination_compensation"] = options.TerminationCompensation == TerminationCompensation.Widen ? "widen" : "none",
         ["second_family_probability"] = options.SecondFamilyProbability,
         ["second_family_share"] = options.SecondFamilyShare,
+        ["continuation_probability"] = options.ContinuationProbability,
+        ["continuation_max_disorientation"] = options.ContinuationMaxDisorientation,
     };
 
     public static string CountLawToString(LamellaCountLaw law) => law switch
@@ -87,6 +89,9 @@ public static class LamellaOptionsJson
             TerminationCompensation = reader.Choice("termination_compensation", d.TerminationCompensation,
                 ("widen", TerminationCompensation.Widen), ("none", TerminationCompensation.None)),
             SecondFamilyProbability = reader.Number("second_family_probability", d.SecondFamilyProbability, 0, 1, "a number in [0, 1]"),
+            ContinuationProbability = reader.Number("continuation_probability", d.ContinuationProbability, 0, 1, "a number in [0, 1]"),
+            ContinuationMaxDisorientation = reader.Number("continuation_max_disorientation", d.ContinuationMaxDisorientation, 0, 62.8,
+                "a number of degrees in (0, 62.8]", lowerOpen: true),
             SecondFamilyShare = reader.Number("second_family_share", d.SecondFamilyShare, 0, 0.95, "a number in (0, 0.95]", lowerOpen: true),
         };
     }
@@ -105,6 +110,10 @@ public static class LamellaOptionsJson
             yield return "model.lamellae.termination_min_length: must be <= termination_max_length";
         if (o.TerminationShare > 0 && o.SecondFamilyProbability > 0)
             yield return "model.lamellae: termination_share and second_family_probability can't be combined yet (a matrix piece would be split along two normals)";
+        if (o.ContinuationProbability > 0 && config.Model.MismatchSearchSweeps > 0)
+            yield return "model.lamellae.continuation_probability: can't be combined with mismatch_search_sweeps > 0 (the search re-places lamellae)";
+        if (o.ContinuationProbability > 0 && config.Model.NeighbourCoupling != NeighbourCouplingKind.None)
+            yield return "model.lamellae.continuation_probability: can't be combined with neighbour_coupling (use one model of neighbour-aware lamellae)";
         if (o.HasPieces && config.Model.MismatchSearchSweeps > 0)
             yield return "model.lamellae: terminating lamellae and a second twin family can't be combined with mismatch_search_sweeps > 0 (the search re-places slabs)";
         if (o.HasPieces && config.Model.NeighbourCoupling != NeighbourCouplingKind.None)
@@ -118,7 +127,7 @@ public static class LamellaOptionsJson
         "spacing", "spacing_jitter", "cluster_count", "cluster_spread",
         "count_law", "count_mean", "count_size_exponent", "band_count", "band_gap_ratio",
         "nucleation", "termination_share", "termination_min_length", "termination_max_length", "termination_compensation",
-        "second_family_probability", "second_family_share",
+        "second_family_probability", "second_family_share", "continuation_probability", "continuation_max_disorientation",
     ];
 
     private sealed class Reader(JsonElement el, List<string> errors)

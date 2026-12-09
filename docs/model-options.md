@@ -42,7 +42,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `neighbour_coupling` | `"none"` | **Prototype.** `"positions"` or `"variants"`: neighbour-aware lamellae, sampled after the solver. |
 | `neighbour_coupling_strength` | `0` | θ of the coupled model (0: no coupling). |
 | `neighbour_coupling_sweeps` | `20` | Metropolis moves per grain that has a choice. |
-| `lamellae` | (paper's model) | The lamella model options below: spacing, count law, bands, terminations, nucleation sites, a second twin family, continuation across boundaries. |
+| `lamellae` | (paper's model) | The lamella model options below: spacing, count law, bands, nucleation sites, terminations, a second twin family, continuation across boundaries. |
 
 ## `exact_cell_volume` (S1)
 
@@ -371,7 +371,9 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
     "termination_max_length": 0.8,
     "termination_compensation": "widen",
     "second_family_probability": 0,
-    "second_family_share": 0.3
+    "second_family_share": 0.3,
+    "continuation_probability": 0,
+    "continuation_max_disorientation": 50
   }
 }
 ```
@@ -393,6 +395,8 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
 | `termination_compensation` | `"widen"` | q > 0: `"widen"` restores each grain's twinned volume; `"none"` loses the cut-off part. |
 | `second_family_probability` | `0` | p > 0: a twinned grain also twins on its second-best variant with probability p, in the matrix between its first lamellae. No Neper export; mesh the exact geometry. |
 | `second_family_share` | `0.3` | p > 0: the second family's share of the grain's twinned volume. |
+| `continuation_probability` | `0` | p > 0: a lamella continues across a grain boundary into the neighbour with probability p. |
+| `continuation_max_disorientation` | `50` | p > 0: only across boundaries with a smaller cubic disorientation (degrees). |
 
 ### `spacing`
 
@@ -585,3 +589,32 @@ along a second normal.
 
 **Statistic.** The share of twinned grain sections that show traces of two families
 (`two_family_share` in the section summary) is 0 in the reference model and grows with p.
+
+### `continuation_probability`, `continuation_max_disorientation`
+
+In the reference model every grain places its lamellae independently, so lamellae of
+neighbouring grains meet on their shared face only by chance. Twins that cross a boundary
+(adjoining twin pairs, seen mostly across low-angle boundaries) continue a neighbour's
+lamella. With `continuation_probability` p > 0, after the solver, the boundaries between two
+twinned grains whose cubic disorientation is below `continuation_max_disorientation` (degrees,
+the measure the `neighbour_coupling` prototypes use) are visited in random order; with
+probability p one side (drawn at random) continues into the other: of its lamellae, the one
+with the largest trace on the shared face is chosen, and the other grain's lamella nearest to
+the centre of that trace moves, centre only, so that its slab passes through that point. The
+moved grain's widths are then rescaled by a common factor (bisection on the solver's volume
+function) to hold its twinned volume again; a move that would break the grain's hard core
+(`min_distance_among_lamellae`, `min_distance_from_endpoints`, `max_lamella_width`) or can't
+hold the volume is rejected. Each grain takes part in one continuation at most, so a later move
+doesn't undo an earlier one. Lamellae stay slabs through their grains: the Neper export, the
+exact geometry and every analysis work as before.
+
+This is a simple sequential model next to the `neighbour_coupling` prototypes (a Gibbs model
+sampled by Metropolis), so the two can't be combined, nor with `mismatch_search_sweeps`. The
+step runs on random numbers of its own (the run seed's generator jumped (cells + 4) times),
+before terminations and a second family. `run.json` reports under
+`lamella_model.continuation` the eligible boundaries, the draws, and the continued and
+rejected ones.
+
+**Statistic.** The share of a grain's boundary area where its lamellae meet the neighbour's
+(`meeting_share` of `tessa plot tsed-lin --per-grain`, and the coupling prototypes'
+meeting-versus-chance ratio) grows with p for low-angle boundaries.
