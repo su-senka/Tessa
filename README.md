@@ -212,7 +212,11 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
   library from elsewhere.
 - **[Neper](https://neper.info/)** — builds the two-scale tessellation (`small.tess`: grains,
   `2scale.tess`: grains split into lamellae). Must be on `PATH` (or set `TESSA_NEPER`); with
-  `tessa run --no-neper` only its input files are written (`artifacts/neper/`).
+  `tessa run --no-neper` only its input files are written (`artifacts/neper/`). Neper 4.10
+  through 7 work: Tessa reads the version (`neper --version`) and, for Neper 7, writes the
+  seed weights as Laguerre weights w = r² and uses the new option names (`-reg`); for older
+  versions, or without Neper, the input files are the original ones byte for byte. `run.json`
+  records the version under `neper`, and `tessa doctor` reports it.
 - **[Gmsh](https://gmsh.info/)** (optional) — `tessa mesh` runs it as an external program
   (GPL, never linked). On `PATH` or set `TESSA_GMSH`.
 

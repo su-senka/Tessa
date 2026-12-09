@@ -180,7 +180,70 @@ public class NeperTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => NeperProcessRunner.Create(env, wellKnownDirectories: []));
     }
 
+    // ---- version ----
+
+    [Theory]
+    [InlineData("4.10.2-22\n", 4, 10, 2, "4.10.2-22", NeperSyntax.Legacy)]
+    [InlineData("6.3\n", 6, 3, 0, "6.3", NeperSyntax.Legacy)]
+    [InlineData("7.0.0\n", 7, 0, 0, "7.0.0", NeperSyntax.Neper7)]
+    [InlineData("  7.0.1  \n", 7, 0, 1, "7.0.1", NeperSyntax.Neper7)]
+    [InlineData("Info   : Version 4.10.2-22\nInfo   : Built with: gsl\n", 4, 10, 2, "4.10.2-22", NeperSyntax.Legacy)]
+    [InlineData("=== N e p e r ===\nInfo   : Version 7.1.0\n", 7, 1, 0, "7.1.0", NeperSyntax.Neper7)]
+    public void NeperVersionIsParsedFromVersionOutputOrBanner(
+        string output, int major, int minor, int patch, string text, NeperSyntax syntax)
+    {
+        var version = NeperVersion.Parse(output)!;
+        Assert.Equal((major, minor, patch, text), (version.Major, version.Minor, version.Patch, version.Text));
+        Assert.Equal(syntax, version.Syntax);
+        Assert.Equal(syntax == NeperSyntax.Neper7, version.IsAtLeast7);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Error: unknown option --version\n")]
+    public void NeperVersionIsNullWithoutAVersion(string? output) => Assert.Null(NeperVersion.Parse(output));
+
+    [Fact]
+    public void NeperVersionIsDetectedFromTheExecutable()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var seven = FakeNeper("seven", "7.0.1");
+        var four = FakeNeper("four", "4.10.2-22");
+        Assert.Equal(NeperSyntax.Neper7, NeperVersion.Detect(seven)!.Syntax);
+        Assert.Equal("4.10.2-22", NeperVersion.Detect(four)!.Text);
+        Assert.Equal(NeperSyntax.Neper7, new NeperProcessRunner(seven).Version!.Syntax);
+        Assert.Equal(NeperSyntax.Neper7, TwoScaleExport.SyntaxFor(new NeperProcessRunner(seven)));
+        Assert.Equal(NeperSyntax.Legacy, TwoScaleExport.SyntaxFor(new NeperProcessRunner(four)));
+        Assert.Null(NeperVersion.Detect(Path.Combine(_tmpDir, "missing-neper")));
+    }
+
+    // Neper is not run, or its version is unknown: the Neper ≤ 6 syntax of the original code.
+    [Fact]
+    public void UnknownNeperUsesTheLegacySyntax()
+    {
+        Assert.Equal(NeperSyntax.Legacy, TwoScaleExport.SyntaxFor(null));
+        Assert.Equal(NeperSyntax.Legacy, TwoScaleExport.SyntaxFor(new VersionedRunner(null)));
+        Assert.Equal(NeperSyntax.Neper7, TwoScaleExport.SyntaxFor(new VersionedRunner(NeperVersion.Parse("7.0.1"))));
+    }
+
     // ---- helpers ----
+
+    private sealed class VersionedRunner(NeperVersion? version) : INeperRunner
+    {
+        public NeperVersion? Version => version;
+        public void Run(IReadOnlyList<string> arguments, string workingDirectory) { }
+    }
+
+    // A shell script that prints `version` for `--version`.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private string FakeNeper(string name, string version)
+    {
+        var path = Path.Combine(_tmpDir, name);
+        File.WriteAllText(path, $"#!/bin/sh\necho '{version}'\n");
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return path;
+    }
 
     private string WriteTess(string content)
     {

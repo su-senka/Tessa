@@ -7,7 +7,7 @@ written to `<run>/artifacts/geometry/` and summarised in `run.json` under `geome
 
 | File | Contents |
 | --- | --- |
-| `nested.tess` | Neper tessellation file (format 3.5) with the structure of Neper's `2scale.tess`: one cell per sub-cell and a `**scale` section giving each cell's grain and layer. `neper -T -loadtess` reads it (statistics, visualisation); `neper -M` can mesh it. |
+| `nested.tess` | Neper tessellation file (format 3.5) with the structure of Neper's `2scale.tess`: one cell per sub-cell and a `**scale` section giving each cell's grain and layer. `neper -T -loadtess` reads it (statistics, visualisation; Neper 7 reads format 3.5 too, and the seed weights are 0 in both conventions); `neper -M` can mesh it. |
 | `nested.vtu` | The same as VTK polyhedra, for ParaView. Cell data: `subcell`, `grain`, `layer`, `lamella`. |
 | `subcells.csv` | One row per sub-cell: id, grain, cell id, layer, phase, layer bounds, exact volume, volume from the polyhedron, orientation and twinning eigenstrain. |
 | `geometry_check.json` | The checks below. |

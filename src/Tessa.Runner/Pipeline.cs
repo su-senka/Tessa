@@ -167,7 +167,22 @@ public static class Pipeline
 
         BeginStage(PipelineStage.ExactGeometry, "Exact nested geometry");
         var neperDir = Path.Combine(workspace.ArtifactsDir, "neper");
-        var layout = ExportTwoScale(config, inputs, twinning, cells, neperDir, format);
+        // The Neper inputs are written for the Neper that runs them (Neper 7 reads seed
+        // weights as w = r²); with Neper not run, for Neper ≤ 6 as the original code did.
+        // Neper failures surface as exceptions — no silent fallback. A missing Neper is reported
+        // at the Neper stage, so the exact geometry (which doesn't need it) is still written.
+        INeperRunner? neper = null;
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? neperMissing = null;
+        if (request.RunNeper)
+        {
+            try { neper = request.Neper ?? NeperProcessRunner.Create(); }
+            catch (FileNotFoundException ex) { neperMissing = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+        }
+        var neperSyntax = TwoScaleExport.SyntaxFor(neper);
+        if (neper is not null && neper.Version is null)
+            RunnerLog.NeperVersionUnknown(logger);
+        manifest.Neper = NeperJson(neper, neperSyntax);
+        var layout = ExportTwoScale(config, inputs, twinning, cells, neperDir, format, neperSyntax);
         var fractionRows = FractionCheck.Compute(inputs, twinning, cells, layout, config.Model.ConsistentNeperExport);
         var fractionPath = FractionCheck.Write(Path.Combine(workspace.ArtifactsDir, FractionCheck.FileName), fractionRows);
         manifest.FractionCheck = FractionCheck.Summary(fractionRows);
@@ -177,10 +192,9 @@ public static class Pipeline
 
         BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
         string? smallTess = null, twoScaleTess = null;
-        if (request.RunNeper)
+        neperMissing?.Throw();
+        if (neper is not null)
         {
-            // Neper failures surface as exceptions — no silent fallback.
-            var neper = request.Neper ?? NeperProcessRunner.Create();
             var (small, twoScale) = TwoScaleExport.RunNeper(neper, layout, neperDir, config.Model.NeperRegularization);
             smallTess = TessellationIo.CopyArtifact(small, Path.Combine(workspace.ArtifactsDir, TwoScaleExport.SmallTess));
             twoScaleTess = TessellationIo.CopyArtifact(twoScale, Path.Combine(workspace.ArtifactsDir, TwoScaleExport.TwoScaleTess));
@@ -262,13 +276,22 @@ public static class Pipeline
     // intervals are rounded like the other Feret values unless full precision is requested.
     internal static TwoScaleLayout ExportTwoScale(
         AppConfig config, SimulationInputs inputs, TwinningParameters twinning,
-        IReadOnlyList<Cell> cells, string neperDir, Func<double, string> format)
+        IReadOnlyList<Cell> cells, string neperDir, Func<double, string> format,
+        NeperSyntax syntax = NeperSyntax.Legacy)
     {
         var (layout, clipped) = TwoScaleLayoutOf(config, inputs, twinning, cells);
         Filesystem.WriteText(Path.Combine(neperDir, "feret_small"), FeretText.FormatIntervals(clipped, format));
-        TwoScaleExport.WriteInputs(layout, neperDir, config.Model.ConsistentNeperExport);
+        TwoScaleExport.WriteInputs(layout, neperDir, config.Model.ConsistentNeperExport, syntax);
         return layout;
     }
+
+    // run.json "neper": whether Neper ran, its version and the syntax of the input files.
+    private static JsonObject NeperJson(INeperRunner? neper, NeperSyntax syntax) => new()
+    {
+        ["ran"] = neper is not null,
+        ["version"] = neper?.Version?.Text,
+        ["input_syntax"] = syntax == NeperSyntax.Neper7 ? "neper7" : "legacy",
+    };
 
     internal static (TwoScaleLayout Layout, FeretResult Clipped) TwoScaleLayoutOf(
         AppConfig config, SimulationInputs inputs, TwinningParameters twinning, IReadOnlyList<Cell> cells)
