@@ -139,6 +139,68 @@ public sealed class LamellaOptionsTests
         Assert.Equal(1, DeterministicHelpers.SizePowerCount(cell, 1, 5, 1, 1, rng));
     }
 
+    // ── bands ────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(SolverBackend.Deterministic)]
+    [InlineData(SolverBackend.Annealing)]
+    public void BandsKeepTheVolumeOfTheirLamella(SolverBackend backend)
+    {
+        var reference = FixtureCase.BaseConfig() with { SolverBackend = backend };
+        var banded = reference with { Model = new ModelOptions { Lamellae = new LamellaOptions { BandCount = 4, BandGapRatio = 0.5 } } };
+        var single = Run(reference);
+        var bands = Run(banded);
+        Assert.Contains(single, c => c.Lamellae.Count > 0);
+        int squeezed = 0;
+        for (int i = 0; i < single.Count; i++)
+        {
+            var (a, b) = (single[i], bands[i]);
+            Assert.Equal(4 * a.Lamellae.Count, b.Lamellae.Count);
+            if (a.Lamellae.Count == 0) continue;
+            Assert.Equal(a.Lamellae.Sum(l => l.Volume), b.Lamellae.Sum(l => l.Volume), a.Volume * 1e-9);
+            for (int j = 0; j < a.Lamellae.Count; j++)
+            {
+                var band = b.Lamellae.Skip(4 * j).Take(4).ToList();
+                // Equal twins, centred on their lamella, evenly spaced.
+                Assert.All(band, t => Assert.Equal(band[0].Width, t.Width, 15));
+                Assert.Equal(a.Lamellae[j].Center, band.Average(t => t.Center), 1e-12);
+                double gap = band[1].Center - band[0].Center - 2 * band[0].Width;
+                Assert.True(gap > 0);
+                Assert.True(gap <= 0.5 * 2 * band[0].Width * (1 + 1e-9));
+                if (gap < 0.5 * 2 * band[0].Width * (1 - 1e-6)) squeezed++;
+            }
+            // Twins don't overlap and stay in the grain.
+            var sorted = b.Lamellae.OrderBy(l => l.Center).ToList();
+            for (int k = 1; k < sorted.Count; k++)
+                Assert.True(sorted[k].Center - sorted[k].Width > sorted[k - 1].Center + sorted[k - 1].Width);
+            Assert.True(sorted[0].Center - sorted[0].Width > b.A && sorted[^1].Center + sorted[^1].Width < b.B);
+        }
+        Assert.True(squeezed < single.Sum(c => c.Lamellae.Count), "every band had to be squeezed");
+    }
+
+    [Fact]
+    public void BandedGeometryIsWatertight()
+    {
+        var config = FixtureCase.BaseConfig() with { Model = new ModelOptions { Lamellae = new LamellaOptions { BandCount = 3 } } };
+        var result = BuildGeometry(config);
+        var r = result.Geometry.Report;
+        Assert.True(r.IsWatertight);
+        Assert.True(r.MaxSubCellVolumeError < 1e-13, $"{r.MaxSubCellVolumeError}");
+        Assert.Equal(1.0, Enumerable.Range(0, result.Geometry.SubCells.Count).Sum(result.Geometry.Volume), 12);
+    }
+
+    // The exact nested geometry of the medium fixture after placement with the config's options.
+    internal static Tessa.Runner.GeometryStage.Result BuildGeometry(AppConfig config, int seed = 42)
+    {
+        var withInputs = FixtureCase.Medium.WithInputs(config);
+        var inputs = Tessa.Runner.Pipeline.ReadInputs(withInputs);
+        var twinning = Tessa.Runner.Pipeline.AnalyzeTwinning(withInputs, inputs);
+        var cells = Tessa.Runner.Pipeline.BuildCells(withInputs, inputs, twinning, Tessa.Runner.Pipeline.ComputeGeometry(withInputs, inputs, twinning));
+        FixtureCase.Solve(withInputs, cells, seed);
+        var (layout, _) = Tessa.Runner.Pipeline.TwoScaleLayoutOf(withInputs, inputs, twinning, cells);
+        return Tessa.Runner.GeometryStage.Build(inputs, twinning, layout);
+    }
+
     internal static double MaxRelativeVolumeError(IEnumerable<Cell> cells) => cells
         .Where(c => c.Lamellae.Count > 0)
         .Select(c => Math.Abs(c.Lamellae.Sum(l => l.Volume) - c.Volume * c.VolumeFraction) / (c.Volume * c.VolumeFraction))

@@ -32,6 +32,12 @@ public sealed record LamellaOptions
     public double CountMean { get; init; } = 2;
     public double CountSizeExponent { get; init; } = 1;
 
+    // Bands: each placed lamella becomes a band of BandCount thin parallel twins of equal
+    // thickness, separated by matrix gaps of BandGapRatio × the twin thickness, with the same
+    // twinned volume. 1 (reference): single lamellae.
+    public int BandCount { get; init; } = 1;
+    public double BandGapRatio { get; init; } = 1;
+
     // The options with the parameters of behaviours that are switched off set to their
     // defaults, so two option sets that place lamellae the same way compare equal.
     public LamellaOptions Effective => this with
@@ -41,6 +47,7 @@ public sealed record LamellaOptions
         ClusterSpread = Spacing == LamellaSpacing.Clustered ? ClusterSpread : Default.ClusterSpread,
         CountMean = CountLaw == LamellaCountLaw.SizePower ? CountMean : Default.CountMean,
         CountSizeExponent = CountLaw == LamellaCountLaw.SizePower ? CountSizeExponent : Default.CountSizeExponent,
+        BandGapRatio = BandCount > 1 ? BandGapRatio : Default.BandGapRatio,
     };
 
     public bool IsReference => Effective == Default;

@@ -331,6 +331,10 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             F("model.lamellae.count_mean", L.T("Mean count of a median grain"), FieldKind.Number, placeholder: "2"),
             F("model.lamellae.count_size_exponent", L.T("Count exponent a"), FieldKind.Number,
                 L.T("Mean count ∝ L^a, L the grain's Feret length. 2: ∝ grain area. Raise the maximum per grain to let it act."), placeholder: "1"),
+            F("model.lamellae.band_count", L.T("Twins per band"), FieldKind.WholeNumber,
+                L.T("Each lamella becomes a band of this many thin parallel twins with the same twinned volume. 1: single lamellae (reference)."), placeholder: "1"),
+            F("model.lamellae.band_gap_ratio", L.T("Gap in a band"), FieldKind.Number,
+                L.T("Matrix gap between the twins of a band, in twin thicknesses."), placeholder: "1"),
         ]));
         Sections.Add(new ConfigSection(L.T("Output"), null,
         [

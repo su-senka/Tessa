@@ -703,5 +703,9 @@
   "Grows with grain size": "Roste s velikostí zrna",
   "Mean count of a median grain": "Průměrný počet v mediánovém zrnu",
   "Count exponent a": "Exponent počtu a",
-  "Mean count ∝ L^a, L the grain's Feret length. 2: ∝ grain area. Raise the maximum per grain to let it act.": "Průměrný počet ∝ L^a, kde L je Feretova délka zrna. 2: ∝ ploše zrna. Aby se projevil, zvyšte maximum lamel v zrnu."
+  "Mean count ∝ L^a, L the grain's Feret length. 2: ∝ grain area. Raise the maximum per grain to let it act.": "Průměrný počet ∝ L^a, kde L je Feretova délka zrna. 2: ∝ ploše zrna. Aby se projevil, zvyšte maximum lamel v zrnu.",
+  "Twins per band": "Dvojčat v pásu",
+  "Each lamella becomes a band of this many thin parallel twins with the same twinned volume. 1: single lamellae (reference).": "Každá lamela se stane pásem tolika tenkých rovnoběžných dvojčat se stejným objemem dvojčat. 1: jednotlivé lamely (referenční).",
+  "Gap in a band": "Mezera v pásu",
+  "Matrix gap between the twins of a band, in twin thicknesses.": "Mezera matrice mezi dvojčaty pásu v tloušťkách dvojčete."
 }

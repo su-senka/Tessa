@@ -18,6 +18,8 @@ public static class LamellaOptionsJson
         ["count_law"] = CountLawToString(options.CountLaw),
         ["count_mean"] = options.CountMean,
         ["count_size_exponent"] = options.CountSizeExponent,
+        ["band_count"] = options.BandCount,
+        ["band_gap_ratio"] = options.BandGapRatio,
     };
 
     public static string CountLawToString(LamellaCountLaw law) => law switch
@@ -60,6 +62,8 @@ public static class LamellaOptionsJson
                 ("reference", LamellaCountLaw.Reference), ("size-power", LamellaCountLaw.SizePower)),
             CountMean = reader.Number("count_mean", d.CountMean, 1, 1000, "a number >= 1"),
             CountSizeExponent = reader.Number("count_size_exponent", d.CountSizeExponent, -3, 3, "a number in [-3, 3]"),
+            BandCount = reader.Whole("band_count", d.BandCount, 1, "a whole number >= 1"),
+            BandGapRatio = reader.Number("band_gap_ratio", d.BandGapRatio, 0, 100, "a number in (0, 100]", lowerOpen: true),
         };
     }
 
@@ -76,7 +80,7 @@ public static class LamellaOptionsJson
     private static readonly HashSet<string> Known =
     [
         "spacing", "spacing_jitter", "cluster_count", "cluster_spread",
-        "count_law", "count_mean", "count_size_exponent",
+        "count_law", "count_mean", "count_size_exponent", "band_count", "band_gap_ratio",
     ];
 
     private sealed class Reader(JsonElement el, List<string> errors)
