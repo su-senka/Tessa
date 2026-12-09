@@ -21,8 +21,8 @@
       <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding IsIdle}"
               ToolTip.Tip="{l:T 'Save the study and run the runs that aren’t done'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="White" />
-          <TextBlock Text="{Binding RunButtonText}" Foreground="White" FontWeight="SemiBold" />
+          <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="{DynamicResource OnPrimaryBrush}" />
+          <TextBlock Text="{Binding RunButtonText}" Foreground="{DynamicResource OnPrimaryBrush}" FontWeight="SemiBold" />
         </StackPanel>
       </Button>
       <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"

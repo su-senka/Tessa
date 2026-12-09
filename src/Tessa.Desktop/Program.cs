@@ -17,16 +17,18 @@ internal static class Program
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    // On macOS the default font would be Helvetica (Skia's default), which draws Č, Ř, Š and Ž
-    // without the caron; the system font is what native apps use anyway.
-    public static FontManagerOptions FontOptions => OperatingSystem.IsMacOS()
-        ? new FontManagerOptions { DefaultFamilyName = ".AppleSystemUIFont" }
-        : new FontManagerOptions();
+    // Inter, bundled with the app, on every platform. The macOS system font as Skia draws it
+    // keeps its display spacing at text sizes, so small letters run together ("rn" reads as
+    // "m"); Inter is drawn for screens at 11–13 px, has the Czech carons (Skia's default,
+    // Helvetica, drops them) and looks the same on Linux and Windows. Glyphs Inter lacks
+    // (⌘, ⌥) come from the system fonts.
+    public static AppBuilder WithTessaFonts(this AppBuilder builder) =>
+        builder.WithInterFont().With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
 
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .With(new MacOSPlatformOptions { ShowInDock = true })
-            .With(FontOptions)
+            .WithTessaFonts()
             .LogToTrace();
 }

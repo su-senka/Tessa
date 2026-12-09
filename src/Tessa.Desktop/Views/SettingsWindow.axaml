@@ -32,6 +32,17 @@
       </ComboBox>
       <TextBlock Classes="callout secondary" TextWrapping="Wrap" IsVisible="{Binding LanguageNeedsRestart}"
                  Text="{l:T 'The new language is used after restarting Tessa.'}" />
+      <TextBlock Classes="headline" Text="{l:T 'Accent colour'}" Margin="0,10,0,0" />
+      <Border Classes="segmentTrack">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <RadioButton Classes="segment" GroupName="accent" Content="{l:T 'Ink'}" MinWidth="64"
+                       IsChecked="{Binding Accent, Converter={StaticResource EnumEquals}, ConverterParameter=Ink}" />
+          <RadioButton Classes="segment" GroupName="accent" Content="{l:T 'Blue'}" MinWidth="64"
+                       IsChecked="{Binding Accent, Converter={StaticResource EnumEquals}, ConverterParameter=Blue}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="callout secondary" TextWrapping="Wrap"
+                 Text="{l:T 'Ink leaves colour to the results. Blue marks links and controls.'}" />
       <TextBlock Classes="headline" Text="{l:T 'Results folders'}" Margin="0,10,0,0" />
       <TextBlock Classes="callout secondary" TextWrapping="Wrap"
                  Text="{l:T 'Tessa lists the runs it finds in these folders. Folders you run into are added automatically.'}" />

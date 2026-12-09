@@ -537,6 +537,10 @@
   "Matrix": "Matrice",
   "Lamella": "Lamela",
   "Language": "Jazyk",
+  "Accent colour": "Barva zvýraznění",
+  "Ink": "Inkoustová",
+  "Blue": "Modrá",
+  "Ink leaves colour to the results. Blue marks links and controls.": "Inkoustová nechává barvy výsledkům. Modrá zvýrazní odkazy a ovládací prvky.",
   "The new language is used after restarting Tessa.": "Nový jazyk se použije po restartu aplikace Tessa.",
   "Results folders": "Složky výsledků",
   "Tessa lists the runs it finds in these folders. Folders you run into are added automatically.": "Tessa zobrazuje běhy nalezené v těchto složkách. Složky, do kterých spouštíte běhy, se přidají automaticky.",
@@ -670,5 +674,15 @@
   "Swap the runs": "Prohodit běhy",
   "Thinnest layer": "Nejtenčí vrstva",
   "Twinned share of inner grains": "Podíl zdvojčatěných vnitřních zrn",
-  "{0}, θ = {1:G3}": "{0}, θ = {1:G3}"
+  "{0}, θ = {1:G3}": "{0}, θ = {1:G3}",
+  "Remove from Sidebar": "Odebrat z bočního panelu",
+  "Move to Trash…": "Přesunout do koše…",
+  "Move to Trash": "Přesunout do koše",
+  "Remove Run from Sidebar": "Odebrat běh z bočního panelu",
+  "Move Run to Trash…": "Přesunout běh do koše…",
+  "Show Hidden Runs": "Zobrazit skryté běhy",
+  "Move “{0}” to the Trash?": "Přesunout „{0}“ do koše?",
+  "The run's folder and all its files ({0}) go to the Trash. You can put them back from there.": "Složka běhu se všemi soubory ({0}) se přesune do koše. Odtud ji můžete vrátit.",
+  "Could not move {0} to the Trash: {1}": "{0} se nepodařilo přesunout do koše: {1}",
+  "Stop the study before removing it from the sidebar.": "Než studii odeberete z bočního panelu, zastavte ji."
 }

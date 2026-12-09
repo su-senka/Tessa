@@ -11,6 +11,10 @@ public sealed record AppSettings
     // study.json files shown in the sidebar, most recent first.
     public List<string> StudyFiles { get; init; } = [];
 
+    // Run folders removed from the sidebar (their files are kept); View ▸ Show Hidden Runs
+    // brings them back.
+    public List<string> HiddenRuns { get; init; } = [];
+
     // Neper .tess files shown in the sidebar, most recent first.
     public List<string> TessellationFiles { get; init; } = [];
 
@@ -19,6 +23,9 @@ public sealed record AppSettings
 
     // The interface language (a change takes effect after a restart).
     public Localization.AppLanguage Language { get; init; } = Localization.AppLanguage.System;
+
+    // Settings ▸ General ▸ Accent colour.
+    public AppAccent Accent { get; init; } = AppAccent.Ink;
 
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;
@@ -90,6 +97,18 @@ public sealed class SettingsStore
 
     public void RemoveTessellation(string tessFile) =>
         Update(s => s with { TessellationFiles = [.. s.TessellationFiles.Where(f => !string.Equals(f, Path.GetFullPath(tessFile), StringComparison.Ordinal))] });
+
+    public void HideRun(string workspaceDir)
+    {
+        var full = Path.GetFullPath(workspaceDir);
+        if (Current.HiddenRuns.Contains(full, StringComparer.Ordinal)) return;
+        Update(s => s with { HiddenRuns = [.. s.HiddenRuns, full] });
+    }
+
+    public void ForgetHiddenRun(string workspaceDir) =>
+        Update(s => s with { HiddenRuns = [.. s.HiddenRuns.Where(f => !string.Equals(f, Path.GetFullPath(workspaceDir), StringComparison.Ordinal))] });
+
+    public void ShowHiddenRuns() => Update(s => s with { HiddenRuns = [] });
 
     private AppSettings Load()
     {

@@ -55,6 +55,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // The language is applied at startup.
+    // Accent colour: applied at once.
+    public AppAccent Accent
+    {
+        get => _store.Current.Accent;
+        set
+        {
+            if (value == _store.Current.Accent) return;
+            _store.Update(s => s with { Accent = value });
+            if (Avalonia.Application.Current is { } app) AccentColors.Apply(app, value);
+            OnPropertyChanged();
+        }
+    }
+
     public bool LanguageNeedsRestart => L.Resolve(_store.Current.Language) != L.Language;
 
     public ObservableCollection<string> ResultFolders { get; } = [];

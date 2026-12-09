@@ -20,7 +20,7 @@
       <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
     </Style>
     <Style Selector="Button.runCell.running">
-      <Setter Property="Background" Value="{DynamicResource AccentTextBrush}" />
+      <Setter Property="Background" Value="{DynamicResource InfoBrush}" />
     </Style>
     <Style Selector="Button.runCell.failed">
       <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
@@ -211,7 +211,7 @@
                 <TextBlock Classes="callout" Text="{l:T 'Done (click to open)'}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0">
-                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource AccentTextBrush}" />
+                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource InfoBrush}" />
                 <TextBlock Classes="callout" Text="{l:T 'Running'}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0">
@@ -253,7 +253,7 @@
                                   AutomationProperties.Name="{Binding Tooltip}"
                                   Command="{Binding $parent[UserControl].((vm:StudyViewModel)DataContext).OpenRunCommand}"
                                   CommandParameter="{Binding}">
-                            <PathIcon Data="{StaticResource IconError}" Width="10" Height="10" Foreground="White"
+                            <PathIcon Data="{StaticResource IconError}" Width="10" Height="10" Foreground="{DynamicResource OnAccentBrush}"
                                       IsVisible="{Binding IsFailed}" />
                           </Button>
                         </DataTemplate>
