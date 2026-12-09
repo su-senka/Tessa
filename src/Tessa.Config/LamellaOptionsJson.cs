@@ -20,6 +20,7 @@ public static class LamellaOptionsJson
         ["count_size_exponent"] = options.CountSizeExponent,
         ["band_count"] = options.BandCount,
         ["band_gap_ratio"] = options.BandGapRatio,
+        ["nucleation"] = NucleationToString(options.Nucleation),
         ["termination_share"] = options.TerminationShare,
         ["termination_min_length"] = options.TerminationMinLength,
         ["termination_max_length"] = options.TerminationMaxLength,
@@ -31,6 +32,14 @@ public static class LamellaOptionsJson
         LamellaCountLaw.Reference => "reference",
         LamellaCountLaw.SizePower => "size-power",
         _ => throw new ArgumentOutOfRangeException(nameof(law)),
+    };
+
+    public static string NucleationToString(LamellaNucleation nucleation) => nucleation switch
+    {
+        LamellaNucleation.Uniform => "uniform",
+        LamellaNucleation.Boundary => "boundary",
+        LamellaNucleation.TripleJunction => "triple-junction",
+        _ => throw new ArgumentOutOfRangeException(nameof(nucleation)),
     };
 
     public static string SpacingToString(LamellaSpacing spacing) => spacing switch
@@ -68,6 +77,8 @@ public static class LamellaOptionsJson
             CountSizeExponent = reader.Number("count_size_exponent", d.CountSizeExponent, -3, 3, "a number in [-3, 3]"),
             BandCount = reader.Whole("band_count", d.BandCount, 1, "a whole number >= 1"),
             BandGapRatio = reader.Number("band_gap_ratio", d.BandGapRatio, 0, 100, "a number in (0, 100]", lowerOpen: true),
+            Nucleation = reader.Choice("nucleation", d.Nucleation, ("uniform", LamellaNucleation.Uniform),
+                ("boundary", LamellaNucleation.Boundary), ("triple-junction", LamellaNucleation.TripleJunction)),
             TerminationShare = reader.Number("termination_share", d.TerminationShare, 0, 1, "a number in [0, 1]"),
             TerminationMinLength = reader.Number("termination_min_length", d.TerminationMinLength, 0, 1, "a number in (0, 1]", lowerOpen: true),
             TerminationMaxLength = reader.Number("termination_max_length", d.TerminationMaxLength, 0, 1, "a number in (0, 1]", lowerOpen: true),
@@ -82,6 +93,10 @@ public static class LamellaOptionsJson
         var o = config.Model.Lamellae;
         if (config.SolverBackend != SolverBackend.Deterministic && o.Spacing != LamellaSpacing.Rsa)
             yield return "model.lamellae.spacing: only the deterministic solver (solver_backend \"deterministic\") places lamellae this way";
+        if (o.Nucleation != LamellaNucleation.Uniform && config.SolverBackend != SolverBackend.Deterministic)
+            yield return "model.lamellae.nucleation: only the deterministic solver (solver_backend \"deterministic\") draws lamella positions from nucleation sites";
+        if (o.Nucleation != LamellaNucleation.Uniform && o.Spacing == LamellaSpacing.Regular)
+            yield return "model.lamellae.nucleation: needs spacing \"rsa\" or \"clustered\" (\"regular\" spacing doesn't draw positions)";
         if (o.TerminationMinLength > o.TerminationMaxLength)
             yield return "model.lamellae.termination_min_length: must be <= termination_max_length";
         if (o.HasPieces && config.Model.MismatchSearchSweeps > 0)
@@ -96,7 +111,7 @@ public static class LamellaOptionsJson
     [
         "spacing", "spacing_jitter", "cluster_count", "cluster_spread",
         "count_law", "count_mean", "count_size_exponent", "band_count", "band_gap_ratio",
-        "termination_share", "termination_min_length", "termination_max_length", "termination_compensation",
+        "nucleation", "termination_share", "termination_min_length", "termination_max_length", "termination_compensation",
     ];
 
     private sealed class Reader(JsonElement el, List<string> errors)

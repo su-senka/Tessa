@@ -365,6 +365,7 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
     "count_size_exponent": 1,
     "band_count": 1,
     "band_gap_ratio": 1,
+    "nucleation": "uniform",
     "termination_share": 0,
     "termination_min_length": 0.2,
     "termination_max_length": 0.8,
@@ -384,6 +385,7 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
 | `count_size_exponent` | `1` | `"size-power"`: a in mean count ∝ L^a. |
 | `band_count` | `1` | k > 1: every lamella is a band of k thin parallel twins with the same volume. |
 | `band_gap_ratio` | `1` | k > 1: matrix gap between the twins of a band, in twin thicknesses. |
+| `nucleation` | `"uniform"` | `"boundary"` or `"triple-junction"`: lamella positions drawn where the grain has much boundary area or many triple lines. Deterministic solver, `"rsa"` or `"clustered"` spacing. |
 | `termination_share` | `0` | q > 0: a share q of lamellae end inside their grain (slab ∩ half-space). No Neper export; mesh the exact geometry. |
 | `termination_min_length`, `termination_max_length` | `0.2`, `0.8` | q > 0: the length kept before the end, a fraction of the lamella's extent, drawn uniformly between the two. |
 | `termination_compensation` | `"widen"` | q > 0: `"widen"` restores each grain's twinned volume; `"none"` loses the cut-off part. |
@@ -469,3 +471,77 @@ mesh can afford layers of thickness 2t.
 **Statistic.** In sections, a band shows as a packet of thin parallel traces: many traces per
 twinned section, small gaps inside packets and large ones between them, so a large gap CV
 (like `"clustered"` spacing, but with regular gaps inside a packet).
+
+### `nucleation`
+
+The reference model draws lamella centres uniformly along the twinning normal (between the
+hard-core limits at the grain's ends). Twins that nucleate at grain boundaries or at triple
+junctions would sit where the grain has many such sites. With `"boundary"` a grain's centres
+are drawn with density ∝ the area of its faces per unit t (t = n · (x − g)), with
+`"triple-junction"` ∝ the length of its edges per unit t, both measured on the grain's full
+Laguerre cell (faces and edges on the padded domain box, which aren't boundaries, don't
+count). The density is tabulated on 128 equal bins of the grain's Feret interval and sampled
+by inversion with one random number per draw, so the solver's random stream advances as with
+uniform draws. `"rsa"` draws every candidate centre this way (a candidate outside the usable
+interval is a failed attempt; after the attempts run out the usual evenly spaced fallback
+applies); `"clustered"` draws the packet centres this way. `"regular"` spacing doesn't draw
+positions, so the combination is refused, as is the annealing solver. Widths, counts and the
+volume are solved exactly as before, so the twinned volume is unchanged.
+
+For a convex grain the boundary area per unit t is largest near the grain's ends along n,
+where the faces turn towards the normal, so `"boundary"` moves lamellae towards the grain's
+ends; triple lines concentrate where the grain has many short edges. **Statistic.** The
+positions are in `results.json` (`center`, relative to [`a`, `b`]); in sections, lamellae near
+a grain's ends show as short traces near its boundary.
+
+### `termination_share` (lamellae that end inside the grain)
+
+In the reference model every lamella is a slab through its whole grain, so every trace in a
+section runs from grain boundary to grain boundary. Twins that nucleate at a boundary and stop
+inside the grain show traces that end in the grain's interior. With `termination_share` q > 0
+every lamella the solver placed ends inside its grain with probability q: it keeps the part of
+its slab with t · (x − g) ≤ τ, where t is a random unit direction in the lamella's plane (g the
+grain's generator) and τ lies at the fraction λ ~ U(`termination_min_length`,
+`termination_max_length`) of the slab's extent along t in the grain. The lamella has grown from
+the grain boundary at the low end of t and stopped. Slab ∩ half-space is convex, so every piece
+of the geometry stays a convex polyhedron.
+
+The step runs after the solver (and after bands, so a band's twins end independently), on
+random numbers of their own: the run seed's generator jumped (cells + 2) times. The solver's
+draws and the other lamellae are those of the run without terminations, and a seed reproduces
+the run.
+
+**Twinned volume.** A cut removes twinned volume; `"widen"` (the default) restores every
+grain's twinned volume to the exact volume its uncut slabs had in the whole Laguerre cell,
+in two stages, each solved by bisection:
+
+1. The terminated lamellae widen: each end moves a common fraction of the way to its bound,
+   the middle of the free space to the neighbouring lamella (after
+   `min_distance_among_lamellae`) or the grain's end less `min_distance_from_endpoints`. The
+   other lamellae keep their place and width.
+2. If fully widened lamellae still hold too little (a short piece of a lamella that already
+   filled most of its grain), their ends move a common fraction of the way to the far side of
+   the grain. The realised length fraction then exceeds the drawn λ.
+
+At the end of stage 2 the lamellae are whole slabs at least as wide as before, so the target
+is always met. Like the reference model, the target is the whole grain's fraction: the twinned
+share of the part of a grain inside the cube can differ, most in small examples whose grains
+reach far outside it. `"none"` keeps the solver's widths and loses the cut-off volume.
+`run.json` records what happened under `lamella_model.terminations`: lamellae and terminated
+lamellae, grains widened and grains whose ends moved, grains short of volume and the largest
+relative shortfall (0 with `"widen"`), the largest widening and the mean realised length
+fraction. `results.json` gives a terminated lamella a `termination` entry (`direction` t,
+`offset` τ) and its exact volume; `fraction_check.csv` measures it exactly by clipping the
+grain's polyhedron.
+
+**Geometry and meshing.** The exact geometry splits a terminated lamella's layer into its
+lamella piece and a matrix piece beyond the cut (`subcells.csv` adds the columns `piece` and
+`family`: 1 twin, 0 matrix); every face still matches its neighbour's, so `tessa mesh`, the
+sections and the 3D view work unchanged. The layered Neper two-scale export can't describe a
+lamella that doesn't cross its grain, so a run with terminations writes no Neper files and
+doesn't run Neper (it logs this); mesh it with `tessa mesh`. Analyses that treat lamellae as
+slabs (the TSED-lin estimate, the mismatch proxy) refuse such runs, and the options can't be
+combined with `mismatch_search_sweeps` or `neighbour_coupling`, which re-place slabs.
+
+**Statistic.** The share of traces that end inside a grain section
+(`traces_ending_inside` in the section summary) is 0 in the reference model and grows with q.

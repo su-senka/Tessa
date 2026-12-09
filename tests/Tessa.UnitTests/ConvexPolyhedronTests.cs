@@ -61,4 +61,36 @@ public class ConvexPolyhedronTests
         }
         Assert.Equal(1, cube, 10);
     }
+
+    [Fact]
+    public void NucleationSitesOfACube()
+    {
+        // A cube inside the domain, n = z: the four sides spread their area evenly over t, the
+        // two caps sit at the ends; the vertical edges spread evenly, the cap edges at the ends.
+        var cube = ConvexPolyhedron.Box(new Vec3(0.2, 0.2, 0.2), new Vec3(0.6, 0.6, 0.6));
+        var n = new Vec3(0, 0, 1);
+        var g = new Vec3(0.4, 0.4, 0.4);
+        var area = Tessa.Runner.NucleationSites.Cdf(cube, n, g, -0.2, 0.2, Tessa.Config.LamellaNucleation.Boundary)!;
+        int bins = Tessa.Runner.NucleationSites.Bins;
+        // Below the middle: half the sides and the bottom cap, (0.32 + 0.16) / 0.96.
+        Assert.Equal(0.5, area[bins / 2 - 1], 12);
+        Assert.Equal((0.16 + 0.64 / bins) / 0.96, area[0], 12);
+        var edges = Tessa.Runner.NucleationSites.Cdf(cube, n, g, -0.2, 0.2, Tessa.Config.LamellaNucleation.TripleJunction)!;
+        Assert.Equal((1.6 + 1.6 / bins) / 4.8, edges[0], 12);
+        Assert.Equal(1, edges[^1]);
+        // Faces on the padded domain box aren't grain boundaries.
+        var corner = ConvexPolyhedron.Box(new Vec3(-0.5, -0.5, -0.5), new Vec3(0.5, 0.5, 0.5));
+        var cdf = Tessa.Runner.NucleationSites.Cdf(corner, new Vec3(1, 0, 0), Vec3.Zero, -0.5, 0.5, Tessa.Config.LamellaNucleation.Boundary)!;
+        Assert.Equal(2.0 / bins / 3, cdf[0], 12); // strips of the faces y = 0.5 and z = 0.5
+    }
+
+    [Fact]
+    public void ANucleationSiteIsDrawnFromItsBin()
+    {
+        var cell = new Tessa.Solver.Cell(1, [0.5, 0.5, 0.5], 0.1, -1, 1, 0.3, [0, 0, 1], 1, [0, 1]) { NucleationCdf = [0.5, 0.5, 0.75, 1] };
+        Assert.Equal(-1, cell.SampleNucleationSite(0), 12);
+        Assert.Equal(-0.75, cell.SampleNucleationSite(0.25), 12);
+        Assert.Equal(0.25, cell.SampleNucleationSite(0.625), 12);
+        Assert.Equal(0.75, cell.SampleNucleationSite(0.875), 12);
+    }
 }

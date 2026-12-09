@@ -90,9 +90,11 @@ public class LamellaOptionsConfigTests
     [InlineData("""{ "termination_min_length": 0 }""", "model.lamellae.termination_min_length: expected a number in (0, 1]")]
     [InlineData("""{ "termination_share": 0.5, "termination_min_length": 0.9, "termination_max_length": 0.5 }""", "model.lamellae.termination_min_length: must be <= termination_max_length")]
     [InlineData("""{ "termination_compensation": "shift" }""", "model.lamellae.termination_compensation: expected one of widen, none")]
+    [InlineData("""{ "nucleation": "edges" }""", "model.lamellae.nucleation: expected one of uniform, boundary, triple-junction")]
+    [InlineData("""{ "nucleation": "boundary", "spacing": "regular" }""", "model.lamellae.nucleation: needs spacing")]
     [InlineData("""{ "spacings": "rsa" }""", "model.lamellae: unknown keys: spacings")]
     [InlineData("""[]""", "model.lamellae: expected an object")]
-    public void InvalidOptionsFail(string lamellae, string error) => Assert.Contains(error, Errors(lamellae));
+    public void InvalidOptionsFail(string lamellae, string error) => Assert.Contains(Errors(lamellae), e => e.StartsWith(error, StringComparison.Ordinal));
 
     [Fact]
     public void PlacementOptionsNeedTheDeterministicSolver()
@@ -100,6 +102,8 @@ public class LamellaOptionsConfigTests
         Assert.Contains(Errors("""{ "spacing": "regular" }""", "annealing"), e => e.StartsWith("model.lamellae.spacing: only the deterministic solver", StringComparison.Ordinal));
         Assert.Equal(LamellaSpacing.Regular, Load("""{ "spacing": "regular" }""").Model.Lamellae.Spacing);
         Assert.Contains(Errors("""{ "count_law": "size-power" }""", "annealing"), e => e.StartsWith("model.lamellae.count_law:", StringComparison.Ordinal));
+        Assert.Contains(Errors("""{ "nucleation": "boundary" }""", "annealing"), e => e.StartsWith("model.lamellae.nucleation: only the deterministic", StringComparison.Ordinal));
+        Assert.Equal(LamellaNucleation.TripleJunction, Load("""{ "nucleation": "triple-junction" }""").Model.Lamellae.Nucleation);
     }
 
     [Fact]

@@ -130,13 +130,16 @@ internal static class DeterministicHelpers
                 return Spacing.Regular(m, lo, hi, minGap, options!.SpacingJitter, maxAttempts, rng);
             case LamellaSpacing.Clustered:
                 return Spacing.Clustered(m, lo, hi, minGap, options!.ClusterCount, options.ClusterSpread * intervalLength,
-                    maxAttempts, rng);
+                    maxAttempts, rng, cell.NucleationCdf is null ? null : r => Math.Clamp(cell.SampleNucleationSite(r.NextDouble()), lo, hi));
         }
 
         var points = new List<double>();
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
-            double candidate = lo + rng.NextDouble() * (hi - lo);
+            // Nucleation sites (LamellaOptions.Nucleation): a candidate outside the usable
+            // interval is a failed attempt.
+            double candidate = cell.NucleationCdf is null ? lo + rng.NextDouble() * (hi - lo) : cell.SampleNucleationSite(rng.NextDouble());
+            if (candidate < lo || candidate > hi) continue;
             if (IsFarFromAll(points, candidate, minGap))
                 points.Add(candidate);
             if (points.Count == m) break;

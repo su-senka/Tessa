@@ -49,6 +49,14 @@ public sealed record LamellaOptions
     public double TerminationMaxLength { get; init; } = 0.8;
     public TerminationCompensation TerminationCompensation { get; init; } = TerminationCompensation.Widen;
 
+    // Where lamellae nucleate, which sets where along the twinning normal their centres are
+    // drawn. Uniform (reference): anywhere in the usable interval. Boundary: with density ∝ the
+    // grain-boundary area at each position t (the area of the grain's faces in a thin slab at
+    // t), as for twins nucleated at grain boundaries. TripleJunction: ∝ the length of the
+    // grain's edges (triple lines) at t. Rsa draws every candidate centre this way, Clustered
+    // the packet centres.
+    public LamellaNucleation Nucleation { get; init; } = LamellaNucleation.Uniform;
+
     // Lamellae that aren't slabs through the grain, which the layered Neper export can't describe.
     public bool HasPieces => TerminationShare > 0;
 
@@ -98,4 +106,11 @@ public enum TerminationCompensation
 
     // Keep the widths; the grain loses the cut-off volume.
     None,
+}
+
+public enum LamellaNucleation
+{
+    Uniform,
+    Boundary,
+    TripleJunction,
 }

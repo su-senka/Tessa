@@ -303,4 +303,45 @@ public sealed class LamellaOptionsTests
         .Select(c => Math.Abs(c.Lamellae.Sum(l => l.Volume) - c.Volume * c.VolumeFraction) / (c.Volume * c.VolumeFraction))
         .DefaultIfEmpty(0)
         .Max();
+
+    // ── nucleation ───────────────────────────────────────────────────────────
+
+    // Mean distance of the centres from the middle of their grain's Feret interval, in units
+    // of its half-length.
+    private static double MeanOffCentre(IEnumerable<Cell> cells) => cells
+        .SelectMany(c => c.Lamellae.Select(l => Math.Abs(2 * (l.Center - c.A) / (c.B - c.A) - 1)))
+        .Average();
+
+    [Theory]
+    [InlineData(LamellaNucleation.Boundary)]
+    [InlineData(LamellaNucleation.TripleJunction)]
+    public void NucleationSitesMoveTheLamellaeAndKeepTheVolume(LamellaNucleation nucleation)
+    {
+        var uniform = Run(ThinLamellae(new LamellaOptions()));
+        var config = ThinLamellae(new LamellaOptions { Nucleation = nucleation });
+        var cells = Run(config);
+        Assert.Contains(cells, c => c.NucleationCdf is not null);
+        Assert.All(cells.Where(c => c.NucleationCdf is not null), c =>
+        {
+            Assert.Equal(Tessa.Runner.NucleationSites.Bins, c.NucleationCdf!.Count);
+            Assert.Equal(1, c.NucleationCdf[^1]);
+            Assert.True(c.NucleationCdf.Zip(c.NucleationCdf.Skip(1)).All(p => p.First <= p.Second));
+        });
+        // The solver meets the volume as well as with uniform positions.
+        double tolerance = Math.Max(0.05, MaxRelativeVolumeError(uniform)) + 1e-12;
+        Assert.True(MaxRelativeVolumeError(cells) <= tolerance, $"{MaxRelativeVolumeError(cells)}");
+        foreach (var c in cells.Where(c => c.Lamellae.Count > 1))
+        {
+            var sorted = c.Lamellae.OrderBy(l => l.Center).ToList();
+            for (int k = 1; k < sorted.Count; k++)
+                Assert.True(sorted[k].Center - sorted[k].Width > sorted[k - 1].Center + sorted[k - 1].Width);
+        }
+        if (nucleation == LamellaNucleation.Boundary)
+            Assert.True(MeanOffCentre(cells) > MeanOffCentre(uniform), $"{MeanOffCentre(cells)} vs {MeanOffCentre(uniform)}");
+        Assert.NotEqual(uniform.SelectMany(c => c.Lamellae.Select(l => l.Center)), cells.SelectMany(c => c.Lamellae.Select(l => l.Center)));
+        Assert.Equal(FixtureCase.ToSnapshot(cells).ToJsonString(), FixtureCase.ToSnapshot(Run(config)).ToJsonString());
+        // Packets start at nucleation sites too.
+        var clustered = Run(ThinLamellae(new LamellaOptions { Nucleation = nucleation, Spacing = LamellaSpacing.Clustered, ClusterSpread = 0.05 }));
+        Assert.True(MaxRelativeVolumeError(clustered) <= tolerance);
+    }
 }
