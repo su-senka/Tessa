@@ -72,7 +72,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ObservableCollection<object> SidebarItems { get; } = [];
 
     [ObservableProperty] private object? _selectedItem;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton))] private IPage? _currentPage;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton))] private IPage? _currentPage;
     [ObservableProperty] private bool _sidebarVisible;
     [ObservableProperty] private bool _inspectorVisible;
 
@@ -83,6 +83,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _runError;
 
     public object? Inspector => CurrentPage?.Inspector;
+
+    // Pages without an inspector (Compare) show no empty panel.
+    public bool InspectorShown => InspectorVisible && Inspector is not null;
     public bool IsRunPage => CurrentPage is RunDetailViewModel;
     public bool IsStudyPage => CurrentPage is StudyViewModel;
 
@@ -124,11 +127,45 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void PageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(IPage.Inspector)) OnPropertyChanged(nameof(Inspector));
+        if (e.PropertyName == nameof(IPage.Inspector))
+        {
+            OnPropertyChanged(nameof(Inspector));
+            OnPropertyChanged(nameof(InspectorShown));
+        }
     }
 
     partial void OnSidebarVisibleChanged(bool value) => _settings.Update(s => s with { SidebarVisible = value });
-    partial void OnInspectorVisibleChanged(bool value) => _settings.Update(s => s with { InspectorVisible = value });
+    partial void OnInspectorVisibleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(InspectorShown));
+        if (!_fitting) _settings.Update(s => s with { InspectorVisible = value });
+    }
+
+    // A narrow window closes the inspector without changing the saved choice, and reopens it
+    // when the window is wide again (unless it was toggled meanwhile).
+    private bool _fitting, _closedForWidth;
+
+    public void FitWidth(bool narrow)
+    {
+        _fitting = true;
+        try
+        {
+            if (narrow && InspectorVisible)
+            {
+                InspectorVisible = false;
+                _closedForWidth = true;
+            }
+            else if (!narrow && _closedForWidth)
+            {
+                InspectorVisible = true;
+                _closedForWidth = false;
+            }
+        }
+        finally
+        {
+            _fitting = false;
+        }
+    }
 
     // ── Navigation ──────────────────────────────────────────────────────────
 
@@ -364,7 +401,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void ToggleSidebar() => SidebarVisible = !SidebarVisible;
 
     [RelayCommand]
-    private void ToggleInspector() => InspectorVisible = !InspectorVisible;
+    private void ToggleInspector()
+    {
+        _closedForWidth = false;
+        InspectorVisible = !InspectorVisible;
+    }
 
     [RelayCommand]
     private void ShowSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
