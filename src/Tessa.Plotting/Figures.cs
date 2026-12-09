@@ -13,6 +13,25 @@ public static class Figures
 {
     public const int Width = 1000;
 
+    private static readonly AsyncLocal<double?> ScaleSlot = new();
+
+    // The pixel scale of PNG figures written in this scope (and the async flow it starts):
+    // 2 doubles the pixels with the same layout, for slides and print. SVG is unaffected.
+    public static IDisposable Scaled(double scale)
+    {
+        if (!(scale > 0) || scale > 8) throw new ArgumentOutOfRangeException(nameof(scale));
+        var previous = ScaleSlot.Value;
+        ScaleSlot.Value = scale;
+        return new Restore(() => ScaleSlot.Value = previous);
+    }
+
+    private static double PixelScale => ScaleSlot.Value ?? 1;
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
     // hist.py: one density histogram per run, stacked, sharing the x axis.
     public static string Distributions(
         IReadOnlyList<(string Label, RunData Run)> runs, DistributionMetric metric, string path)
@@ -53,8 +72,7 @@ public static class Figures
         {
             var plot = DensityPanel(one.Select(r => r[0]).ToList(), 0.1, Colormap.Greens, "Center", "Semiwidth");
             var path = pathPrefix + "-1-lamella.png";
-            plot.SavePng(path, 600, 400);
-            written.Add(path);
+            written.Add(Save(plot, path, 600, 400));
         }
         if (byCount.TryGetValue(2, out var two) && two.Count >= 3)
         {
@@ -476,7 +494,11 @@ public static class Figures
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) plot.SaveSvg(path, width, height);
-        else plot.SavePng(path, width, height);
+        else
+        {
+            plot.ScaleFactor = PixelScale;
+            plot.SavePng(path, (int)Math.Round(width * PixelScale), (int)Math.Round(height * PixelScale));
+        }
         return Path.GetFullPath(path);
     }
 
@@ -496,8 +518,10 @@ public static class Figures
         var multiplot = new Multiplot(plots[0]) { Layout = layout };
         foreach (var plot in plots.Skip(1)) multiplot.Subplots.Add(plot);
 
-        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        double scale = PixelScale;
+        using var surface = SKSurface.Create(new SKImageInfo((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
         surface.Canvas.Clear(SKColors.White);
+        surface.Canvas.Scale((float)scale);
         multiplot.Render(surface.Canvas, new PixelRect(0, width, height, 0));
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);

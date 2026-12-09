@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:views="using:Tessa.Desktop.Views"
+             xmlns:l="using:Tessa.Desktop.Localization"
+             x:Class="Tessa.Desktop.Views.CompareView"
+             x:DataType="vm:CompareViewModel">
+  <!-- Two runs: choose them, read what differs, then look at both at the same plane. -->
+  <Grid RowDefinitions="Auto,Auto,*" Margin="24,0,24,16">
+    <Grid ColumnDefinitions="*,Auto,*" Margin="0,0,0,10">
+      <ComboBox ItemsSource="{Binding RunNames}" SelectedIndex="{Binding LeftIndex}" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="{l:T 'Left run'}" />
+      <Button Grid.Column="1" Classes="more" Margin="8,0" Click="OnSwap" ToolTip.Tip="{l:T 'Swap the runs'}"
+              AutomationProperties.Name="{l:T 'Swap the runs'}">
+        <PathIcon Data="{StaticResource IconCompare}" Width="14" Height="14" />
+      </Button>
+      <ComboBox Grid.Column="2" ItemsSource="{Binding RunNames}" SelectedIndex="{Binding RightIndex}" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="{l:T 'Right run'}" />
+    </Grid>
+
+    <StackPanel Grid.Row="1" Spacing="6" Margin="0,0,0,12">
+      <TextBlock Classes="callout secondary" Text="{l:T 'Add at least two runs (File › Add Results Folder…) to compare them.'}"
+                 IsVisible="{Binding HasFewRuns}" />
+      <TextBlock Classes="callout secondary" Text="{Binding Error}" TextWrapping="Wrap"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ScrollViewer MaxHeight="240" IsVisible="{Binding HasBoth}">
+        <WrapPanel Orientation="Horizontal">
+          <Border Classes="group" Padding="14,8" Margin="0,0,12,8" VerticalAlignment="Top">
+            <StackPanel>
+              <Grid ColumnDefinitions="230,120,120,100" Margin="0,0,0,4">
+                <TextBlock Classes="sectionHeader" Text="{l:T 'Results'}" />
+                <TextBlock Grid.Column="1" Classes="sectionHeader" Text="{l:T 'Left'}" TextAlignment="Right" />
+                <TextBlock Grid.Column="2" Classes="sectionHeader" Text="{l:T 'Right'}" TextAlignment="Right" />
+                <TextBlock Grid.Column="3" Classes="sectionHeader" Text="{l:T 'Right − left'}" TextAlignment="Right" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Results}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:CompareRow">
+                    <Grid ColumnDefinitions="230,120,120,100" Margin="0,2">
+                      <TextBlock Classes="secondary" Text="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Left}" TextAlignment="Right" />
+                      <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Right}" TextAlignment="Right" />
+                      <TextBlock Grid.Column="3" Classes="mono" Text="{Binding Difference}" TextAlignment="Right"
+                                 Classes.secondary="{Binding !Differs}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border Classes="group" Padding="14,8" Margin="0,0,12,8" VerticalAlignment="Top" IsVisible="{Binding HasSettingRows}">
+            <StackPanel>
+              <Grid ColumnDefinitions="260,150,150" Margin="0,0,0,4">
+                <TextBlock Classes="sectionHeader" Text="{l:T 'Settings that differ'}" />
+                <TextBlock Grid.Column="1" Classes="sectionHeader" Text="{l:T 'Left'}" TextAlignment="Right" />
+                <TextBlock Grid.Column="2" Classes="sectionHeader" Text="{l:T 'Right'}" TextAlignment="Right" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Settings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:CompareRow">
+                    <Grid ColumnDefinitions="260,150,150" Margin="0,2">
+                      <TextBlock Classes="mono secondary" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                      <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Left}" TextAlignment="Right" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Left}" />
+                      <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Right}" TextAlignment="Right" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Right}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </WrapPanel>
+      </ScrollViewer>
+    </StackPanel>
+
+    <!-- The left view carries the controls (286 px); the right one follows it, so both views
+         get the same width. -->
+    <Grid Grid.Row="2" ColumnDefinitions="286,*,12,*" MinHeight="360" IsVisible="{Binding HasBoth}">
+      <views:SectionView Grid.ColumnSpan="2" DataContext="{Binding LeftSection}" />
+      <views:SectionView Grid.Column="3" DataContext="{Binding RightSection}" />
+    </Grid>
+  </Grid>
+</UserControl>

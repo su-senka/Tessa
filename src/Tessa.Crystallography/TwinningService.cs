@@ -29,7 +29,8 @@ public static class TwinningService
         string strainKey,
         Action<string>? logInfo = null,
         bool canonicalNormalSign = false,
-        SymmetryOrder symmetryOrder = SymmetryOrder.Cif)
+        SymmetryOrder symmetryOrder = SymmetryOrder.Cif,
+        int variantRank = 0)
     {
         logInfo?.Invoke("Computing twinning parameters from crystallography model");
 
@@ -45,7 +46,7 @@ public static class TwinningService
             .ToList();
 
         var td = TwinningDataCalculator.Compute(
-            orientationMatrices, eusList, [0, 0, 1], twinSystem114, "a");
+            orientationMatrices, eusList, [0, 0, 1], twinSystem114, "a", variantRank);
 
         td.EpsTw = epsTw;
 

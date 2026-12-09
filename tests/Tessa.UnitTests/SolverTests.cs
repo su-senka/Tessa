@@ -135,6 +135,16 @@ public class SolverTests
             () => DeterministicHelpers.TruncatedPoisson(1.0, 0, new Xoshiro256StarStar(1)));
     }
 
+    // l_max = 1 gives exactly one lamella (the original code raised an error).
+    [Fact]
+    public void OneLamellaAtMostGivesOne()
+    {
+        var cell = new Cell(1, [0.5, 0.5, 0.5], 0.1, 0.0, 1.0, 0.35, [0.0, 0.0, 1.0], 0.8, [0.0, 0.5, 1.0], volume: 0.75);
+        var rng = new Xoshiro256StarStar(3);
+        for (int i = 0; i < 20; i++)
+            Assert.Equal(1, DeterministicHelpers.PoissonStrategy(cell, maxLamellae: 1, maxFeret: 0.5, rng));
+    }
+
     [Fact]
     public void TruncatedPoissonOutputInRange()
     {

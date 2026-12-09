@@ -57,6 +57,12 @@ public partial class StudyView : UserControl
             plot => StudyCharts.Distribution(plot, results, layout, metric, theme), height: 340);
     }
 
+    private void OnSaveFigure(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: StudyFigureImage image } button || _vm is not { } vm) return;
+        Services.ImageExport.Flyout(button, () => image.FileName, (path, scale) => vm.SaveFigureAsync(image, path, scale)).ShowAt(button);
+    }
+
     private async void OnPackage(object? sender, RoutedEventArgs e)
     {
         var dialogs = (TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel)?.Dialogs;

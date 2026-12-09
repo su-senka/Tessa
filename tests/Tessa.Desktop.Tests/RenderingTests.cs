@@ -21,6 +21,35 @@ public sealed class RenderingTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
+    // The article's Figs 5–8 from a study, as the app draws them; 2× doubles the pixels.
+    [Fact]
+    public void PaperFiguresDrawFromAStudy()
+    {
+        var studyFile = Path.Combine(_dir, "figures", "study.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(studyFile)!);
+        File.WriteAllText(studyFile, new System.Text.Json.Nodes.JsonObject
+        {
+            ["base_config"] = Path.Combine(Headless.RepoRoot, "examples", "tiny", "config.json"),
+            ["realizations"] = 2,
+            ["seed"] = 3,
+            ["grid"] = System.Text.Json.Nodes.JsonNode.Parse("""{ "kappa": [0, 20], "macroscopic_strain": [0.1, 0.2] }"""),
+        }.ToJsonString());
+        var plan = Tessa.Studies.StudyRunner.Plan(Tessa.Studies.StudyDefinition.Load(studyFile));
+        Tessa.Studies.StudyRunner.Run(plan);
+        foreach (var kind in Enum.GetValues<Tessa.Plotting.StudyFigures.Kind>())
+        {
+            var paths = Tessa.Plotting.StudyFigures.Draw(plan, kind, Path.Combine(_dir, "figures", $"k{(int)kind}"));
+            Assert.All(paths, p => Assert.True(new FileInfo(p).Length > 1000));
+            if (kind != Tessa.Plotting.StudyFigures.Kind.LamellaPositions) Assert.Single(paths);
+        }
+        int Width(string p) { using var s = SkiaSharp.SKCodec.Create(p); return s.Info.Width; }
+        var one = Tessa.Plotting.StudyFigures.Draw(plan, Tessa.Plotting.StudyFigures.Kind.LamellaCounts, Path.Combine(_dir, "figures", "one"))[0];
+        string two;
+        using (Tessa.Plotting.Figures.Scaled(2))
+            two = Tessa.Plotting.StudyFigures.Draw(plan, Tessa.Plotting.StudyFigures.Kind.LamellaCounts, Path.Combine(_dir, "figures", "two"))[0];
+        Assert.Equal(2 * Width(one), Width(two));
+    }
+
     [Fact]
     public async Task EveryPageRendersInLightAndDark()
     {
@@ -35,10 +64,16 @@ public sealed class RenderingTests : IDisposable
             Seed = 42,
         };
         SimulationRunner.RunSimulation(config, runIdOverride: "medium-42", runNeper: false);
+        // A second run to compare with: another seed and the variant coupling (prototype).
+        SimulationRunner.RunSimulation(config with
+        {
+            Seed = 43,
+            Model = config.Model with { NeighbourCoupling = NeighbourCouplingKind.Variants, NeighbourCouplingStrength = 3, NeighbourCouplingSweeps = 2 },
+        }, runIdOverride: "medium-43", runNeper: false);
         // Its mesh, when Gmsh is installed (for the 3D mesh view).
         var gmshPath = Tessa.Meshing.GmshExecutable.Discover();
         if (gmshPath is not null)
-            MeshStage.MeshRun(RunLibrary.Discover([_dir]).Single().WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath));
+            MeshStage.MeshRun(RunLibrary.Discover([_dir]).Single(r => r.Name == "medium-42").WorkspaceDir, new Tessa.Meshing.MeshSizing(), new Tessa.Meshing.GmshRunner(gmshPath));
 
         // A study to show: κ × ε on the tiny example, six realizations (enough for box plots).
         var studyFile = Path.Combine(_dir, "study", "study.json");
@@ -192,6 +227,25 @@ public sealed class RenderingTests : IDisposable
                 Assert.IsType<TessellationViewModel>(vm.CurrentPage);
                 Capture("tessellation-2d");
 
+                // Compare Runs: the two runs, their differences, both sections and both 3D views.
+                vm.SelectedItem = vm.CompareItem;
+                var compare = Assert.IsType<CompareViewModel>(vm.CurrentPage);
+                Assert.True(compare.HasBoth);
+                Assert.Contains(compare.Settings, r => r.Label == "model.neighbour_coupling");
+                Assert.Contains(compare.Results, r => r.Differs);
+                Capture("compare");
+                compare.LeftSection!.Mode = SectionMode.ThreeD;
+                compare.LeftSection.Position = 0.3;
+                Assert.Equal((SectionMode.ThreeD, 0.3), (compare.RightSection!.Mode, compare.RightSection.Position));
+                Capture("compare-3d");
+                // Save Image: the 3D view at 2× has twice the pixels of the view.
+                var area = window.GetVisualDescendants().OfType<Grid>().First(g => g.Name == "ViewArea" && g.IsEffectivelyVisible);
+                var png = Path.Combine(_dir, $"compare-3d-{mode}.png");
+                ImageExport.SaveControl(area, png, 2);
+                using (var saved = new Avalonia.Media.Imaging.Bitmap(png))
+                    Assert.Equal((int)Math.Ceiling(area.Bounds.Width * 2), saved.PixelSize.Width);
+                compare.LeftSection.Mode = SectionMode.Section;
+
                 vm.Regression.DataPath = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "stats", "synthetic.csv");
                 vm.Regression.CompareFormula = "TSED ~ 0 + epsilon + I(epsilon^2)";
                 vm.Regression.FitCommand.Execute(null);
@@ -236,7 +290,7 @@ public sealed class RenderingTests : IDisposable
             }
         });
 
-        Assert.Equal(2 * (23 + (gmshPath is null ? 0 : 2)) + 1, frames);
+        Assert.Equal(2 * (25 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
     // On a 2× (Retina) display the 3D image must cover the same area as at 1× (dragging):

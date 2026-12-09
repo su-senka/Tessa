@@ -285,6 +285,25 @@ public class ConfigTests
         }
     }
 
+    [Fact]
+    public void MismatchCubeFacesIsParsed()
+    {
+        Assert.Equal(MismatchCubeFaces.Free, ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir()).Model.MismatchCubeFaces);
+        var cfg = TinyConfigMinimal();
+        foreach (var (text, value) in new[] { ("free", MismatchCubeFaces.Free), ("periodic", MismatchCubeFaces.Periodic),
+                     ("frozen", MismatchCubeFaces.Frozen), ("keep-in-cube", MismatchCubeFaces.KeepInCube) })
+        {
+            cfg["model"] = System.Text.Json.JsonElement.Parse($$"""{ "mismatch_cube_faces": "{{text}}" }""");
+            var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
+            Assert.Equal(value, model.MismatchCubeFaces);
+            Assert.True(model.IsReferenceModel); // no effect without a search
+            Assert.Equal(text, ConfigWriter.ModelToJson(model)["mismatch_cube_faces"]!.GetValue<string>());
+        }
+        cfg["model"] = System.Text.Json.JsonElement.Parse("""{ "mismatch_cube_faces": "walls" }""");
+        var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+        Assert.Contains("model.mismatch_cube_faces: expected one of free, periodic, frozen, keep-in-cube", ex.Errors);
+    }
+
     // The Neper export option doesn't change the simulation results.
     [Fact]
     public void ConsistentNeperExportKeepsTheReferenceModel()
