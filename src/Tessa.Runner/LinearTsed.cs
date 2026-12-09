@@ -35,6 +35,9 @@ public static class LinearTsed
         public double Tolerance { get; init; } = 1e-5;
         public bool LaminateVoxels { get; init; }
 
+        // The rotated-scheme Green operator (SpectralSolver.Options.Rotated).
+        public bool RotatedScheme { get; init; }
+
         // Keep the per-voxel fields in Result.Fields (per-grain statistics).
         public bool KeepFields { get; init; }
     }
@@ -109,7 +112,7 @@ public static class LinearTsed
                 compact.Add(laminate.Effective);
             }
 
-        var solution = SpectralSolver.Solve(n, phaseOf, compact, new SpectralSolver.Options { Tolerance = options.Tolerance }, cancellationToken);
+        var solution = SpectralSolver.Solve(n, phaseOf, compact, new SpectralSolver.Options { Tolerance = options.Tolerance, Rotated = options.RotatedScheme }, cancellationToken);
         const double MegaPerGiga = 1000; // GPa · strain² → MJ/m³
         double Mean(Func<int, bool> include) => MegaPerGiga * solution.Mean(include);
         bool Core(int v)
@@ -255,6 +258,41 @@ public static class LinearTsed
         double Propensity, double Energy, double MatrixEnergy, double LamellaEnergy, double MaxEnergy,
         int Neighbours, double BoundaryArea, double TerminationShare, double MeetingShare, double MismatchMeanSquare,
         double MeanDisorientation, double MaxDisorientation);
+
+    // Mean energy density and lamella share over the k³ equal sub-cubes of the cube (index
+    // (i, j, k) along x, y, z), from a result computed with Options.KeepFields. Boundary: how
+    // many of the sub-cube's indices lie on the cube's faces (0 interior … 3 corner).
+    public sealed record Block(int I, int J, int K, int Boundary, double Energy, double LamellaShare);
+
+    public static IReadOnlyList<Block> Blocks(Result result, int k)
+    {
+        var fields = result.Fields ?? throw new ArgumentException("Compute with KeepFields.", nameof(result));
+        int n = result.Grid;
+        if (k < 1 || n % k != 0) throw new ArgumentOutOfRangeException(nameof(k), $"The grid {n} must be a multiple of {k}.");
+        int b = n / k;
+        var sum = new double[k * k * k];
+        var share = new double[k * k * k];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                for (int l = 0; l < n; l++)
+                {
+                    int v = (i * n + j) * n + l, q = (i / b * k + j / b) * k + l / b;
+                    double f = fields.LamellaShare[v];
+                    sum[q] += (1 - f) * fields.MatrixEnergy[v] + f * fields.LamellaEnergy[v];
+                    share[q] += f;
+                }
+        var blocks = new List<Block>();
+        double count = (double)b * b * b;
+        for (int i = 0; i < k; i++)
+            for (int j = 0; j < k; j++)
+                for (int l = 0; l < k; l++)
+                {
+                    int q = (i * k + j) * k + l;
+                    int boundary = (i == 0 || i == k - 1 ? 1 : 0) + (j == 0 || j == k - 1 ? 1 : 0) + (l == 0 || l == k - 1 ? 1 : 0);
+                    blocks.Add(new Block(i, j, l, k == 1 ? 0 : boundary, sum[q] / count, share[q] / count));
+                }
+        return blocks;
+    }
 
     // TSED-lin of a finished run with one row per grain that has voxels.
     public static (Result Result, IReadOnlyList<Grain> Grains) ComputeGrains(string runDirectory, Options? options = null,

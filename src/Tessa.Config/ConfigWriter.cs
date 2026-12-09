@@ -57,6 +57,7 @@ public static class ConfigWriter
         ["neighbour_coupling"] = ConfigLoader.NeighbourCouplingToString(model.NeighbourCoupling),
         ["neighbour_coupling_strength"] = model.NeighbourCouplingStrength,
         ["neighbour_coupling_sweeps"] = model.NeighbourCouplingSweeps,
+        ["lamella_width_exponent"] = model.LamellaWidthExponent,
     };
 
     private static JsonArray Numbers(IEnumerable<double> values) =>

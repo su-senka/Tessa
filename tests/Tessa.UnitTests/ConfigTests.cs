@@ -321,6 +321,24 @@ public class ConfigTests
         Assert.Contains("model.neighbour_coupling: expected one of none, positions, variants, continuation", ex.Errors);
     }
 
+    [Fact]
+    public void LamellaWidthExponentIsParsed()
+    {
+        var cfg = TinyConfigMinimal();
+        Assert.Equal(1, ConfigLoader.FromMapping(cfg, TinyDir()).Model.LamellaWidthExponent);
+        cfg["model"] = System.Text.Json.JsonElement.Parse("""{ "lamella_width_exponent": 0.5 }""");
+        var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
+        Assert.Equal(0.5, model.LamellaWidthExponent);
+        Assert.False(model.IsReferenceModel);
+        Assert.Equal(0.5, ConfigWriter.ModelToJson(model)["lamella_width_exponent"]!.GetValue<double>());
+        foreach (var bad in new[] { "0", "-1", "3", "\"half\"" })
+        {
+            cfg["model"] = System.Text.Json.JsonElement.Parse($$"""{ "lamella_width_exponent": {{bad}} }""");
+            var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+            Assert.Contains("model.lamella_width_exponent: expected a number in (0, 2]", ex.Errors);
+        }
+    }
+
     // The Neper export option doesn't change the simulation results.
     [Fact]
     public void ConsistentNeperExportKeepsTheReferenceModel()

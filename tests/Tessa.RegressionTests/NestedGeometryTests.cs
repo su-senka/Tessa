@@ -103,6 +103,29 @@ public sealed class NestedGeometryTests : IDisposable
 
     // Lamellae across grain boundaries: every grain-boundary face counted once, in its pair,
     // with consistent areas; trace angles only where both grains have lamellae.
+    // Random sections: the grain sections tile the cube's section, and a lamella's band is never
+    // wider than its true thickness over the sine of its inclination.
+    [Fact]
+    public void SectionsTileThePlaneAndBoundTheBands()
+    {
+        var geometry = Build("medium").Geometry;
+        var planes = SectionStatistics.RandomPlanes(6, seed: 3);
+        var result = SectionStatistics.Compute(geometry, planes);
+        for (int p = 0; p < planes.Count; p++)
+        {
+            double cube = PlaneSection.Area(PlaneSection.Cube(planes[p]));
+            Assert.Equal(cube, result.Grains.Where(g => g.Plane == p).Sum(g => g.Area), cube * 1e-9);
+        }
+        Assert.Contains(result.Lamellae, l => l.Area > 0);
+        foreach (var l in result.Lamellae.Where(l => l.Inclination > 5))
+            Assert.True(l.ApparentThickness <= l.TrueThickness / Math.Sin(l.Inclination * Math.PI / 180) * (1 + 1e-9) + 1e-12);
+        foreach (var g in result.Grains)
+        {
+            Assert.InRange(g.TwinnedFraction, 0, 1 + 1e-12);
+            Assert.Equal(2 * Math.Sqrt(g.Area / Math.PI), g.EquivalentDiameter, 1e-12);
+        }
+    }
+
     [Fact]
     public void BoundaryContactsAccountForEveryBoundaryFace()
     {
