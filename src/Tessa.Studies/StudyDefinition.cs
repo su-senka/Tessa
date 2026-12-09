@@ -33,7 +33,7 @@ public sealed record GridAxis(string Key, IReadOnlyList<JsonNode> Values)
         "max_lamellae_per_cell" => "lmax",
         Aspect => "aspect",
         SizeCorrelation => "rho",
-        _ when Key.StartsWith("model.", StringComparison.Ordinal) => Key["model.".Length..],
+        _ when Key.StartsWith("model.", StringComparison.Ordinal) => Key[(Key.LastIndexOf('.') + 1)..],
         _ => Key,
     };
 }

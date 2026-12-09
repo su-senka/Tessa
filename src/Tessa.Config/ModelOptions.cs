@@ -94,6 +94,10 @@ public sealed record ModelOptions
     // thinner lamellae and a median grain keeps its widths.
     public double LamellaWidthExponent { get; init; } = 1;
 
+    // Variants of the per-grain lamella model (spacing, count law, bands, terminations, …):
+    // the "lamellae" group, LamellaOptions. The defaults are the paper's model.
+    public LamellaOptions Lamellae { get; init; } = LamellaOptions.Default;
+
     // θ of the coupled model (> 0: favour meeting / compatibility; 0: no coupling).
     public double NeighbourCouplingStrength { get; init; }
 
@@ -108,6 +112,7 @@ public sealed record ModelOptions
         {
             ConsistentNeperExport = false, NeperRegularization = false, MismatchFluctuationScale = 0,
             MismatchCubeFaces = MismatchCubeFaces.Free,
+            Lamellae = Lamellae.IsReference ? LamellaOptions.Default : Lamellae,
             NeighbourCouplingStrength = NeighbourCoupling == NeighbourCouplingKind.None ? 0 : NeighbourCouplingStrength,
             NeighbourCouplingSweeps = NeighbourCoupling == NeighbourCouplingKind.None ? Default.NeighbourCouplingSweeps : NeighbourCouplingSweeps,
         } == Default;

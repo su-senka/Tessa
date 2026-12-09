@@ -123,7 +123,24 @@ public sealed class NestedGeometryTests : IDisposable
         {
             Assert.InRange(g.TwinnedFraction, 0, 1 + 1e-12);
             Assert.Equal(2 * Math.Sqrt(g.Area / Math.PI), g.EquivalentDiameter, 1e-12);
+            // Slabs cross every convex grain section from boundary to boundary.
+            Assert.Equal(0, g.EndsInside);
+            Assert.Equal(0, g.EndsAtTwin);
+            Assert.True(g.Families <= 1);
         }
+        var summary = SectionStatistics.Summarize(result);
+        Assert.Equal(0, summary.TracesEndingInside);
+        Assert.Equal(0, summary.TwoFamilyShare);
+        Assert.True(summary.TwinnedSections > 0);
+    }
+
+    [Fact]
+    public void SectionSlopeAndHullHelpers()
+    {
+        Assert.Equal(2, SectionStatistics.Slope([(0, 1), (1, 3), (2, 5)]), 12);
+        Assert.True(double.IsNaN(SectionStatistics.Slope([(0, 1), (1, 3)])));
+        var hull = SectionStatistics.ConvexHull([(0, 0), (1, 0), (1, 1), (0, 1), (0.5, 0.5)]);
+        Assert.Equal(4, hull.Count);
     }
 
     [Fact]

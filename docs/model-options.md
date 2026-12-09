@@ -42,6 +42,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `neighbour_coupling` | `"none"` | **Prototype.** `"positions"` or `"variants"`: neighbour-aware lamellae, sampled after the solver. |
 | `neighbour_coupling_strength` | `0` | θ of the coupled model (0: no coupling). |
 | `neighbour_coupling_sweeps` | `20` | Metropolis moves per grain that has a choice. |
+| `lamellae` | (paper's model) | The lamella model options below: spacing, count law, bands, terminations, nucleation sites, a second twin family, continuation across boundaries. |
 
 ## `exact_cell_volume` (S1)
 
@@ -338,3 +339,100 @@ relatively thinner (α < 1) lamellae and need more of them for the same twin fra
 `max_lamellae_per_cell`). Distances from the boundary and between lamellae stay ∝ L. Which
 exponent the material follows is a question for measured data (a log–log slope of twin width
 against grain size).
+
+## Lamella model options (`model.lamellae`)
+
+The paper's per-grain lamella model makes choices that the measurements haven't settled yet:
+lamellae run through their grain, are single plates, sit at random with a hard core, don't
+change their number with grain size, belong to one twin variant and don't continue into the
+neighbours. Each question has an option in the `lamellae` group of the `model` section, so the
+model that fits the answers is chosen by setting parameters. With every option at its default
+the output is the paper's model to the last digit (the regression snapshots check this); the
+parameters of a process that is switched off (e.g. `spacing_jitter` with `"rsa"` spacing)
+don't count, so the run stays `is_reference_model`. Every run records the whole group in
+`run.json` (`model.lamellae`). `tessa plot sections` reports the trace statistics that tell the
+options apart in EBSD-like sections ([studies.md](studies.md)).
+
+```json
+"model": {
+  "lamellae": {
+    "spacing": "rsa",
+    "spacing_jitter": 0.1,
+    "cluster_count": 1,
+    "cluster_spread": 0.1,
+    "count_law": "reference",
+    "count_mean": 2,
+    "count_size_exponent": 1
+  }
+}
+```
+
+| Key | Default | Effect when changed |
+| --- | --- | --- |
+| `spacing` | `"rsa"` | `"regular"` or `"clustered"`: how the centres of a grain's lamellae are spaced. Deterministic solver only. |
+| `spacing_jitter` | `0.1` | `"regular"`: standard deviation of each centre's shift, as a fraction of the spacing. |
+| `cluster_count` | `1` | `"clustered"`: packets per grain. |
+| `cluster_spread` | `0.1` | `"clustered"`: standard deviation of the centres around their packet's centre, as a fraction of the grain's Feret length. |
+| `count_law` | `"reference"` | `"size-power"`: the number of lamellae grows with grain size. Deterministic solver only. |
+| `count_mean` | `2` | `"size-power"`: mean count of a grain of median size. |
+| `count_size_exponent` | `1` | `"size-power"`: a in mean count ∝ L^a. |
+
+### `spacing`
+
+The paper places a grain's m centres by random sequential adsorption (RSA): uniform on
+[a + ξL + ζ₁L, b − ξL − ζ₁L] (L the Feret length along the twinning normal), each new centre
+rejected if it lies within the hard core γL + 2ζ₁L of an earlier one. That is an algorithmic
+choice rather than a physical one: parallel twins repel elastically (near-periodic spacing),
+and autocatalytic nucleation next to an existing twin gives packets.
+
+- `"rsa"` (default): the paper's process.
+- `"regular"`: the interval is split into m equal slots and each centre sits in the middle of
+  its slot, shifted by a normal deviate with standard deviation `spacing_jitter` × slot width.
+  A configuration that leaves the interval or breaks the hard core is drawn again (up to 1 000
+  times).
+- `"clustered"` (a Neyman–Scott-type cluster process): `cluster_count` packet centres uniform
+  on the interval; each lamella joins a packet chosen uniformly and lies at its centre plus a
+  normal deviate with standard deviation `cluster_spread` × L. Centres are added one at a time
+  and kept when they are inside the interval and outside the hard core (RSA inside the packets),
+  with the same draw budget as RSA.
+
+All three keep the hard core, so the widths are solved for the target volume exactly as before
+(one common half-width, `FindOptimalWidth`), and all fall back like RSA to evenly spaced centres
+when no configuration is found. With the paper's parameters (ζ₁ = γ = 0.05 of L, at most three
+lamellae) the hard core leaves little room, so the processes differ mostly in a regime of many
+thin lamellae (small `min_lamella_width` and `min_distance_among_lamellae`, larger
+`max_lamellae_per_cell`). The spacing is decided per grain by the solver, so the min-TSED search
+and the coupling prototypes re-place lamellae with the same process. The annealing solver has
+its own placement and doesn't support the option (validation error).
+
+**Statistic.** The coefficient of variation of the gaps between neighbouring parallel traces in
+a grain section (`gap_cv`): small for regular spacing, large for packets.
+
+### `count_law`
+
+Does grain size change the number of lamellae or their thickness? In the paper's model the
+count is m = 1 + a Poisson count truncated at `max_lamellae_per_cell` − 1 whose mean depends
+only on the grain's target twin fraction, and the widths scale with the grain
+(`min/max_lamella_width` are fractions of L). `lamella_width_exponent` changes the thickness
+law; `count_law` changes the count:
+
+- `"reference"` (default): the paper's count.
+- `"size-power"`: m = 1 + Poisson(max(0, n̄ (L / L_med)^a − 1)), truncated at
+  `max_lamellae_per_cell` − 1, with n̄ = `count_mean`, a = `count_size_exponent`, L the grain's
+  Feret length along its twinning normal and L_med the median over the inner grains. The mean
+  count is n̄ (L / L_med)^a as long as that is at least 1 and below the cap.
+
+The common half-width is still solved for the grain's target volume fraction, so m·w ∝ L at
+a fixed fraction: with a > 0 larger grains get more and relatively thinner lamellae, and a
+single exponent decides both the count and the thickness law. a = 2 makes the count ∝ the
+grain's cross-section (as reported for Mg, where thickness doesn't depend on grain size),
+a = ½ is Kittel-like. To let the count act, raise `max_lamellae_per_cell` (and give
+`growth_rates` that many entries) and lower `min_lamella_width` and
+`min_distance_among_lamellae`: with the paper's ζ₁ = γ = 0.05 the hard core and the minimum
+width cap a grain at two or three lamellae whatever the count law asks. A grain whose count
+doesn't fit falls back to a single lamella, as in the paper's model.
+
+**Statistic.** The log–log slope of traces per twinned section against the section's
+equivalent diameter (`count_size_slope`). It is positive even at a = 0 (small sections miss
+lamellae), but ordered in a; separating a = 0 from a = ½ takes of the order of 10³ twinned
+grain sections.

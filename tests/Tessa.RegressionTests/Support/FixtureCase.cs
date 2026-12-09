@@ -62,7 +62,7 @@ internal sealed class FixtureCase
         SolverFactory.Build(config.SolverBackend).Solve(new SolverRequest
         {
             Cells = cells,
-            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams),
+            Settings = SolverSettings.For(config),
             Rng = new Xoshiro256StarStar(seed),
             MaxThreads = maxThreads,
         });
