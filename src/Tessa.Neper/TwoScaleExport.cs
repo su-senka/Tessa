@@ -26,6 +26,10 @@ public sealed record TwoScaleLayout(
 // for a two-scale tessellation (grains, each split into lamellar layers along its twinning
 // normal) and runs Neper twice — first the grain tessellation small.tess, then the lamellar
 // 2scale.tess. Files are written in the original format, byte for byte.
+//
+// syntax (NeperSyntax) picks the Neper the files are written for: Legacy (Neper ≤ 6, the
+// original files) or Neper7, which takes the Laguerre weights w = r² in the weight file and
+// "-reg" for "-regularization". The grains' tessellation is the same either way.
 public static class TwoScaleExport
 {
     public const string SmallTess = "small.tess";
@@ -97,16 +101,18 @@ public static class TwoScaleExport
     // cell<i> and lam_wid.
     //
     // consistentSegments (ModelOptions.ConsistentNeperExport): drop a skipped narrow segment
-    // from cell<i> as well, so both files list the same segments. Otherwise the files match
-    // the original code byte for byte.
-    public static void WriteInputs(TwoScaleLayout layout, string directory, bool consistentSegments = false)
+    // from cell<i> as well, so both files list the same segments. Otherwise, with the Legacy
+    // syntax, the files match the original code byte for byte; with Neper7 only the weight
+    // file differs (SeedWeight).
+    public static void WriteInputs(
+        TwoScaleLayout layout, string directory, bool consistentSegments = false, NeperSyntax syntax = NeperSyntax.Legacy)
     {
         Directory.CreateDirectory(directory);
         var cells = layout.Cells;
         string R(double v) => PythonFloat.Repr(v);
 
         Write(directory, "seed", cells.Select(c => $"{R(c.Generator[0])} {R(c.Generator[1])} {R(c.Generator[2])}\n"));
-        Write(directory, "weight", cells.Select(c => $"{R(c.Radius)}\n"));
+        Write(directory, "weight", cells.Select(c => $"{R(SeedWeight(c.Radius, syntax))}\n"));
         Write(directory, "ori2", cells.Select((_, i) => $"{i + 1} file(cell{i + 1},des=euler-bunge:passive)\n"));
         Write(directory, "lam_pos", cells.Select((_, i) => $"{i + 1} start\n"));
         Write(directory, "ori", cells.Select(c => $"{R(c.Orientation[0])} {R(c.Orientation[1])} {R(c.Orientation[2])}\n"));
@@ -158,6 +164,15 @@ public static class TwoScaleExport
         }));
     }
 
+    // The value written to the weight file for a grain of Laguerre radius r: r itself for
+    // Neper ≤ 6 (which squares it), the Laguerre weight w = r² for Neper 7.
+    public static double SeedWeight(double radius, NeperSyntax syntax) =>
+        syntax == NeperSyntax.Neper7 ? radius * radius : radius;
+
+    // The syntax to write for a Neper runner: from its version, Legacy when it is unknown
+    // or Neper is not run.
+    public static NeperSyntax SyntaxFor(INeperRunner? neper) => neper?.Version?.Syntax ?? NeperSyntax.Legacy;
+
     // What WriteInputs gives Neper for one grain: the segments whose widths are written to
     // lam_wid, the number of orientation lines in cell<i>, and the segments left out.
     // The export means layer k to take its width from entry k of lam_wid and its orientation
@@ -194,6 +209,7 @@ public static class TwoScaleExport
 
     // create_first_tessellation(): the grain tessellation, from the grains' generators,
     // Laguerre weights and orientations. Run in the directory holding the input files.
+    // The same for every Neper version: the weight file carries the difference.
     public static IReadOnlyList<string> FirstTessellationArguments(int grains) =>
     [
         "-T", "-n", grains.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -207,12 +223,15 @@ public static class TwoScaleExport
 
     // create_second_tessellation(): splits every grain of small.tess into lamellae of the
     // widths in lam_wid, perpendicular to small_normals, with per-layer orientations.
-    // regularization (ModelOptions.NeperRegularization) adds the original "-regularization 1",
-    // which merges small edges and so can merge or remove thin lamellae.
-    public static IReadOnlyList<string> SecondTessellationArguments(int grains, bool regularization = false) =>
+    // regularization (ModelOptions.NeperRegularization) adds the original "-regularization 1"
+    // ("-reg 1" for Neper 7), which merges small edges and so can merge or remove thin
+    // lamellae. The lamellar widths in lam_wid are lengths, not weights, and small.tess is
+    // read by the Neper that wrote it, so nothing else changes with the version.
+    public static IReadOnlyList<string> SecondTessellationArguments(
+        int grains, bool regularization = false, NeperSyntax syntax = NeperSyntax.Legacy) =>
     [
         "-T",
-        .. regularization ? new[] { "-regularization", "1" } : [],
+        .. regularization ? new[] { syntax == NeperSyntax.Neper7 ? "-reg" : "-regularization", "1" } : [],
         "-n", $"{grains}::from_morpho",
         "-morphooptiini", $"file({SmallTess})",
         "-morpho", "voronoi::lamellar(w=msfile(lam_wid),v=msfile(small_normals),pos=msfile(lam_pos))",
@@ -222,16 +241,17 @@ public static class TwoScaleExport
     ];
 
     // Runs both Neper passes in `directory` and checks the outputs. Returns the paths of
-    // small.tess and 2scale.tess.
+    // small.tess and 2scale.tess. The inputs must have been written with SyntaxFor(neper).
     public static (string SmallTess, string TwoScaleTess) RunNeper(
         INeperRunner neper, TwoScaleLayout layout, string directory, bool regularization = false)
     {
         int grains = layout.Cells.Count;
+        var syntax = SyntaxFor(neper);
         neper.Run(FirstTessellationArguments(grains), directory);
         var small = Path.Combine(directory, SmallTess);
         TessellationIo.AssertValid(small, minCells: grains);
 
-        neper.Run(SecondTessellationArguments(grains, regularization), directory);
+        neper.Run(SecondTessellationArguments(grains, regularization, syntax), directory);
         var twoScale = Path.Combine(directory, TwoScaleTess);
         TessellationIo.AssertValid(twoScale, minCells: grains);
         return (small, twoScale);

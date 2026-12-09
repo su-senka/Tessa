@@ -276,6 +276,26 @@ cube's faces:
 | `count_size_slope` | Least-squares slope of ln(traces) on ln(equivalent diameter) over twinned sections. Non-zero even when the 3D count doesn't depend on grain size (small sections miss lamellae), but ordered in the count exponent. | count law |
 | `two_family_share` | Share of twinned sections with traces of two twin families (`families` per grain section). | second family |
 
+The same command reports which section polygons touch (exact: where each plane crosses a face
+of the nested geometry). Cells are 0-based grain indices (`cid − 1`), as in the other section
+tables; sub-cells are 1-based, as in `subcells.csv`.
+
+- `<prefix>-sections-boundaries.csv`: one row per pair of touching section polygons: the two
+  grains and sub-cells, `kind` (`grain-grain`, `grain-lamella` and `lamella-lamella` across a
+  grain boundary; `twin` between a lamella and its grain's matrix), the shared `length` (units of
+  the cube's edge), the cubic disorientation across it (degrees; a lamella has its twin
+  orientation), for `lamella-lamella` the angle between the two twin traces in the plane
+  (`trace_angle_deg`, 0–90°), and whether the segment reaches the cube's faces.
+- `<prefix>-sections-traces.csv`: per plane, the twin traces (lamella sections), how many meet
+  a lamella of another grain across a boundary (`meeting`) and how many meet one aligned
+  (`meeting_aligned`: trace angle below `--align-cutoff`, default 10°), the number of such
+  contacts, and the chains of aligned contacts (count, mean and longest length in traces; an
+  isolated trace is a chain of 1). Shared segments shorter than `--min-segment` (default 0.001)
+  don't count as meeting.
+- `<prefix>-sections-chains.csv`: one row per chain of twin traces connected across grain
+  boundaries, by any contact (`aligned` False) and by aligned contacts only (True): its length
+  in traces, distinct grains, total area and whether it touches the cube's faces.
+
 It is a validator for the mismatch measure, not the paper's TSED. It has no plasticity, no
 load and periodic instead of the FEM boundary conditions. Its values are therefore much larger
 than an elastoplastic FEM's and only comparable between runs.

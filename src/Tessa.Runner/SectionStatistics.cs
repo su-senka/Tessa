@@ -1,3 +1,4 @@
+using Tessa.Crystallography;
 using Tessa.Geometry;
 
 namespace Tessa.Runner;
@@ -16,7 +17,7 @@ namespace Tessa.Runner;
 //     1 / sin of their inclination, so the ratios of the gaps are those in 3D);
 //   * the number of traces per twinned section against its size (count law);
 //   * the share of twinned sections with traces of two twin families.
-public static class SectionStatistics
+public static partial class SectionStatistics
 {
     private const double OnWall = 1e-9;
 
@@ -55,7 +56,15 @@ public static class SectionStatistics
     }
 
     public sealed record Result(IReadOnlyList<SectionPlane> Planes, IReadOnlyList<GrainSection> Grains,
-        IReadOnlyList<LamellaSection> Lamellae);
+        IReadOnlyList<LamellaSection> Lamellae)
+    {
+        // Section adjacency (SectionStatistics.Adjacency.cs): the boundary segments between
+        // touching section polygons, per plane the twin-trace summary, and the chains of twin
+        // traces connected across grain boundaries.
+        public IReadOnlyList<SectionBoundary> Boundaries { get; init; } = [];
+        public IReadOnlyList<TraceSummary> Traces { get; init; } = [];
+        public IReadOnlyList<TraceChain> Chains { get; init; } = [];
+    }
 
     // Per run, over the grain sections that don't touch the cube's faces:
     //   TracesEndingInside      share of traces with an end inside their grain section
@@ -68,11 +77,8 @@ public static class SectionStatistics
         double TracesPerTwinnedSection, double TracesEndingInside, double SectionsWithInternalEnd,
         double MedianGapCv, int SectionsWithGapCv, double CountSizeSlope, double TwoFamilyShare);
 
-    public static Result Compute(string runDirectory, int planes, int seed)
-    {
-        var geometry = Pipeline.LoadGeometryAndTwinning(runDirectory).Geometry.Geometry;
-        return Compute(geometry, RandomPlanes(planes, seed));
-    }
+    public static Result Compute(string runDirectory, int planes, int seed) =>
+        Compute(runDirectory, planes, seed, new AdjacencyOptions());
 
     public static IReadOnlyList<SectionPlane> RandomPlanes(int count, int seed)
     {
@@ -89,7 +95,13 @@ public static class SectionStatistics
         return result;
     }
 
-    public static Result Compute(NestedGeometry geometry, IReadOnlyList<SectionPlane> planes)
+    public static Result Compute(NestedGeometry geometry, IReadOnlyList<SectionPlane> planes) =>
+        Compute(geometry, planes, null, new AdjacencyOptions());
+
+    // With each sub-cell's orientation (passive Bunge matrix, sample → crystal) for the
+    // disorientations across section boundaries (NaN without).
+    public static Result Compute(NestedGeometry geometry, IReadOnlyList<SectionPlane> planes,
+        Func<int, double[,]>? subCellOrientation, AdjacencyOptions options)
     {
         var tessellation = new Tessellation(
             geometry.Vertices,
@@ -98,11 +110,13 @@ public static class SectionStatistics
             null, null, null);
         var grains = new List<GrainSection>();
         var lamellae = new List<LamellaSection>();
+        var adjacency = new AdjacencyAccumulator(geometry, subCellOrientation, options);
         for (int p = 0; p < planes.Count; p++)
         {
             var plane = planes[p];
             var byGrain = new Dictionary<int, List<(SubCell Sub, Vec3[] Points)>>();
-            foreach (var polygon in PlaneSection.Cut(tessellation, plane))
+            var sections = PlaneSection.Cut(tessellation, plane);
+            foreach (var polygon in sections)
             {
                 var sub = geometry.SubCells[polygon.Cell];
                 int cell = geometry.Grains[sub.Grain].Cell;
@@ -114,8 +128,14 @@ public static class SectionStatistics
                 var grain = SectionOfGrain(geometry, plane, p, cell, pieces, lamellae);
                 grains.Add(grain);
             }
+            adjacency.Add(p, plane, sections);
         }
-        return new Result(planes, grains, lamellae);
+        return new Result(planes, grains, lamellae)
+        {
+            Boundaries = adjacency.Boundaries,
+            Traces = adjacency.Traces,
+            Chains = adjacency.Chains,
+        };
     }
 
     // One grain's section: its pieces in the plane, with the lamella sections added to `lamellae`.

@@ -130,8 +130,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         var neper = _store.Current.NeperPath is { Length: > 0 } p
             ? (File.Exists(p) ? p : null)
             : NeperExecutable.Discover();
-        Checks.Add(neper is not null
-            ? new ToolCheck("Neper", true, neper)
-            : new ToolCheck("Neper", false, L.T("Not found. Install Neper or choose its executable below; without it, runs write Neper's input files only.")));
+        Checks.Add(neper is null
+            ? new ToolCheck("Neper", false, L.T("Not found. Install Neper or choose its executable below; without it, runs write Neper's input files only."))
+            : NeperVersion.Detect(neper) switch
+            {
+                // Neper 7 reads seed weights as w = r² (TwoScaleExport.SeedWeight).
+                { IsAtLeast7: true } v => new ToolCheck("Neper", true, L.F("{0} · version {1}, Neper 7 inputs (weights w = r²)", neper, v.Text)),
+                { } v => new ToolCheck("Neper", true, L.F("{0} · version {1}, inputs for Neper 6 and older", neper, v.Text)),
+                null => new ToolCheck("Neper", true, L.F("{0} · version unknown; inputs are written for Neper 6 and older", neper)),
+            });
     }
 }

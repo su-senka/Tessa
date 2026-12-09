@@ -268,7 +268,11 @@
   "Target fraction": "Cílový podíl",
   "Fraction in cube": "Podíl v krychli",
   "Area": "Plocha",
-  "Weight": "Váha",
+  "Laguerre weight": "Laguerrova váha",
+  "Format": "Formát",
+  "radius √w = {0}": "poloměr √w = {0}",
+  "Seed weights stored as w (Neper 7)": "Váhy semínek uložené jako w (Neper 7)",
+  "Seed weights stored as radii √w (Neper 6 or older)": "Váhy semínek uložené jako poloměry √w (Neper 6 a starší)",
   "Euler (Bunge)": "Euler (Bunge)",
   "Scale ids": "Čísla na škálách",
   "This run has no exact geometry (runs made before Tessa computed it). Build it from the run's configuration and results.": "Tento běh nemá přesnou geometrii (vznikl dříve, než ji Tessa počítala). Sestavte ji z konfigurace a výsledků běhu.",
@@ -289,6 +293,9 @@
   "Choose the Neper executable": "Vyberte spustitelný soubor Neperu",
   "voro++ library": "Knihovna voro++",
   "libtessa_voro, ABI version {0}": "libtessa_voro, verze ABI {0}",
+  "{0} · version {1}, Neper 7 inputs (weights w = r²)": "{0} · verze {1}, vstupy pro Neper 7 (váhy w = r²)",
+  "{0} · version {1}, inputs for Neper 6 and older": "{0} · verze {1}, vstupy pro Neper 6 a starší",
+  "{0} · version unknown; inputs are written for Neper 6 and older": "{0} · verze neznámá; vstupy se zapisují pro Neper 6 a starší",
   "Not found. Install Neper or choose its executable below; without it, runs write Neper's input files only.": "Nenalezen. Nainstalujte Neper nebo níže vyberte jeho spustitelný soubor; bez něj běhy zapisují jen vstupní soubory pro Neper.",
   "{0}: done (click to open)": "{0}: hotovo (kliknutím otevřete)",
   "{0}: running": "{0}: běží",
@@ -729,5 +736,9 @@
   "Lamellae continuing into neighbours": "Lamely pokračující do sousedů",
   "Probability that a lamella continues across a grain boundary into the neighbour (whose nearest lamella moves to meet it). 0: grains place lamellae independently (reference).": "Pravděpodobnost, že lamela pokračuje přes hranici zrna do souseda (jehož nejbližší lamela se posune, aby na ni navázala). 0: zrna rozmisťují lamely nezávisle (referenční model).",
   "Largest disorientation for continuing (°)": "Největší dezorientace pro pokračování (°)",
-  "Lamellae continue only across boundaries with a smaller disorientation.": "Lamely pokračují jen přes hranice s menší dezorientací."
+  "Lamellae continue only across boundaries with a smaller disorientation.": "Lamely pokračují jen přes hranice s menší dezorientací.",
+  "Export EBSD Map…": "Exportovat mapu EBSD…",
+  "Export EBSD Map": "Exportovat mapu EBSD",
+  "The section as an EBSD map (.ang or .ctf, square grid, step {0} of the cube) with its ground truth (-truth.csv)": "Řez jako mapa EBSD (.ang nebo .ctf, čtvercová síť, krok {0} hrany krychle) se skutečnými hodnotami (-truth.csv)",
+  "The EBSD map can't be written: {0}": "Mapu EBSD nelze zapsat: {0}"
 }
