@@ -359,6 +359,7 @@ public static class ConfigLoader
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "twin_variant_order", "placement_rules",
                 "random_streams", "consistent_neper_export", "neper_regularization", "mismatch_search_sweeps", "mismatch_fluctuation_scale",
                 "mismatch_cube_faces", "neighbour_coupling", "neighbour_coupling_strength", "neighbour_coupling_sweeps",
+                "lamella_width_exponent",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -460,6 +461,14 @@ public static class ConfigLoader
                 else
                     errors.Add("model.neighbour_coupling_strength: expected a number");
             }
+            double widthExponent = ModelOptions.Default.LamellaWidthExponent;
+            if (el.TryGetProperty("lamella_width_exponent", out var exponentEl))
+            {
+                if (exponentEl.ValueKind == JsonValueKind.Number && exponentEl.TryGetDouble(out var a) && a > 0 && a <= 2)
+                    widthExponent = a;
+                else
+                    errors.Add("model.lamella_width_exponent: expected a number in (0, 2]");
+            }
             int couplingSweeps = ModelOptions.Default.NeighbourCouplingSweeps;
             if (el.TryGetProperty("neighbour_coupling_sweeps", out var couplingSweepsEl))
             {
@@ -476,6 +485,7 @@ public static class ConfigLoader
                 NeighbourCoupling = coupling,
                 NeighbourCouplingStrength = strength,
                 NeighbourCouplingSweeps = couplingSweeps,
+                LamellaWidthExponent = widthExponent,
                 MismatchSearchSweeps = sweeps,
                 MismatchCubeFaces = cubeFaces,
                 MismatchFluctuationScale = fluctuationScale,

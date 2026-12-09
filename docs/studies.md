@@ -242,6 +242,27 @@ own lamellae (`termination_share`) and where they meet a neighbour's (`meeting_s
 eigenstrain mismatch on its faces, and the area-weighted mean and the largest disorientation to
 its neighbours (degrees).
 
+With `--blocks k` (the grid a multiple of k), `<prefix>-tsed-lin-blocks.csv` has the mean energy
+density and lamella share of each of the k³ equal sub-cubes, and how many of its indices lie on
+the cube's faces (`boundary`: 0 interior … 3 corner) — a stationarity check.
+
+`--rotated` uses the Green operator of Willot's rotated finite-difference scheme instead of
+Moulinec–Suquet's. On Tessa's runs with laminate voxels it converges at about second order
+(64³ within about 1 % of the extrapolated limit, against 3–4 % without); for a single inclined
+layer that laminate voxels already resolve exactly it is less accurate (first order). Off by
+default.
+
+`tessa plot boundaries --contacts` also writes `<prefix>-boundary-contacts.csv`: one row per
+pair of touching grains with the face area, each side's lamella coverage, the area covered on
+both sides, the trace angle and the pair's disorientation (degrees).
+
+`tessa plot sections --run <run>... [--planes n] [--seed s]` cuts each run's exact nested
+geometry with n random planes (uniform direction through a uniform point of [¼, ¾]³, the same
+planes for every run) and writes what an EBSD map would show: `<prefix>-sections-grains.csv`
+(per grain section: area, equivalent circle diameter, twinned area fraction, lamellae, whether
+it touches the cube's faces) and `<prefix>-sections-lamellae.csv` (per lamella section: area,
+apparent thickness across its trace, true thickness, inclination to the plane).
+
 It is a validator for the mismatch measure, not the paper's TSED. It has no plasticity, no
 load and periodic instead of the FEM boundary conditions. Its values are therefore much larger
 than an elastoplastic FEM's and only comparable between runs.

@@ -23,6 +23,15 @@ public static class SpectralSolver
     {
         public double Tolerance { get; init; } = 1e-6;
         public int MaxIterations { get; init; } = 500;
+
+        // Rotated: the Green operator of Willot's rotated finite-difference scheme (2015). Its
+        // modified wave vector is k_j ∝ tan(πξ_j/n) Π_m (1 + e^{2iπξ_m/n}); the common complex
+        // factor cancels in Γ, so Γ is the continuous operator at the direction of
+        // (tan(πξ₁/n), tan(πξ₂/n), tan(πξ₃/n)). Fewer Gibbs oscillations at staircase
+        // interfaces (on Tessa's runs with laminate voxels: ~second-order grid convergence vs
+        // ~first); but a first-order dispersion error where the interfaces are already resolved
+        // exactly (an inclined layer of laminate voxels). False (default): Moulinec–Suquet.
+        public bool Rotated { get; init; }
     }
 
     public sealed record Result(
@@ -73,7 +82,7 @@ public static class SpectralSolver
             iteration++;
             var meanStress = Stress(strain, phase, phases, spectrum);
             for (int a = 0; a < 6; a++) fft.Forward(spectrum[a]);
-            Green(spectrum, n, shear0, c0);
+            Green(spectrum, n, shear0, c0, options.Rotated);
             for (int a = 0; a < 6; a++) fft.Inverse(spectrum[a]);
 
             // Mean strain correction for zero mean stress: −S⁰ ⟨σ⟩.
@@ -150,9 +159,16 @@ public static class SpectralSolver
 
     // Replaces σ̂(ξ) by Γ⁰(ξ) σ̂(ξ): with unit ξ = m, v = σ m and s = m·σm,
     // (Γ⁰σ)_kh = (m_h v_k + m_k v_h) / (2μ₀) − c₀ s m_k m_h. Zero at ξ = 0 and at Nyquist.
-    private static void Green(Complex[][] spectrum, int n, double shear0, double c0)
+    private static void Green(Complex[][] spectrum, int n, double shear0, double c0, bool rotated)
     {
         int half = n / 2;
+        // Components of the direction per frequency index: ξ, or tan(πξ/n) for the rotated scheme.
+        var w = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            int f = i <= half ? i : i - n;
+            w[i] = rotated ? Math.Tan(Math.PI * f / n) : f;
+        }
         Parallel.For(0, n, i =>
         {
             var sigma = new Complex[3, 3];
@@ -169,8 +185,8 @@ public static class SpectralSolver
                         for (int a = 0; a < 6; a++) spectrum[a][v] = Complex.Zero;
                         continue;
                     }
-                    double norm = Math.Sqrt((double)fi * fi + (double)fj * fj + (double)fk * fk);
-                    double m0 = fi / norm, m1 = fj / norm, m2 = fk / norm;
+                    double norm = Math.Sqrt(w[i] * w[i] + w[j] * w[j] + w[k] * w[k]);
+                    double m0 = w[i] / norm, m1 = w[j] / norm, m2 = w[k] / norm;
                     for (int a = 0; a < 6; a++)
                     {
                         var (p, q) = Mandel.Pairs[a];

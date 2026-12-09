@@ -53,6 +53,20 @@ public sealed class LinearTsedTests : IDisposable
         }
     }
 
+    // Sub-cube means average to the run's energy and lamella fraction.
+    [Fact]
+    public void BlocksAverageToTheRun()
+    {
+        var result = LinearTsed.Compute(Run(), new LinearTsed.Options { Grid = 16, LaminateVoxels = true, KeepFields = true });
+        var blocks = LinearTsed.Blocks(result, 4);
+        Assert.Equal(64, blocks.Count);
+        Assert.Equal(result.Total, blocks.Average(b => b.Energy), result.Total * 1e-9);
+        Assert.Equal(result.LamellaFraction, blocks.Average(b => b.LamellaShare), 1e-9);
+        Assert.Equal(8, blocks.Count(b => b.Boundary == 0));
+        Assert.Equal(8, blocks.Count(b => b.Boundary == 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LinearTsed.Blocks(result, 3));
+    }
+
     // Laminate voxels: mixed voxels exist, and the energy differs from voxels by their centre
     // by less than the grid error of the latter (both converge to the same limit).
     [Fact]
