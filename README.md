@@ -130,6 +130,13 @@ Each run creates a workspace under `target_path`:
 - `runs_subdir` (default): `target_path/runs/<run_id>/`
 - `target_subdir`: `target_path/<run_id>/`
 
+## Python
+
+`python/tessa_io` is a small package (numpy and pandas only) that loads a run's outputs —
+`results.json`, `fraction_check.csv`, `subcells.csv`, the ground truth of virtual EBSD maps —
+into pandas DataFrames, with the tables documented in its
+[README](python/tessa_io/README.md).
+
 ## Reproducibility
 
 The same config and seed give bit-identical results on the same platform. Across operating
