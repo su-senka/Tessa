@@ -311,19 +311,10 @@ public static class StudyRunner
         return ConfigLoader.LoadFromJson(json, d.BaseDirectory, inputsMustExist: inputsMustExist);
     }
 
-    // Config keys are top level, or model.<option>.
-    internal static void Set(JsonObject config, string key, JsonNode value)
-    {
-        if (key.StartsWith("model.", StringComparison.Ordinal))
-        {
-            if (config["model"] is not JsonObject model) config["model"] = model = new JsonObject();
-            model[key["model.".Length..]] = value;
-        }
-        else config[key] = value;
-    }
+    // Config keys are top level, model.<option> or model.lamellae.<option>.
+    internal static void Set(JsonObject config, string key, JsonNode value) => ConfigPath.Set(config, key, value);
 
-    internal static JsonNode? Get(JsonNode config, string key) =>
-        key.StartsWith("model.", StringComparison.Ordinal) ? config["model"]?[key["model.".Length..]] : config[key];
+    internal static JsonNode? Get(JsonNode config, string key) => ConfigPath.Get(config, key);
 
     private static void WriteManifest(StudyPlan plan,
         ConcurrentDictionary<string, (StudyRunState State, string? Error, double? Seconds)> states,

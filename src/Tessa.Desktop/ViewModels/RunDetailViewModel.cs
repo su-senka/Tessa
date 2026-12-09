@@ -151,6 +151,30 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         _ => value,
     };
 
+    // A lamella model option (model.lamellae.<key>) as the config editor labels it.
+    private static string LamellaOptionLabel(string key) => key switch
+    {
+        "spacing" => L.T("Spacing of parallel lamellae"),
+        "spacing_jitter" => L.T("Spacing jitter"),
+        "cluster_count" => L.T("Packets per grain"),
+        "cluster_spread" => L.T("Packet spread"),
+        "count_law" => L.T("Lamellae per grain"),
+        "count_mean" => L.T("Mean count of a median grain"),
+        "count_size_exponent" => L.T("Count exponent a"),
+        "band_count" => L.T("Twins per band"),
+        "band_gap_ratio" => L.T("Gap in a band"),
+        "nucleation" => L.T("Nucleation sites"),
+        "termination_share" => L.T("Lamellae ending inside the grain"),
+        "termination_min_length" => L.T("Shortest ending lamella"),
+        "termination_max_length" => L.T("Longest ending lamella"),
+        "termination_compensation" => L.T("Twinned volume of ending lamellae"),
+        "second_family_probability" => L.T("Grains with a second twin family"),
+        "second_family_share" => L.T("Second family's share"),
+        "continuation_probability" => L.T("Lamellae continuing into neighbours"),
+        "continuation_max_disorientation" => L.T("Largest disorientation for continuing (°)"),
+        _ => key,
+    };
+
     public string SeedLabel => Manifest?["seed"] is { } seed
         ? L.F("Seed {0}", seed.GetValue<int>()) + (Manifest["seed_was_random"]?.GetValue<bool>() == true ? L.T(" (random)") : "")
         : "";
@@ -302,6 +326,17 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         }
         if (model["lamella_width_exponent"]?.GetValue<double>() is double alpha && alpha != 1)
             Option(new InfoRow(L.T("Width exponent α"), Num(alpha)), false);
+        // The lamella model group: every option that differs from the paper's model. Runs made
+        // before the group have no "lamellae" entry: they used the paper's model.
+        if (model["lamellae"] is JsonObject lamellae)
+        {
+            var defaults = Tessa.Config.LamellaOptionsJson.ToJson(Tessa.Config.LamellaOptions.Default);
+            foreach (var (key, value) in lamellae)
+            {
+                if (value is null || JsonNode.DeepEquals(value, defaults[key])) continue;
+                Option(new InfoRow(LamellaOptionLabel(key), value.ToJsonString().Trim('"')), false);
+            }
+        }
         // Runs made before the option have no mismatch_search_sweeps entry: the search was off.
         if (model["mismatch_search_sweeps"]?.GetValue<int>() is int sweeps and > 0)
         {

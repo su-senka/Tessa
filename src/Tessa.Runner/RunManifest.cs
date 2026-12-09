@@ -46,6 +46,10 @@ internal sealed class RunManifest
     // NeighbourCoupling.Result, written as "neighbour_coupling" when the coupled model ran.
     public JsonObject? NeighbourCoupling { get; set; }
 
+    // What the lamella model steps after the solver did (Pipeline.ApplyLamellaModel), written
+    // as "lamella_model" when any ran.
+    public JsonObject? LamellaModel { get; set; }
+
     public void RecordStage(PipelineStage stage, TimeSpan elapsed) => _stages.Add((stage, elapsed));
 
     public string Write(
@@ -107,6 +111,8 @@ internal sealed class RunManifest
             json["mismatch_search"] = MismatchSearch;
         if (NeighbourCoupling is not null)
             json["neighbour_coupling"] = NeighbourCoupling;
+        if (LamellaModel is not null)
+            json["lamella_model"] = LamellaModel;
 
         return Filesystem.WriteText(
             Path.Combine(Workspace.WorkspaceDir, "run.json"),

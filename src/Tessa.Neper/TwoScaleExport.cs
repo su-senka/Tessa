@@ -9,7 +9,11 @@ namespace Tessa.Neper;
 public sealed record Segment(double Length, bool IsLamella);
 
 // A segment with its ends along the grain's twinning normal (see SegmentBoundsInSubinterval).
-public sealed record SegmentBounds(double Lower, double Upper, bool IsLamella);
+// Lamella: the index of the segment's lamella in its cell's list (-1 for a gap).
+public sealed record SegmentBounds(double Lower, double Upper, bool IsLamella)
+{
+    public int Lamella { get; init; } = -1;
+}
 
 // The grains that intersect the unit cube, with their lamellar segments along the twinning
 // normal — the input of the two-scale Neper tessellation. CellIndices are the grains'
@@ -87,7 +91,7 @@ public static class TwoScaleExport
         {
             double lower = Math.Max(boundaries[i], c), upper = Math.Min(boundaries[i + 1], d);
             if (upper - lower > 0)
-                segments.Add(new SegmentBounds(lower, upper, isLamella[i]));
+                segments.Add(new SegmentBounds(lower, upper, isLamella[i]) { Lamella = isLamella[i] ? (i - 1) / 2 : -1 });
         }
         return segments;
     }

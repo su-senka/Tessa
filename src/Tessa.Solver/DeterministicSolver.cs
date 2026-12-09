@@ -88,8 +88,31 @@ internal static class DeterministicHelpers
         return result + 1;
     }
 
-    // Mirrors place_lamellar_centers().
-    internal static List<double> PlaceLamellarCenters(Cell cell, int m, int maxAttempts, Xoshiro256StarStar rng)
+    // LamellaOptions.CountLaw SizePower: 1 + a Poisson count with mean
+    // mean · (L / medianLength)^exponent − 1 (at least 0), truncated at maxLamellae − 1.
+    internal static int SizePowerCount(Cell cell, int maxLamellae, double mean, double exponent, double medianLength,
+        Xoshiro256StarStar rng)
+    {
+        if (maxLamellae == 1) return 1;
+        double size = Math.Abs(cell.B - cell.A) / medianLength;
+        double extra = Math.Max(0, mean * Math.Pow(size, exponent) - 1);
+        return 1 + TruncatedPoisson(extra, maxLamellae - 1, rng);
+    }
+
+    // The median Feret length |B − A| of the inner cells (all cells if none is inner).
+    internal static double MedianInnerLength(IReadOnlyList<Cell> cells)
+    {
+        var lengths = cells.Where(c => c.IsInner).Select(c => Math.Abs(c.B - c.A)).ToList();
+        if (lengths.Count == 0) lengths = cells.Select(c => Math.Abs(c.B - c.A)).ToList();
+        lengths.Sort();
+        int n = lengths.Count;
+        return n == 0 ? 1 : n % 2 == 1 ? lengths[n / 2] : (lengths[n / 2 - 1] + lengths[n / 2]) / 2;
+    }
+
+    // Mirrors place_lamellar_centers(). `options` chooses the spacing process
+    // (LamellaOptions.Spacing); the reference is random sequential adsorption.
+    internal static List<double> PlaceLamellarCenters(
+        Cell cell, int m, int maxAttempts, Xoshiro256StarStar rng, LamellaOptions? options = null)
     {
         double lo = cell.A + cell.MinDistanceFromEndpoints + cell.MinLamellaWidth;
         double hi = cell.B - cell.MinDistanceFromEndpoints - cell.MinLamellaWidth;
@@ -101,10 +124,22 @@ internal static class DeterministicHelpers
         if (availableSpace < minRequired)
             return [];
 
+        switch (options?.Spacing ?? LamellaSpacing.Rsa)
+        {
+            case LamellaSpacing.Regular:
+                return Spacing.Regular(m, lo, hi, minGap, options!.SpacingJitter, maxAttempts, rng);
+            case LamellaSpacing.Clustered:
+                return Spacing.Clustered(m, lo, hi, minGap, options!.ClusterCount, options.ClusterSpread * intervalLength,
+                    maxAttempts, rng, cell.NucleationCdf is null ? null : r => Math.Clamp(cell.SampleNucleationSite(r.NextDouble()), lo, hi));
+        }
+
         var points = new List<double>();
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
-            double candidate = lo + rng.NextDouble() * (hi - lo);
+            // Nucleation sites (LamellaOptions.Nucleation): a candidate outside the usable
+            // interval is a failed attempt.
+            double candidate = cell.NucleationCdf is null ? lo + rng.NextDouble() * (hi - lo) : cell.SampleNucleationSite(rng.NextDouble());
+            if (candidate < lo || candidate > hi) continue;
             if (IsFarFromAll(points, candidate, minGap))
                 points.Add(candidate);
             if (points.Count == m) break;
@@ -121,7 +156,7 @@ internal static class DeterministicHelpers
     }
 
     // points.All(p => |candidate − p| > minGap), without allocating per draw.
-    private static bool IsFarFromAll(List<double> points, double candidate, double minGap)
+    internal static bool IsFarFromAll(List<double> points, double candidate, double minGap)
     {
         foreach (double p in points)
             if (!(Math.Abs(candidate - p) > minGap)) return false;
@@ -192,7 +227,9 @@ internal static class DeterministicHelpers
         double maxFeret,
         double solutionTolerance,
         bool fixedNumPoints = false,
-        PlacementRules rules = PlacementRules.Tessa)
+        PlacementRules rules = PlacementRules.Tessa,
+        LamellaOptions? options = null,
+        Func<Cell, Xoshiro256StarStar, int>? countLaw = null)
     {
         double targetVolume = cell.Volume * cell.VolumeFraction;
         int pointAttempts = rules == PlacementRules.Tessa
@@ -200,14 +237,15 @@ internal static class DeterministicHelpers
             : SolverConstants.Lamella22MaxAttemptsToPlacePoints;
         var best = new Candidate([], 0.0, double.PositiveInfinity);
 
-        int m = fixedNumPoints ? PoissonStrategy(cell, maxLamellae, maxFeret, rng) : 0;
+        int Count() => countLaw is null ? PoissonStrategy(cell, maxLamellae, maxFeret, rng) : countLaw(cell, rng);
+        int m = fixedNumPoints ? Count() : 0;
 
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
             if (!fixedNumPoints)
-                m = PoissonStrategy(cell, maxLamellae, maxFeret, rng);
+                m = Count();
 
-            if (TryPlacement(cell, m, pointAttempts, targetVolume, rules, rng) is not { } candidate)
+            if (TryPlacement(cell, m, pointAttempts, targetVolume, rules, rng, options) is not { } candidate)
                 continue;
             if (candidate.Error < best.Error)
                 best = candidate;
@@ -221,7 +259,7 @@ internal static class DeterministicHelpers
         // Fallback: try a single lamella.
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
-            if (TryPlacement(cell, 1, pointAttempts, targetVolume, rules, rng) is not { } candidate)
+            if (TryPlacement(cell, 1, pointAttempts, targetVolume, rules, rng, options) is not { } candidate)
                 continue;
             if (candidate.Error < best.Error)
                 best = candidate;
@@ -241,9 +279,10 @@ internal static class DeterministicHelpers
     // its growth rate) whose total volume is closest to the target. Null when the centres
     // don't fit or the target volume is outside the reachable range.
     private static Candidate? TryPlacement(
-        Cell cell, int m, int pointAttempts, double targetVolume, PlacementRules rules, Xoshiro256StarStar rng)
+        Cell cell, int m, int pointAttempts, double targetVolume, PlacementRules rules, Xoshiro256StarStar rng,
+        LamellaOptions? options)
     {
-        var points = PlaceLamellarCenters(cell, m, pointAttempts, rng);
+        var points = PlaceLamellarCenters(cell, m, pointAttempts, rng, options);
         if (points.Count == 0) return null;
 
         double minWidth = cell.MinLamellaWidth;
@@ -317,7 +356,15 @@ public sealed class DeterministicSolver : Solver
         int maxAttempts = settings.PlacementRules == PlacementRules.Tessa
             ? settings.MaxLamellaePerCell * 100
             : SolverConstants.Lamella22MaxIteration;
-        return (cell, rng) => !Twins(cell)
+        var o = settings.LamellaModel;
+        Func<Cell, Xoshiro256StarStar, int>? countLaw = null;
+        if (o.CountLaw == LamellaCountLaw.SizePower)
+        {
+            double median = DeterministicHelpers.MedianInnerLength(cells);
+            countLaw = (cell, rng) => DeterministicHelpers.SizePowerCount(
+                cell, settings.MaxLamellaePerCell, o.CountMean, o.CountSizeExponent, median, rng);
+        }
+        return Bands.Wrap(o, (cell, rng) => !Twins(cell)
             ? []
             : DeterministicHelpers.Grow(
                 cell,
@@ -327,7 +374,9 @@ public sealed class DeterministicSolver : Solver
                 maxFeret: maxFeret,
                 solutionTolerance: 0.05,
                 fixedNumPoints: true,
-                rules: settings.PlacementRules);
+                rules: settings.PlacementRules,
+                options: settings.Lamellae,
+                countLaw: countLaw));
     }
 
     public override SolverResult Solve(SolverRequest request)

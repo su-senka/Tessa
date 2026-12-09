@@ -359,7 +359,7 @@ public static class ConfigLoader
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "twin_variant_order", "placement_rules",
                 "random_streams", "consistent_neper_export", "neper_regularization", "mismatch_search_sweeps", "mismatch_fluctuation_scale",
                 "mismatch_cube_faces", "neighbour_coupling", "neighbour_coupling_strength", "neighbour_coupling_sweeps",
-                "lamella_width_exponent",
+                "lamella_width_exponent", "lamellae",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -479,6 +479,9 @@ public static class ConfigLoader
             }
             if (coupling != NeighbourCouplingKind.None && sweeps > 0)
                 errors.Add("model.neighbour_coupling: can't be combined with mismatch_search_sweeps > 0");
+            var lamellae = el.TryGetProperty("lamellae", out var lamellaeEl)
+                ? LamellaOptionsJson.Parse(lamellaeEl, errors)
+                : LamellaOptions.Default;
 
             return new ModelOptions
             {
@@ -486,6 +489,7 @@ public static class ConfigLoader
                 NeighbourCouplingStrength = strength,
                 NeighbourCouplingSweeps = couplingSweeps,
                 LamellaWidthExponent = widthExponent,
+                Lamellae = lamellae,
                 MismatchSearchSweeps = sweeps,
                 MismatchCubeFaces = cubeFaces,
                 MismatchFluctuationScale = fluctuationScale,
@@ -585,6 +589,7 @@ public static class ConfigLoader
             DeprecationNotices = deprecationNotices,
         };
 
+        errors.AddRange(LamellaOptionsJson.Conflicts(config));
         if (errors.Count > 0)
             throw new ConfigValidationException(errors);
 

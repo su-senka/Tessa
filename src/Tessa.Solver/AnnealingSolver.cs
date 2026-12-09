@@ -178,7 +178,7 @@ public sealed class AnnealingSolver : Solver
     public override string Backend => "annealing";
 
     public override Func<Cell, Xoshiro256StarStar, List<Lamella>> Placement(IReadOnlyList<Cell> cells, SolverSettings settings) =>
-        (cell, rng) => !Twins(cell)
+        Bands.Wrap(settings.LamellaModel, (cell, rng) => !Twins(cell)
             ? []
             : AnnealingHelpers.SaveLamellae(cell, AnnealingHelpers.SimulatedAnnealing(
                 cell,
@@ -189,7 +189,7 @@ public sealed class AnnealingSolver : Solver
                 d: SolverConstants.SaCenterPerturbation,
                 l: SolverConstants.SaWidthPerturbation,
                 t0: SolverConstants.SaInitialTemperature,
-                alpha: SolverConstants.SaCoolingAlpha));
+                alpha: SolverConstants.SaCoolingAlpha)));
 
     public override SolverResult Solve(SolverRequest request)
     {

@@ -263,6 +263,19 @@ planes for every run) and writes what an EBSD map would show: `<prefix>-sections
 it touches the cube's faces) and `<prefix>-sections-lamellae.csv` (per lamella section: area,
 apparent thickness across its trace, true thickness, inclination to the plane).
 
+Both also carry the trace statistics that tell the lamella model options apart
+([model-options.md](model-options.md#lamella-model-options-modellamellae)), and
+`<prefix>-sections-summary.csv` sums them up per run over the grain sections away from the
+cube's faces:
+
+| Column | Meaning | Separates |
+| --- | --- | --- |
+| `traces_ending_inside` | Share of traces with an end inside their grain section: not on the section's boundary and not on a trace of another twin family (those are `ends_at_twin` in the grain rows). Slabs always cross a convex section, so the paper's model gives exactly 0. | terminations |
+| `sections_with_internal_end` | Share of twinned sections with such an end. | terminations |
+| `median_gap_cv` (`sections_with_gap_cv`) | Median over sections with three or more parallel traces of the coefficient of variation of the gaps between neighbouring trace centres (`gap_cv` per grain section). All traces of one family are stretched by the same 1 / sin of their inclination, so the ratios of the gaps are those in 3D. | spacing, bands |
+| `count_size_slope` | Least-squares slope of ln(traces) on ln(equivalent diameter) over twinned sections. Non-zero even when the 3D count doesn't depend on grain size (small sections miss lamellae), but ordered in the count exponent. | count law |
+| `two_family_share` | Share of twinned sections with traces of two twin families (`families` per grain section). | second family |
+
 The same command reports which section polygons touch (exact: where each plane crosses a face
 of the nested geometry). Cells are 0-based grain indices (`cid − 1`), as in the other section
 tables; sub-cells are 1-based, as in `subcells.csv`.
