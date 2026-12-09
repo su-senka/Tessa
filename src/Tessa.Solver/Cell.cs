@@ -54,4 +54,10 @@ public sealed class Cell
     }
 
     public int NumberOfLamellae() => Lamellae.Count;
+
+    // The volume of the slab centre ± halfWidth as the solver measures it (the interpolated
+    // volume function).
+    public double SlabVolume(double centre, double halfWidth) =>
+        DeterministicHelpers.FeretLinearInterpolation(this, centre + halfWidth) -
+        DeterministicHelpers.FeretLinearInterpolation(this, centre - halfWidth);
 }

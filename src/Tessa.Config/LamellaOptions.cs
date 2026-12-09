@@ -38,6 +38,20 @@ public sealed record LamellaOptions
     public int BandCount { get; init; } = 1;
     public double BandGapRatio { get; init; } = 1;
 
+    // Terminations: each lamella ends inside its grain with probability TerminationShare. It
+    // keeps the part of its slab on one side of a cutting plane perpendicular to the lamella
+    // plane, in a random direction within it, at a fraction λ ~ U(TerminationMinLength,
+    // TerminationMaxLength) of the lamella's extent in that direction, so every piece stays
+    // convex (slab ∩ half-space). Widen (default) widens all lamellae of the grain by one
+    // factor until they hold the twinned volume they had before the cut; None leaves them.
+    public double TerminationShare { get; init; }
+    public double TerminationMinLength { get; init; } = 0.2;
+    public double TerminationMaxLength { get; init; } = 0.8;
+    public TerminationCompensation TerminationCompensation { get; init; } = TerminationCompensation.Widen;
+
+    // Lamellae that aren't slabs through the grain, which the layered Neper export can't describe.
+    public bool HasPieces => TerminationShare > 0;
+
     // The options with the parameters of behaviours that are switched off set to their
     // defaults, so two option sets that place lamellae the same way compare equal.
     public LamellaOptions Effective => this with
@@ -48,6 +62,9 @@ public sealed record LamellaOptions
         CountMean = CountLaw == LamellaCountLaw.SizePower ? CountMean : Default.CountMean,
         CountSizeExponent = CountLaw == LamellaCountLaw.SizePower ? CountSizeExponent : Default.CountSizeExponent,
         BandGapRatio = BandCount > 1 ? BandGapRatio : Default.BandGapRatio,
+        TerminationMinLength = TerminationShare > 0 ? TerminationMinLength : Default.TerminationMinLength,
+        TerminationMaxLength = TerminationShare > 0 ? TerminationMaxLength : Default.TerminationMaxLength,
+        TerminationCompensation = TerminationShare > 0 ? TerminationCompensation : Default.TerminationCompensation,
     };
 
     public bool IsReference => Effective == Default;
@@ -72,4 +89,13 @@ public enum LamellaCountLaw
 
     // Mean count ∝ (Feret length)^a.
     SizePower,
+}
+
+public enum TerminationCompensation
+{
+    // Widen the grain's lamellae by a common factor to keep its twinned volume.
+    Widen,
+
+    // Keep the widths; the grain loses the cut-off volume.
+    None,
 }

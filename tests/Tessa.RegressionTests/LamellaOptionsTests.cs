@@ -197,8 +197,105 @@ public sealed class LamellaOptionsTests
         var twinning = Tessa.Runner.Pipeline.AnalyzeTwinning(withInputs, inputs);
         var cells = Tessa.Runner.Pipeline.BuildCells(withInputs, inputs, twinning, Tessa.Runner.Pipeline.ComputeGeometry(withInputs, inputs, twinning));
         FixtureCase.Solve(withInputs, cells, seed);
+        Tessa.Runner.Pipeline.ApplyLamellaModel(withInputs, inputs, cells, seed);
         var (layout, _) = Tessa.Runner.Pipeline.TwoScaleLayoutOf(withInputs, inputs, twinning, cells);
         return Tessa.Runner.GeometryStage.Build(inputs, twinning, layout);
+    }
+
+    // Placement and the lamella model steps after it, as the pipeline runs them.
+    internal static (List<Cell> Cells, Tessa.Runner.SimulationInputs Inputs, System.Text.Json.Nodes.JsonObject? Summary) RunModel(AppConfig config, int seed = 42)
+    {
+        var withInputs = FixtureCase.Medium.WithInputs(config);
+        var inputs = Tessa.Runner.Pipeline.ReadInputs(withInputs);
+        var twinning = Tessa.Runner.Pipeline.AnalyzeTwinning(withInputs, inputs);
+        var cells = Tessa.Runner.Pipeline.BuildCells(withInputs, inputs, twinning, Tessa.Runner.Pipeline.ComputeGeometry(withInputs, inputs, twinning));
+        FixtureCase.Solve(withInputs, cells, seed);
+        var summary = Tessa.Runner.Pipeline.ApplyLamellaModel(withInputs, inputs, cells, seed);
+        return (cells, inputs, summary);
+    }
+
+    // ── terminations ─────────────────────────────────────────────────────────
+
+    private static AppConfig Terminating(double share, TerminationCompensation compensation = TerminationCompensation.Widen) =>
+        FixtureCase.BaseConfig() with
+        {
+            Model = new ModelOptions { Lamellae = new LamellaOptions { TerminationShare = share, TerminationCompensation = compensation } },
+        };
+
+    [Fact]
+    public void TerminationsKeepTheTwinnedVolumeOfEveryGrain()
+    {
+        var (reference, inputs, none) = RunModel(FixtureCase.BaseConfig());
+        Assert.Null(none);
+        var (cells, _, summary) = RunModel(Terminating(0.5));
+        var t = summary!["terminations"]!;
+        int terminated = t["terminated"]!.GetValue<int>();
+        Assert.True(terminated > 0 && terminated < t["lamellae"]!.GetValue<int>(), t.ToJsonString());
+        Assert.Equal(0, t["grains_short_of_volume"]!.GetValue<int>());
+        var indices = Enumerable.Range(0, cells.Count).Where(i => cells[i].Lamellae.Count > 0).ToList();
+        var full = Tessa.Runner.Terminations.FullCells(inputs, indices);
+        foreach (int i in indices)
+        {
+            // Same lamellae as the reference, ends only where terminated.
+            Assert.Equal(reference[i].Lamellae.Count, cells[i].Lamellae.Count);
+            double before = Tessa.Runner.Terminations.TwinnedVolume(full[i], reference[i]);
+            double after = Tessa.Runner.Terminations.TwinnedVolume(full[i], cells[i]);
+            Assert.True(after >= before * (1 - 1e-6), $"cell {i}: {after} < {before}");
+            Assert.True(after <= before * (1 + 1e-6), $"cell {i}: {after} > {before}");
+            foreach (var (l, j) in cells[i].Lamellae.Select((l, j) => (l, j)))
+            {
+                if (l.Termination is null)
+                {
+                    Assert.Equal(reference[i].Lamellae[j], l);
+                    continue;
+                }
+                // The cut is in the lamella's plane, and the kept piece is part of the slab.
+                Assert.Equal(0, Tessa.Geometry.Vec3.Dot(Tessa.Geometry.Vec3.From(l.Termination.Direction), Tessa.Geometry.Vec3.From(cells[i].TwinningNormal).Normalized()), 9);
+                Assert.True(l.Width >= reference[i].Lamellae[j].Width - 1e-12);
+                Assert.True(l.Volume > 0);
+            }
+        }
+        // Reproducible from the seed.
+        var (again, _, _) = RunModel(Terminating(0.5));
+        Assert.Equal(cells.SelectMany(c => c.Lamellae.Select(l => (l.Center, l.Width, l.Termination?.Offset))),
+            again.SelectMany(c => c.Lamellae.Select(l => (l.Center, l.Width, l.Termination?.Offset))));
+    }
+
+    [Fact]
+    public void WithoutCompensationTerminationsLoseVolume()
+    {
+        var (reference, inputs, _) = RunModel(FixtureCase.BaseConfig());
+        var (cells, _, summary) = RunModel(Terminating(1, TerminationCompensation.None));
+        Assert.True(summary!["terminations"]!["grains_short_of_volume"]!.GetValue<int>() > 0);
+        var indices = Enumerable.Range(0, cells.Count).Where(i => cells[i].Lamellae.Count > 0).ToList();
+        var full = Tessa.Runner.Terminations.FullCells(inputs, indices);
+        foreach (int i in indices)
+        {
+            Assert.All(cells[i].Lamellae.Zip(reference[i].Lamellae), p => Assert.Equal(p.Second.Width, p.First.Width));
+            Assert.True(Tessa.Runner.Terminations.TwinnedVolume(full[i], cells[i]) < Tessa.Runner.Terminations.TwinnedVolume(full[i], reference[i]));
+        }
+    }
+
+    [Fact]
+    public void TerminatedGeometryIsWatertightAndSectionsShowEnds()
+    {
+        var result = BuildGeometry(Terminating(0.6));
+        var geometry = result.Geometry;
+        var r = geometry.Report;
+        Assert.True(r.IsWatertight, $"open {r.OpenSubCells}, unpaired {r.UnpairedGrainFaces}");
+        Assert.Equal(0, r.EmptySubCells);
+        Assert.True(r.MaxSubCellVolumeError < 1e-12, $"{r.MaxSubCellVolumeError}");
+        Assert.True(r.MaxGrainVolumeError < 1e-12, $"{r.MaxGrainVolumeError}");
+        Assert.Equal(1.0, Enumerable.Range(0, geometry.SubCells.Count).Sum(geometry.Volume), 12);
+        Assert.Contains(geometry.Grains, g => g.Splits is not null);
+        Assert.Contains(geometry.SubCells, s => s.Piece == 1 && s.Family == 0 && geometry.Grains[s.Grain].SplitOf(s.Layer) is not null);
+
+        var stats = Tessa.Runner.SectionStatistics.Compute(geometry, Tessa.Runner.SectionStatistics.RandomPlanes(8, seed: 5));
+        var summary = Tessa.Runner.SectionStatistics.Summarize(stats);
+        Assert.True(summary.TracesEndingInside > 0, $"{summary.TracesEndingInside}");
+        var reference = Tessa.Runner.SectionStatistics.Summarize(
+            Tessa.Runner.SectionStatistics.Compute(BuildGeometry(FixtureCase.BaseConfig()).Geometry, Tessa.Runner.SectionStatistics.RandomPlanes(8, seed: 5)));
+        Assert.Equal(0, reference.TracesEndingInside);
     }
 
     internal static double MaxRelativeVolumeError(IEnumerable<Cell> cells) => cells

@@ -707,5 +707,14 @@
   "Twins per band": "Dvojčat v pásu",
   "Each lamella becomes a band of this many thin parallel twins with the same twinned volume. 1: single lamellae (reference).": "Každá lamela se stane pásem tolika tenkých rovnoběžných dvojčat se stejným objemem dvojčat. 1: jednotlivé lamely (referenční).",
   "Gap in a band": "Mezera v pásu",
-  "Matrix gap between the twins of a band, in twin thicknesses.": "Mezera matrice mezi dvojčaty pásu v tloušťkách dvojčete."
+  "Matrix gap between the twins of a band, in twin thicknesses.": "Mezera matrice mezi dvojčaty pásu v tloušťkách dvojčete.",
+  "Lamellae ending inside the grain": "Lamely končící uvnitř zrna",
+  "Share of lamellae cut by a plane across them, so that they end inside their grain. 0: every lamella crosses its grain (reference). Not exported to Neper: mesh the exact geometry.": "Podíl lamel přeříznutých rovinou napříč, takže končí uvnitř svého zrna. 0: každá lamela prochází celým zrnem (referenční model). Neexportuje se do Neperu: síťujte přesnou geometrii.",
+  "Shortest ending lamella": "Nejkratší končící lamela",
+  "Length kept before the end, as a fraction of the lamella's extent in the grain (drawn uniformly between the shortest and the longest).": "Délka zachovaná před koncem jako podíl rozsahu lamely v zrnu (losuje se rovnoměrně mezi nejkratší a nejdelší).",
+  "Longest ending lamella": "Nejdelší končící lamela",
+  "Twinned volume of ending lamellae": "Dvojčatový objem končících lamel",
+  "Widen: the ending lamellae widen (and, if that isn't enough, reach further) until the grain holds its twin fraction again.": "Rozšířit: končící lamely se rozšíří (a když to nestačí, prodlouží), dokud zrno opět nemá svůj podíl dvojčat.",
+  "Kept by widening": "Zachován rozšířením",
+  "Lost with the cut": "Ztracen řezem"
 }

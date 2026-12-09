@@ -65,7 +65,7 @@ internal static class PlotCommand
                 Console.WriteLine($"Wrote {path}");
             return 0;
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or FormatException
+        catch (Exception ex) when (ex is ArgumentException or IOException or FormatException or NotSupportedException
                                        or System.Text.Json.JsonException or GeometryException or StudyException)
         {
             Console.Error.WriteLine($"ERROR: {ex.Message}");

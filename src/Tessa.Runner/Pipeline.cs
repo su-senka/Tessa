@@ -157,6 +157,7 @@ public static class Pipeline
                 Filesystem.WriteText(Path.Combine(dataDir, VariantRanksFile), string.Join("\n", coupled.Variants) + "\n");
             }
         }
+        manifest.LamellaModel = ApplyLamellaModel(config, inputs, cells, request.Seed);
         var backendName = ConfigLoader.SolverBackendToString(solverResult.Backend);
         RunnerLog.SolverSelected(logger, backendName);
 
@@ -167,8 +168,20 @@ public static class Pipeline
 
         BeginStage(PipelineStage.ExactGeometry, "Exact nested geometry");
         var neperDir = Path.Combine(workspace.ArtifactsDir, "neper");
-        var layout = ExportTwoScale(config, inputs, twinning, cells, neperDir, format);
-        var fractionRows = FractionCheck.Compute(inputs, twinning, cells, layout, config.Model.ConsistentNeperExport);
+        // Lamellae that aren't slabs through their grain (terminations) can't be described by
+        // the layered Neper export: the exact geometry (and tessa mesh) is the only route then.
+        bool layered = IsLayered(cells);
+        var layout = layered
+            ? ExportTwoScale(config, inputs, twinning, cells, neperDir, format)
+            : TwoScaleLayoutOf(config, inputs, twinning, cells).Layout;
+        if (!layered)
+        {
+            RunnerLog.Stage(logger, "Lamellae end inside grains: no Neper two-scale export; mesh the exact geometry (tessa mesh).");
+            if (manifest.LamellaModel is not null)
+                manifest.LamellaModel["neper_export"] = "skipped: lamellae end inside grains; mesh the exact geometry";
+        }
+        var fractionRows = FractionCheck.Compute(inputs, twinning, cells, layout, config.Model.ConsistentNeperExport,
+            layered ? null : PieceVolumes(inputs, cells));
         var fractionPath = FractionCheck.Write(Path.Combine(workspace.ArtifactsDir, FractionCheck.FileName), fractionRows);
         manifest.FractionCheck = FractionCheck.Summary(fractionRows);
         var geometry = GeometryStage.Build(inputs, twinning, layout);
@@ -177,7 +190,7 @@ public static class Pipeline
 
         BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
         string? smallTess = null, twoScaleTess = null;
-        if (request.RunNeper)
+        if (request.RunNeper && layered)
         {
             // Neper failures surface as exceptions — no silent fallback.
             var neper = request.Neper ?? NeperProcessRunner.Create();
@@ -218,6 +231,39 @@ public static class Pipeline
     }
 
     // ── Stages (internal so tests can run the model without the I/O around it) ─────
+
+    // The lamella model steps after the solver (LamellaOptions): terminations. Returns their
+    // summary for run.json, or null when the options don't ask for any.
+    internal static JsonObject? ApplyLamellaModel(AppConfig config, SimulationInputs inputs, List<Cell> cells, int seed)
+    {
+        var o = config.Model.Lamellae;
+        if (o.TerminationShare <= 0) return null;
+        return new JsonObject { ["terminations"] = Terminations.Apply(inputs, cells, o, seed).ToJson() };
+    }
+
+    // Every lamella is a slab through its grain (what the Neper export describes).
+    internal static bool IsLayered(IReadOnlyList<Cell> cells) =>
+        cells.All(c => c.Lamellae.All(l => l.Termination is null));
+
+    // Exact twinned volumes of the grains whose lamellae aren't all slabs: in the whole grain and
+    // in its part inside the cube (FractionCheck).
+    internal static Dictionary<int, (double Whole, double Cube)> PieceVolumes(SimulationInputs inputs, IReadOnlyList<Cell> cells)
+    {
+        var indices = Enumerable.Range(0, cells.Count).Where(i => !IsLayered([cells[i]])).ToList();
+        var full = Terminations.FullCells(inputs, indices);
+        return indices.ToDictionary(i => i, i =>
+        {
+            var cube = full[i];
+            foreach (var (normal, offset) in CubeHalfSpaces) cube = cube.Clip(normal, offset);
+            return (Terminations.TwinnedVolume(full[i], cells[i]), Terminations.TwinnedVolume(cube, cells[i]));
+        });
+    }
+
+    private static readonly (Vec3 Normal, double Offset)[] CubeHalfSpaces =
+    [
+        (new Vec3(1, 0, 0), 1), (new Vec3(-1, 0, 0), 0), (new Vec3(0, 1, 0), 1),
+        (new Vec3(0, -1, 0), 0), (new Vec3(0, 0, 1), 1), (new Vec3(0, 0, -1), 0),
+    ];
 
     internal static SimulationInputs ReadInputs(AppConfig config)
     {
@@ -312,7 +358,7 @@ public static class Pipeline
     // The boundary mismatch of a finished run split into the proxy terms of MismatchEnergy.Parts.
     public static MismatchEnergy.Parts MismatchParts(string runDirectory)
     {
-        var (_, inputs, twinning, cells) = LoadRun(runDirectory);
+        var (_, inputs, twinning, cells) = LoadSlabRun(runDirectory);
         return MismatchSearch.Energy(inputs, twinning).Components(cells.Select(c => MismatchSearch.Slabs(c.Lamellae)).ToList());
     }
 
@@ -352,11 +398,28 @@ public static class Pipeline
                     $"Cell {cell.Cid}: the recomputed Feret interval differs from results.json; " +
                     "the run was made with another Tessa model or version.");
             cell.Lamellae = entry["lamellae"]!.AsArray()
-                .Select(l => new Lamella(l!["center"]!.GetValue<double>(), l["width"]!.GetValue<double>(), l["volume"]!.GetValue<double>()))
+                .Select(l => new Lamella(l!["center"]!.GetValue<double>(), l["width"]!.GetValue<double>(), l["volume"]!.GetValue<double>())
+                {
+                    Termination = l["termination"] is JsonObject t
+                        ? new LamellaTermination(t["direction"]!.AsArray().Select(x => x!.GetValue<double>()).ToArray(), t["offset"]!.GetValue<double>())
+                        : null,
+                })
                 .ToList();
         }
 
         return (config, inputs, twinning, cells);
+    }
+
+    // LoadRun for the analyses that treat lamellae as slabs through their grains (TSED-lin, the
+    // mismatch proxy): runs with lamellae that end inside grains are refused.
+    internal static (AppConfig Config, SimulationInputs Inputs, TwinningParameters Twinning, List<Cell> Cells) LoadSlabRun(string runDirectory)
+    {
+        var run = LoadRun(runDirectory);
+        if (!IsLayered(run.Cells))
+            throw new NotSupportedException(
+                $"{runDirectory}: its lamellae aren't all slabs through their grains (model.lamellae terminations); " +
+                "this analysis supports slab lamellae only.");
+        return run;
     }
 
     // A run's grains twin on variant rank 0 (the largest Schmid factor) unless the variant
@@ -621,15 +684,23 @@ public static class Pipeline
             ["growth_rates"] = cell.GrowthRates,
             ["orientation"] = cell.Orientation,
             ["lamella_orientation"] = cell.LamellaOrientation,
-            ["lamellae"] = cell.Lamellae
-                .Select(lam => new Dictionary<string, double>
-                {
-                    ["center"] = lam.Center,
-                    ["width"] = lam.Width,
-                    ["volume"] = lam.Volume,
-                })
-                .ToList(),
+            ["lamellae"] = cell.Lamellae.Select(LamellaToSerializable).ToList(),
         }).ToList();
+
+    // A lamella's entry in results.json: centre, width and volume, and the lamella model's
+    // additions only when present (so the reference model's file is unchanged).
+    private static object LamellaToSerializable(Lamella lam)
+    {
+        if (lam.Termination is null)
+            return new Dictionary<string, double> { ["center"] = lam.Center, ["width"] = lam.Width, ["volume"] = lam.Volume };
+        var entry = new Dictionary<string, object> { ["center"] = lam.Center, ["width"] = lam.Width, ["volume"] = lam.Volume };
+        entry["termination"] = new Dictionary<string, object>
+        {
+            ["direction"] = lam.Termination.Direction,
+            ["offset"] = lam.Termination.Offset,
+        };
+        return entry;
+    }
 
     // Mirrors _write_placeholder_tess(): minimal Neper .tess stub.
     // Used in tests; production code surfaces Neper failures as exceptions (decision #5).
