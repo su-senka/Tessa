@@ -53,6 +53,10 @@ public static class ConfigWriter
         ["neper_regularization"] = model.NeperRegularization,
         ["mismatch_search_sweeps"] = model.MismatchSearchSweeps,
         ["mismatch_fluctuation_scale"] = model.MismatchFluctuationScale,
+        ["mismatch_cube_faces"] = ConfigLoader.MismatchCubeFacesToString(model.MismatchCubeFaces),
+        ["neighbour_coupling"] = ConfigLoader.NeighbourCouplingToString(model.NeighbourCoupling),
+        ["neighbour_coupling_strength"] = model.NeighbourCouplingStrength,
+        ["neighbour_coupling_sweeps"] = model.NeighbourCouplingSweeps,
     };
 
     private static JsonArray Numbers(IEnumerable<double> values) =>

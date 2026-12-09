@@ -112,14 +112,50 @@ public static class Pipeline
         });
         if (config.Model.MismatchSearchSweeps > 0)
         {
+            var polyhedra = CellPolyhedra.Compute(inputs.Generators, inputs.Radii);
+            var cubeFaces = config.Model.MismatchCubeFaces;
+            var constraint = MismatchSearch.CubeConstraint(inputs, twinning, cells, cubeFaces, polyhedra);
             var search = MismatchSearch.Run(
-                cells, MismatchSearch.Energy(inputs, twinning, fluctuationScale: config.Model.MismatchFluctuationScale), solver.Placement(cells, solverSettings),
+                cells, MismatchSearch.Energy(inputs, twinning, polyhedra, config.Model.MismatchFluctuationScale, cubeFaces), solver.Placement(cells, solverSettings),
                 config.Model.MismatchSearchSweeps, request.Seed,
                 progress is null ? null : new SyncProgress<(int Done, int Total)>(p => progress.Report(
                     new PipelineProgress(PipelineStage.PlacingLamellae, "Lowering the boundary mismatch", p.Done, p.Total))),
-                cancellationToken);
+                constraint, cancellationToken);
             manifest.MismatchSearch = search.ToJson();
             RunnerLog.MismatchSearched(logger, search.InitialMismatch, search.FinalMismatch, search.Accepted, search.Moves);
+        }
+        if (config.Model.NeighbourCoupling != NeighbourCouplingKind.None)
+        {
+            var kind = config.Model.NeighbourCoupling;
+            int ranks = kind == NeighbourCouplingKind.Variants ? NeighbourCoupling.VariantCount : 1;
+            var byRank = new List<TwinningParameters> { twinning };
+            var cellsByRank = new List<List<Cell>> { cells };
+            for (int k = 1; k < ranks; k++)
+            {
+                byRank.Add(AnalyzeTwinning(config, inputs, variantRank: k));
+                cellsByRank.Add(BuildCells(config, inputs, byRank[k], ComputeGeometry(config, inputs, byRank[k])));
+            }
+            var candidates = new NeighbourCoupling.Candidates(byRank, cellsByRank,
+                cellsByRank.Select(c => solver.Placement(c, solverSettings)).ToList());
+            var coupled = NeighbourCoupling.Run(kind, config.Model.NeighbourCouplingStrength, config.Model.NeighbourCouplingSweeps,
+                request.Seed, inputs, candidates, CellPolyhedra.Compute(inputs.Generators, inputs.Radii),
+                progress is null ? null : new SyncProgress<(int Done, int Total)>(p => progress.Report(
+                    new PipelineProgress(PipelineStage.PlacingLamellae, "Sampling neighbour-aware lamellae", p.Done, p.Total))),
+                cancellationToken);
+            manifest.NeighbourCoupling = coupled.ToJson();
+            if (kind == NeighbourCouplingKind.Variants)
+            {
+                // Each grain on its chosen variant: the twinning analysis, cells and data files.
+                twinning = NeighbourCoupling.Compose(byRank, coupled.Variants);
+                cells = Enumerable.Range(0, cells.Count).Select(i => cellsByRank[coupled.Variants[i]][i]).ToList();
+                WriteIndexedRows(Path.Combine(dataDir, "normals"), twinning.Normals);
+                WriteIndexedRows(Path.Combine(dataDir, "volume_fractions"), Column(twinning.VolumeFractions));
+                WriteIndexedRows(Path.Combine(dataDir, "propensities"), Column(twinning.Propensities));
+                feret = ComputeGeometry(config, inputs, twinning);
+                Filesystem.WriteText(Path.Combine(dataDir, "feret"), FeretText.FormatIntervals(feret, format));
+                Filesystem.WriteText(Path.Combine(dataDir, "volume_function"), FeretText.FormatVolumeFunctions(feret, format));
+                Filesystem.WriteText(Path.Combine(dataDir, VariantRanksFile), string.Join("\n", coupled.Variants) + "\n");
+            }
         }
         var backendName = ConfigLoader.SolverBackendToString(solverResult.Backend);
         RunnerLog.SolverSelected(logger, backendName);
@@ -196,8 +232,10 @@ public static class Pipeline
         return new SimulationInputs(generators, radii, innerCells, orientations);
     }
 
+    // variantRank 0: each grain twins on the variant with the largest Schmid factor (the
+    // paper); k: on its (k + 1)-th best (NeighbourCoupling's variant choice).
     internal static TwinningParameters AnalyzeTwinning(
-        AppConfig config, SimulationInputs inputs, Action<string>? log = null) =>
+        AppConfig config, SimulationInputs inputs, Action<string>? log = null, int variantRank = 0) =>
         TwinningService.GenerateTwinParameters(
             config.MacroscopicStrain,
             inputs.Orientations,
@@ -206,7 +244,8 @@ public static class Pipeline
             canonicalNormalSign: config.Model.CanonicalNormalSign,
             symmetryOrder: config.Model.TwinVariantOrder == TwinVariantOrder.Lamella22
                 ? SymmetryOrder.Crystals
-                : SymmetryOrder.Cif);
+                : SymmetryOrder.Cif,
+            variantRank: variantRank);
 
     // Feret intervals and volume functions along each grain's twinning normal (voro++).
     // The reference model uses them rounded to 6 significant digits, as written by the
@@ -285,7 +324,7 @@ public static class Pipeline
         var resultsPath = Path.Combine(runDirectory, "artifacts", "results.json");
         var config = RunConfig(runDirectory);
         var inputs = ReadInputs(config);
-        var twinning = AnalyzeTwinning(config, inputs);
+        var twinning = RunTwinning(runDirectory, config, inputs);
         var cells = BuildCells(config, inputs, twinning, ComputeGeometry(config, inputs, twinning));
 
         var stored = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(resultsPath))!.AsArray();
@@ -306,6 +345,20 @@ public static class Pipeline
         }
 
         return (config, inputs, twinning, cells);
+    }
+
+    // A run's grains twin on variant rank 0 (the largest Schmid factor) unless the variant
+    // coupling chose others (NeighbourCoupling), listed one per grain in data/variant_ranks.
+    public const string VariantRanksFile = "variant_ranks";
+
+    internal static TwinningParameters RunTwinning(string runDirectory, AppConfig config, SimulationInputs inputs)
+    {
+        var path = Path.Combine(runDirectory, "artifacts", "data", VariantRanksFile);
+        if (!File.Exists(path)) return AnalyzeTwinning(config, inputs);
+        var ranks = File.ReadAllLines(path).Where(l => l.Length > 0)
+            .Select(l => int.Parse(l, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var byRank = Enumerable.Range(0, ranks.Max() + 1).Select(k => AnalyzeTwinning(config, inputs, variantRank: k)).ToList();
+        return NeighbourCoupling.Compose(byRank, ranks);
     }
 
     // The config recorded in a run's run.json.

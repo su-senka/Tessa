@@ -293,6 +293,18 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
                     search["initial_mean_square"]!.GetValue<double>(), search["final_mean_square"]!.GetValue<double>()))));
         }
 
+        if (model["mismatch_cube_faces"]?.GetValue<string>() is { } faces and not "free")
+            modelRows.Add(new InfoRow(L.T("Search at the cube's faces"), faces));
+        if (model["neighbour_coupling"]?.GetValue<string>() is { } coupling and not "none")
+        {
+            var c = m["neighbour_coupling"];
+            modelRows.Add(new InfoRow(L.T("Neighbour-aware lamellae (prototype)"),
+                L.F("{0}, θ = {1:G3}", coupling, model["neighbour_coupling_strength"]?.GetValue<double>() ?? 0) + (c is null ? ""
+                    : L.F(", meeting share {0:0.000} → {1:0.000}, mismatch {2:G3} → {3:G3}",
+                        c["initial_meeting_share"]!.GetValue<double>(), c["final_meeting_share"]!.GetValue<double>(),
+                        c["initial_mean_square"]!.GetValue<double>(), c["final_mean_square"]!.GetValue<double>()))));
+        }
+
         return
         [
             new(L.T("Run"),

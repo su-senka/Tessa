@@ -33,6 +33,9 @@ internal static class PlotCommand
         try
         {
             var study = StudyArgs.Parse(args[1..], flags);
+            double scale = ArgParser.GetString(flags, "--scale") is { } sc
+                ? double.Parse(sc, NumberStyles.Float, CultureInfo.InvariantCulture) : 1;
+            using var scaled = Figures.Scaled(scale);
             var written = args[0] switch
             {
                 "distributions" => Distributions(args[1..], outPrefix, study),
@@ -412,6 +415,8 @@ internal static class PlotCommand
         Console.WriteLine("                                          angles and overlap on shared faces; boundaries.csv per run.");
         Console.WriteLine("  grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>]");
         Console.WriteLine("                                          Neighbour counts and volumes of the inner grains.");
+        Console.WriteLine();
+        Console.WriteLine("  --scale <s>             PNG pixel scale, e.g. 2 for slides or print (default 1; same layout).");
         Console.WriteLine();
         Console.WriteLine("From a study (instead of --run): --study <study.json | dir>");
         Console.WriteLine("  --where <key>=<value>   keep runs with this grid value (repeatable; keys or eps, zeta1, lmax, …)");

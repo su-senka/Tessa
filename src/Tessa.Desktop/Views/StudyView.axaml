@@ -384,6 +384,40 @@
           </ScrollViewer>
           <ContentControl Name="ChartHost" Width="680" HorizontalAlignment="Left" />
           <ContentControl Name="DistributionHost" Width="680" HorizontalAlignment="Left" />
+
+          <!-- The paper's figures, drawn by the same code as `tessa plot`. -->
+          <TextBlock Classes="headline" Text="{l:T 'Paper Figures'}" Margin="0,14,0,0" />
+          <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left"
+                     Text="{l:T 'Figures 5–8 of the article from the finished runs: one panel per grid point (Fig. 7: one per value of the other keys), realizations pooled.'}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ComboBox ItemsSource="{Binding FigureTitles}" SelectedIndex="{Binding SelectedFigure}" Width="300"
+                      AutomationProperties.Name="{l:T 'Figure'}" />
+            <ComboBox ItemsSource="{Binding FigureXLabels}" SelectedIndex="{Binding SelectedFigureX}" MinWidth="140"
+                      IsVisible="{Binding FigureNeedsX}" ToolTip.Tip="{l:T 'The grid key along the x axis'}"
+                      AutomationProperties.Name="{l:T 'x axis'}" />
+            <Button Content="{l:T 'Draw'}" Command="{Binding DrawFigureCommand}" IsEnabled="{Binding !IsDrawingFigure}" />
+          </StackPanel>
+          <TextBlock Classes="subheadline secondary" Text="{Binding FigureText}" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left"
+                     IsVisible="{Binding FigureText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ItemsControl ItemsSource="{Binding FigureImages}" IsVisible="{Binding HasFigures}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:StudyFigureImage">
+                <Border Classes="group" Padding="14,12" Margin="0,0,0,10" HorizontalAlignment="Left">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="callout" Text="{Binding Label}" IsVisible="{Binding HasLabel}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="more" Click="OnSaveFigure" ToolTip.Tip="{l:T 'Save Image'}"
+                              AutomationProperties.Name="{l:T 'Save Image'}">
+                        <PathIcon Data="{StaticResource IconShare}" Width="14" Height="14" />
+                      </Button>
+                    </Grid>
+                    <!-- Figures are drawn on white, as in the article. -->
+                    <Image Source="{Binding Image}" Width="{Binding Width}" Stretch="Uniform" HorizontalAlignment="Left" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>

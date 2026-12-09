@@ -191,6 +191,7 @@
           <DataTemplate DataType="vm:GrainStructureViewModel"><views:GrainStructureView /></DataTemplate>
           <DataTemplate DataType="vm:OrientationsViewModel"><views:OrientationsView /></DataTemplate>
           <DataTemplate DataType="vm:RegressionViewModel"><views:RegressionView /></DataTemplate>
+          <DataTemplate DataType="vm:CompareViewModel"><views:CompareView /></DataTemplate>
           <DataTemplate DataType="vm:StudyViewModel"><views:StudyView /></DataTemplate>
           <DataTemplate DataType="vm:TessellationViewModel"><views:TessellationView /></DataTemplate>
         </ContentControl.DataTemplates>
