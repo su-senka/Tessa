@@ -725,5 +725,9 @@
   "Grains with a second twin family": "Zrna s druhou rodinou dvojčat",
   "Probability that a twinned grain also twins on its second-best variant, in the matrix between its first lamellae. 0: one family (reference). Not exported to Neper: mesh the exact geometry.": "Pravděpodobnost, že dvojčatící zrno dvojčatí i ve své druhé nejlepší variantě, v matrici mezi lamelami první rodiny. 0: jedna rodina (referenční model). Neexportuje se do Neperu: síťujte přesnou geometrii.",
   "Second family's share": "Podíl druhé rodiny",
-  "Share of the grain's twinned volume in the second family; the first family thins to keep the total.": "Podíl dvojčatového objemu zrna ve druhé rodině; první rodina se ztenčí, aby se celkový objem zachoval."
+  "Share of the grain's twinned volume in the second family; the first family thins to keep the total.": "Podíl dvojčatového objemu zrna ve druhé rodině; první rodina se ztenčí, aby se celkový objem zachoval.",
+  "Lamellae continuing into neighbours": "Lamely pokračující do sousedů",
+  "Probability that a lamella continues across a grain boundary into the neighbour (whose nearest lamella moves to meet it). 0: grains place lamellae independently (reference).": "Pravděpodobnost, že lamela pokračuje přes hranici zrna do souseda (jehož nejbližší lamela se posune, aby na ni navázala). 0: zrna rozmisťují lamely nezávisle (referenční model).",
+  "Largest disorientation for continuing (°)": "Největší dezorientace pro pokračování (°)",
+  "Lamellae continue only across boundaries with a smaller disorientation.": "Lamely pokračují jen přes hranice s menší dezorientací."
 }

@@ -95,6 +95,8 @@ public class LamellaOptionsConfigTests
     [InlineData("""{ "second_family_probability": -1 }""", "model.lamellae.second_family_probability: expected a number in [0, 1]")]
     [InlineData("""{ "second_family_share": 1 }""", "model.lamellae.second_family_share: expected a number in (0, 0.95]")]
     [InlineData("""{ "second_family_probability": 0.5, "termination_share": 0.5 }""", "model.lamellae: termination_share and second_family_probability can't be combined")]
+    [InlineData("""{ "continuation_probability": 2 }""", "model.lamellae.continuation_probability: expected a number in [0, 1]")]
+    [InlineData("""{ "continuation_max_disorientation": 70 }""", "model.lamellae.continuation_max_disorientation: expected a number of degrees in (0, 62.8]")]
     [InlineData("""{ "spacings": "rsa" }""", "model.lamellae: unknown keys: spacings")]
     [InlineData("""[]""", "model.lamellae: expected an object")]
     public void InvalidOptionsFail(string lamellae, string error) => Assert.Contains(Errors(lamellae), e => e.StartsWith(error, StringComparison.Ordinal));

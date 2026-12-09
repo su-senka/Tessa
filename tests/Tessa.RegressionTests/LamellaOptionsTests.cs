@@ -411,4 +411,39 @@ public sealed class LamellaOptionsTests
             Tessa.Runner.SectionStatistics.Compute(BuildGeometry(FixtureCase.BaseConfig()).Geometry, planes));
         Assert.Equal(0, reference.TwoFamilyShare);
     }
+
+    // ── continuation across boundaries ───────────────────────────────────────
+
+    [Fact]
+    public void ContinuedLamellaeMeetTheirNeighboursAndKeepTheVolume()
+    {
+        var (reference, _, _) = RunModel(FixtureCase.BaseConfig());
+        var config = FixtureCase.BaseConfig() with
+        {
+            Model = new ModelOptions { Lamellae = new LamellaOptions { ContinuationProbability = 1, ContinuationMaxDisorientation = 62.8 } },
+        };
+        var (cells, _, summary) = RunModel(config);
+        var c = summary!["continuation"]!;
+        int continued = c["continued"]!.GetValue<int>();
+        Assert.True(continued > 0, c.ToJsonString());
+        Assert.Equal(c["drawn"]!.GetValue<int>(), continued + c["rejected"]!.GetValue<int>());
+        int moved = 0;
+        for (int i = 0; i < cells.Count; i++)
+        {
+            Assert.Equal(reference[i].Lamellae.Count, cells[i].Lamellae.Count);
+            if (cells[i].Lamellae.SequenceEqual(reference[i].Lamellae)) continue;
+            moved++;
+            // The same twinned volume (the solver's measure), the hard core kept.
+            Assert.Equal(reference[i].Lamellae.Sum(l => l.Volume), cells[i].Lamellae.Sum(l => l.Volume), 1e-9);
+            var sorted = cells[i].Lamellae.OrderBy(l => l.Center).ToList();
+            for (int k = 1; k < sorted.Count; k++)
+                Assert.True(sorted[k].Center - sorted[k].Width >= sorted[k - 1].Center + sorted[k - 1].Width + cells[i].MinDistanceAmongLamellae - 1e-12);
+            Assert.True(sorted[0].Center - sorted[0].Width >= cells[i].A + cells[i].MinDistanceFromEndpoints - 1e-12);
+            Assert.True(sorted[^1].Center + sorted[^1].Width <= cells[i].B - cells[i].MinDistanceFromEndpoints + 1e-12);
+        }
+        Assert.Equal(continued, moved);
+        // A small cutoff allows fewer boundaries.
+        var strict = config with { Model = new ModelOptions { Lamellae = new LamellaOptions { ContinuationProbability = 1, ContinuationMaxDisorientation = 20 } } };
+        Assert.True(RunModel(strict).Summary!["continuation"]!["eligible_boundaries"]!.GetValue<int>() < c["eligible_boundaries"]!.GetValue<int>());
+    }
 }
