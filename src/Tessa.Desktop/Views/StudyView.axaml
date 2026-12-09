@@ -32,19 +32,10 @@
 
   <Grid RowDefinitions="Auto,*">
     <StackPanel Grid.Row="0" Margin="24,4,24,12" Spacing="12">
-      <!-- One header row: the view switcher on the leading edge, the run controls trailing. -->
+      <!-- The view switcher and Run/Stop are in the window toolbar (StudyToolbar); here the
+           unsaved-changes badge and the parallelism. -->
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Classes="segmentTrack">
-            <StackPanel Orientation="Horizontal">
-              <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Definition'}" ToolTip.Tip="⌘1"
-                           IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Definition}" />
-              <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Runs'}" ToolTip.Tip="⌘2"
-                           IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}" />
-              <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Results'}" ToolTip.Tip="⌘3"
-                           IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}" />
-            </StackPanel>
-          </Border>
           <Border Classes="badge warning" IsVisible="{Binding IsDirty}">
             <TextBlock Text="{l:T 'Unsaved changes'}" />
           </Border>
@@ -54,20 +45,6 @@
           <NumericUpDown Value="{Binding Jobs}" Minimum="1" Maximum="64" Increment="1" FormatString="0" Width="96"
                          IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{l:T 'Runs at a time'}"
                          ToolTip.Tip="{l:T 'Runs in parallel; each run also uses several cores in parts of its pipeline.'}" />
-          <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding IsIdle}"
-                  ToolTip.Tip="{l:T 'Save the study and run the runs that aren’t done'}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="White" />
-              <TextBlock Text="{Binding RunButtonText}" Foreground="White" FontWeight="SemiBold" />
-            </StackPanel>
-          </Button>
-          <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
-                  ToolTip.Tip="{l:T 'Stop; runs in progress stop at their next step and run again when you continue'}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
-              <TextBlock Text="{l:T 'Stop'}" />
-            </StackPanel>
-          </Button>
         </StackPanel>
       </Grid>
       <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">

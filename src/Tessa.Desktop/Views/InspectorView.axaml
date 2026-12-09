@@ -2,22 +2,41 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
              x:Class="Tessa.Desktop.Views.InspectorView">
-  <!-- DataContext: IEnumerable<InfoSection>. -->
+  <!-- DataContext: IEnumerable<InfoSection>. Each section: a disclosure header (open unless the
+       section is Collapsed) over a grouped card of label/value rows. -->
   <ItemsControl ItemsSource="{ReflectionBinding}">
     <ItemsControl.ItemTemplate>
       <DataTemplate DataType="vm:InfoSection">
-        <StackPanel Spacing="6" Margin="0,8,0,10">
-          <TextBlock Classes="sectionHeader" Text="{Binding Title}" />
-          <ItemsControl ItemsSource="{Binding Rows}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:InfoRow">
-                <StackPanel Spacing="1" Margin="0,3" ToolTip.Tip="{Binding Detail}">
-                  <TextBlock Classes="callout secondary" Text="{Binding Label}" TextWrapping="Wrap" />
-                  <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <StackPanel Spacing="6" Margin="0,8,0,6">
+          <ToggleButton Name="Disclosure" Classes="disclosure" IsChecked="{Binding Expanded, Mode=OneTime}"
+                        AutomationProperties.Name="{Binding Title}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="sectionHeader" Text="{Binding Title}" />
+              <PathIcon Grid.Column="1" Classes="chevron" Data="{StaticResource IconChevron}" Width="9" Height="9" />
+            </Grid>
+          </ToggleButton>
+          <Border Classes="inspectorCard" IsVisible="{Binding #Disclosure.IsChecked}">
+            <ItemsControl ItemsSource="{Binding Rows}" Margin="0,-1,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:InfoRow">
+                  <Border Classes="inspectorRow" ToolTip.Tip="{Binding Detail}">
+                    <Panel>
+                      <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Beside}">
+                        <TextBlock Classes="callout secondary" Text="{Binding Label}" Margin="0,0,12,0"
+                                   MaxWidth="130" TextWrapping="Wrap" VerticalAlignment="Top" />
+                        <SelectableTextBlock Grid.Column="1" Classes="callout" Text="{Binding Value}"
+                                             TextWrapping="Wrap" TextAlignment="Right" />
+                      </Grid>
+                      <StackPanel Spacing="1" IsVisible="{Binding Stacked}">
+                        <TextBlock Classes="callout secondary" Text="{Binding Label}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Classes="callout" Text="{Binding Value}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
         </StackPanel>
       </DataTemplate>
     </ItemsControl.ItemTemplate>

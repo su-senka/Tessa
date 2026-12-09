@@ -101,6 +101,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         Section = new SectionViewModel(summary.WorkspaceDir, Run);
         Section.ShowInGrainsRequested += ShowSelectedInGrains;
         Section.GrainSelected += cid => SelectedGrain = cid is { } c ? _allGrains.FirstOrDefault(g => g.Grain == c) : null;
+        Section.EnsureLoaded(); // the Overview (the first tab) shows the section
 
         Files = BuildFiles();
         Inspector = BuildInspector();
@@ -159,10 +160,14 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     [ObservableProperty] private string _grainSearch = "";
     [ObservableProperty] private GrainRow? _selectedGrain;
 
+    // The Overview shows the Section tab's current cut too.
     partial void OnSelectedTabChanged(RunTab value)
     {
-        if (value == RunTab.Section) Section.EnsureLoaded();
+        if (value is RunTab.Section or RunTab.Overview) Section.EnsureLoaded();
     }
+
+    [RelayCommand]
+    private void ShowSection() => SelectedTab = RunTab.Section;
 
     partial void OnSelectedGrainChanged(GrainRow? value) => Section.SelectFromTable(value?.Grain);
 
@@ -270,40 +275,55 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         string Num(JsonNode? n) => n is null ? "–" : n.GetValue<double>().ToString("0.####", CultureInfo.InvariantCulture);
         string Short(string? hash) => hash is null ? "" : hash[..12] + "…";
 
-        var modelRows = new List<InfoRow>
+        // Every model option, and which of them differ from the reference model (shown first).
+        var modelRows = new List<InfoRow>();
+        var changed = new List<InfoRow>();
+        void Option(InfoRow row, bool isReference)
         {
-            new(L.T("Status"), model["is_reference_model"]!.GetValue<bool>() ? L.T("Reference model") : L.T("Modified")),
-            // Runs without a twin_variant_order entry predate the option: they used tessa.
-            new(L.T("Twin variant order"), Choice(model["twin_variant_order"]?.GetValue<string>() ?? "tessa")),
-            new(L.T("Placement rules"), Choice(model["placement_rules"]!.GetValue<string>())),
-            // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
-            new(L.T("Random numbers"), model["random_streams"]?.GetValue<string>() == "per-grain" ? L.T("One stream per grain") : L.T("One stream")),
-            new(L.T("Neper input"), model["consistent_neper_export"]?.GetValue<bool>() == true ? L.T("Consistent") : L.T("As the original code")),
-            // Older runs have no neper_regularization entry: they used it.
-            new(L.T("Neper regularization"), model["neper_regularization"]?.GetValue<bool>() ?? true ? L.T("On (original)") : L.T("Off")),
-        };
+            modelRows.Add(row);
+            if (!isReference) changed.Add(row);
+        }
+        // Runs without a twin_variant_order entry predate the option: they used tessa.
+        var order = model["twin_variant_order"]?.GetValue<string>() ?? "tessa";
+        Option(new(L.T("Twin variant order"), Choice(order)), order == "tessa");
+        var placement = model["placement_rules"]!.GetValue<string>();
+        Option(new(L.T("Placement rules"), Choice(placement)), placement == "tessa");
+        // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
+        bool perGrain = model["random_streams"]?.GetValue<string>() == "per-grain";
+        Option(new(L.T("Random numbers"), perGrain ? L.T("One stream per grain") : L.T("One stream")), !perGrain);
+        // The Neper export options don't change the simulation results.
+        modelRows.Add(new(L.T("Neper input"), model["consistent_neper_export"]?.GetValue<bool>() == true ? L.T("Consistent") : L.T("As the original code")));
+        // Older runs have no neper_regularization entry: they used it.
+        modelRows.Add(new(L.T("Neper regularization"), model["neper_regularization"]?.GetValue<bool>() ?? true ? L.T("On (original)") : L.T("Off")));
         foreach (var (key, label) in new[] { ("exact_cell_volume", L.T("Exact grain volumes")), ("full_precision_geometry", L.T("Full-precision geometry")), ("canonical_normal_sign", L.T("Canonical normal sign")) })
-            modelRows.Add(new InfoRow(label, model[key]!.GetValue<bool>() ? L.T("On") : L.T("Off")));
+        {
+            bool on = model[key]!.GetValue<bool>();
+            Option(new InfoRow(label, on ? L.T("On") : L.T("Off")), !on);
+        }
+        if (model["lamella_width_exponent"]?.GetValue<double>() is double alpha && alpha != 1)
+            Option(new InfoRow(L.T("Width exponent α"), Num(alpha)), false);
         // Runs made before the option have no mismatch_search_sweeps entry: the search was off.
         if (model["mismatch_search_sweeps"]?.GetValue<int>() is int sweeps and > 0)
         {
             var search = m["mismatch_search"];
-            modelRows.Add(new InfoRow(L.T("Min-TSED search"), L.P(sweeps, "{0} sweep|{0} sweeps|{0} sweeps") + (search is null ? ""
+            Option(new InfoRow(L.T("Min-TSED search"), L.P(sweeps, "{0} sweep|{0} sweeps|{0} sweeps") + (search is null ? ""
                 : L.F(", mismatch {0:G3} → {1:G3}",
-                    search["initial_mean_square"]!.GetValue<double>(), search["final_mean_square"]!.GetValue<double>()))));
+                    search["initial_mean_square"]!.GetValue<double>(), search["final_mean_square"]!.GetValue<double>()))), false);
         }
 
         if (model["mismatch_cube_faces"]?.GetValue<string>() is { } faces and not "free")
-            modelRows.Add(new InfoRow(L.T("Search at the cube's faces"), faces));
+            Option(new InfoRow(L.T("Search at the cube's faces"), faces), false);
         if (model["neighbour_coupling"]?.GetValue<string>() is { } coupling and not "none")
         {
             var c = m["neighbour_coupling"];
-            modelRows.Add(new InfoRow(L.T("Neighbour-aware lamellae (prototype)"),
+            Option(new InfoRow(L.T("Neighbour-aware lamellae (prototype)"),
                 L.F("{0}, θ = {1:G3}", coupling, model["neighbour_coupling_strength"]?.GetValue<double>() ?? 0) + (c is null ? ""
                     : L.F(", meeting share {0:0.000} → {1:0.000}, mismatch {2:G3} → {3:G3}",
                         c["initial_meeting_share"]!.GetValue<double>(), c["final_meeting_share"]!.GetValue<double>(),
-                        c["initial_mean_square"]!.GetValue<double>(), c["final_mean_square"]!.GetValue<double>()))));
+                        c["initial_mean_square"]!.GetValue<double>(), c["final_mean_square"]!.GetValue<double>()))), false);
         }
+        bool reference = model["is_reference_model"]!.GetValue<bool>();
+        var version = m["tessa_version"]!.GetValue<string>();
 
         return
         [
@@ -312,7 +332,9 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
                 new InfoRow(L.T("Started"), Summary.CreatedText),
                 new InfoRow(L.T("Duration"), Invariant($"{m["duration_seconds"]!.GetValue<double>():0.00} s")),
                 new InfoRow(L.T("Seed"), SeedLabel.Replace(L.F("Seed {0}", ""), "", StringComparison.Ordinal)),
-                new InfoRow("Tessa", m["tessa_version"]!.GetValue<string>()),
+                // The version with a short commit; the full one in the tooltip.
+                new InfoRow("Tessa", version.Length > 14 && version.IndexOf('+') is int plus and > 0 && version.Length > plus + 8
+                    ? version[..(plus + 8)] : version, version),
             ]),
             new(L.T("Parameters"),
             [
@@ -324,16 +346,17 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
                 // Older runs have no entry: they used 0.4 (smallest) and 0.2 (largest).
                 new InfoRow(L.T("Twinning threshold"), L.F("{0} (smallest grain) – {1} (largest)", Num(config["critical_propensity_smallest_cell"] ?? 0.4), Num(config["critical_propensity_largest_cell"] ?? 0.2))),
             ]),
-            new(L.T("Model"), modelRows),
+            new(L.T("Model"), [new InfoRow(L.T("Status"), reference ? L.T("Reference model") : L.T("Modified")), .. changed]),
+            new(L.T("All model options"), modelRows, Collapsed: true),
             new(L.T("Inputs"), m["inputs"]!.AsArray().Select(i => new InfoRow(
                 Path.GetFileName(i!["path"]!.GetValue<string>()), Short(i["sha256"]?.GetValue<string>()),
-                i["path"]!.GetValue<string>())).ToList()),
+                i["path"]!.GetValue<string>())).ToList(), Collapsed: true),
             new(L.T("Platform"),
             [
                 new InfoRow(L.T("System"), m["platform"]!["os"]!.GetValue<string>()),
                 new InfoRow(L.T("Architecture"), m["platform"]!["architecture"]!.GetValue<string>()),
                 new InfoRow(".NET", m["platform"]!["dotnet"]!.GetValue<string>()),
-            ]),
+            ], Collapsed: true),
         ];
     }
 

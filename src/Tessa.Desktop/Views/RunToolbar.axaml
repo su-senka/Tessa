@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Desktop.Localization"
+             x:Class="Tessa.Desktop.Views.RunToolbar"
+             x:DataType="vm:RunDetailViewModel">
+  <!-- The run page's part of the window toolbar: the view switcher in the centre, the run's
+       actions (one visible, the rest in More) on the trailing edge. -->
+  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+      <Border Classes="segmentTrack" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Overview'}" ToolTip.Tip="⌘1"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Overview}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Grains'}" ToolTip.Tip="⌘2"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Grains}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Section'}" ToolTip.Tip="⌘3"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Section}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Charts'}" ToolTip.Tip="⌘4"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Charts}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Files'}" ToolTip.Tip="⌘5"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Files}" />
+          <RadioButton Classes="segment" GroupName="runtab" Content="{l:T 'Log'}" ToolTip.Tip="⌘6"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Log}" />
+        </StackPanel>
+      </Border>
+      <StackPanel Grid.Column="1" Margin="8,0,0,0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+        <Button Classes="toolbar" ToolTip.Tip="{l:T 'Open this run’s settings in New Run (⌥⌘R)'}"
+                AutomationProperties.Name="{l:T 'Run Again…'}"
+                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RerunCurrentCommand}"
+                IsEnabled="{Binding HasManifest}">
+          <PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16" />
+        </Button>
+        <Button Classes="toolbar" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
+          <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{l:T 'Run Again with These Settings'}" InputGesture="Alt+Cmd+R" IsEnabled="{Binding HasManifest}"
+                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RerunCurrentCommand}" />
+              <Separator />
+              <MenuItem Header="{l:T 'Export Tables…'}" InputGesture="Shift+Cmd+E"
+                        ToolTip.Tip="{l:T 'runs.csv, cells.csv, lamellae.csv, cells_local.csv (⇧⌘E)'}"
+                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportTablesCommand}" />
+              <MenuItem Header="{l:T 'Show in Finder'}" InputGesture="Shift+Cmd+R"
+                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RevealCurrentCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+  </Grid>
+</UserControl>

@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Tessa.Desktop.ViewModels"
+        xmlns:c="using:Tessa.Desktop.Controls"
         xmlns:views="using:Tessa.Desktop.Views"
              xmlns:l="using:Tessa.Desktop.Localization"
         x:Class="Tessa.Desktop.Views.MainWindow"
@@ -10,7 +11,6 @@
         MinWidth="900" MinHeight="560"
         Background="Transparent"
         TransparencyLevelHint="AcrylicBlur"
-        TransparencyBackgroundFallback="{DynamicResource WindowBrush}"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="52">
 
@@ -95,12 +95,16 @@
   <!-- Windows and Linux: the menu inside the window (macOS uses the menu bar). -->
   <NativeMenuBar Name="MenuBar" DockPanel.Dock="Top" IsVisible="False" />
   <Grid ColumnDefinitions="Auto,*,Auto">
+    <!-- The window is opaque content colour except under the sidebar panel, which shows the
+         window material: glass where the platform blurs the window, solid otherwise. -->
+    <Border Grid.Column="1" Grid.ColumnSpan="2" Background="{DynamicResource ContentBrush}" />
+    <c:PanelCutout Grid.Column="0" Fill="{DynamicResource ContentBrush}" HoleMargin="8,8,0,8" HoleRadius="14"
+                   IsVisible="{Binding SidebarVisible}" />
 
-    <!-- Sidebar (translucent material, traffic lights above). -->
-    <Border Grid.Column="0" Width="230" IsVisible="{Binding SidebarVisible}"
-            Background="{DynamicResource SidebarBrush}"
-            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0">
-      <ListBox Name="SidebarList" Classes="sidebar" Margin="10,52,10,10"
+    <!-- Sidebar: a floating panel; the traffic lights sit inside it. -->
+    <Border Grid.Column="0" Name="SidebarPanel" Width="230" IsVisible="{Binding SidebarVisible}" Classes="panel"
+            Background="{DynamicResource SidebarBrush}" Margin="8,8,0,8">
+      <ListBox Name="SidebarList" Classes="sidebar" Margin="8,44,8,8"
                ItemsSource="{Binding SidebarItems}"
                SelectedItem="{Binding SelectedItem}"
                AutomationProperties.Name="{l:T 'Sidebar'}">
@@ -128,7 +132,8 @@
       </ListBox>
     </Border>
 
-    <Grid Grid.Column="1" RowDefinitions="52,Auto,*" Background="{DynamicResource ContentBrush}">
+    <!-- Content: opaque; the panels float on the window material around it. -->
+    <Grid Grid.Column="1" RowDefinitions="52,Auto,*">
 
       <!-- Toolbar: page title on the leading edge, actions on the trailing edge. -->
       <Grid Grid.Row="0" Name="Toolbar" ColumnDefinitions="Auto,*,Auto" Background="Transparent"
@@ -139,10 +144,19 @@
                       AutomationProperties.Name="{l:T 'Sidebar'}">
           <PathIcon Data="{StaticResource IconSidebar}" Width="16" Height="16" />
         </ToggleButton>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0" Spacing="0">
-          <TextBlock Classes="headline" Text="{Binding CurrentPage.Title}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Classes="subheadline secondary" Text="{Binding CurrentPage.Subtitle}" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+        <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
+          <StackPanel VerticalAlignment="Center" Margin="6,0,12,0" Spacing="0" MaxWidth="240">
+            <TextBlock Classes="headline" Text="{Binding CurrentPage.Title}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="subheadline secondary" Text="{Binding CurrentPage.Subtitle}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <!-- The page's own toolbar items (view switcher, page actions), if it has any. -->
+          <ContentControl Grid.Column="1" Content="{Binding CurrentPage, Converter={x:Static views:MainWindow.ToolbarItems}}">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="vm:RunDetailViewModel"><views:RunToolbar /></DataTemplate>
+              <DataTemplate DataType="vm:StudyViewModel"><views:StudyToolbar /></DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+        </Grid>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,0,10,0" VerticalAlignment="Center">
           <StackPanel Orientation="Vertical" Spacing="4" Width="220" VerticalAlignment="Center"
                       IsVisible="{Binding ProgressText, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -166,7 +180,7 @@
                   ToolTip.Tip="{l:T 'Show in Finder (⇧⌘R)'}" AutomationProperties.Name="{l:T 'Show in Finder'}">
             <PathIcon Data="{StaticResource IconFolder}" Width="16" Height="16" />
           </Button>
-          <ToggleButton Classes="toolbar" IsChecked="{Binding InspectorVisible}"
+          <ToggleButton Classes="toolbar" IsChecked="{Binding InspectorVisible}" IsEnabled="{Binding Inspector, Converter={x:Static ObjectConverters.IsNotNull}}"
                         ToolTip.Tip="{l:T 'Show or hide the inspector (⌥⌘I)'}" AutomationProperties.Name="{l:T 'Inspector'}">
             <PathIcon Data="{StaticResource IconInspector}" Width="16" Height="16" />
           </ToggleButton>
@@ -198,12 +212,11 @@
       </ContentControl>
     </Grid>
 
-    <!-- Inspector (trailing). -->
-    <Border Grid.Column="2" Width="290" IsVisible="{Binding InspectorVisible}"
-            Background="{DynamicResource InspectorBrush}"
-            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1,0,0,0">
-      <ScrollViewer Margin="0,52,0,0">
-        <views:InspectorView DataContext="{Binding Inspector}" Margin="16,4,16,16" />
+    <!-- Inspector: a floating panel on the trailing edge, below the toolbar. -->
+    <Border Grid.Column="2" Width="290" IsVisible="{Binding InspectorShown}" Classes="panel"
+            Background="{DynamicResource InspectorBrush}" Margin="0,52,8,8">
+      <ScrollViewer>
+        <views:InspectorView DataContext="{Binding Inspector}" Margin="14,6,14,14" />
       </ScrollViewer>
     </Border>
   </Grid>
