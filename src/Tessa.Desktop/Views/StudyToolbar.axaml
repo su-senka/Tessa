@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Desktop.Localization"
+             x:Class="Tessa.Desktop.Views.StudyToolbar"
+             x:DataType="vm:StudyViewModel">
+  <!-- The study page's part of the window toolbar: the view switcher in the centre, Run or
+       Stop on the trailing edge. -->
+  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+      <Border Classes="segmentTrack" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Definition'}" ToolTip.Tip="⌘1"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Definition}" />
+          <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Runs'}" ToolTip.Tip="⌘2"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}" />
+          <RadioButton Classes="segment" GroupName="studytab" Content="{l:T 'Results'}" ToolTip.Tip="⌘3"
+                       IsChecked="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Results}" />
+        </StackPanel>
+      </Border>
+    <StackPanel Grid.Column="1" Margin="8,0,0,0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+      <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding IsIdle}"
+              ToolTip.Tip="{l:T 'Save the study and run the runs that aren’t done'}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="White" />
+          <TextBlock Text="{Binding RunButtonText}" Foreground="White" FontWeight="SemiBold" />
+        </StackPanel>
+      </Button>
+      <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
+              ToolTip.Tip="{l:T 'Stop; runs in progress stop at their next step and run again when you continue'}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
+          <TextBlock Text="{l:T 'Stop'}" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>
