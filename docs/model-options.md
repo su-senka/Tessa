@@ -369,7 +369,9 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
     "termination_share": 0,
     "termination_min_length": 0.2,
     "termination_max_length": 0.8,
-    "termination_compensation": "widen"
+    "termination_compensation": "widen",
+    "second_family_probability": 0,
+    "second_family_share": 0.3
   }
 }
 ```
@@ -389,6 +391,8 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
 | `termination_share` | `0` | q > 0: a share q of lamellae end inside their grain (slab ∩ half-space). No Neper export; mesh the exact geometry. |
 | `termination_min_length`, `termination_max_length` | `0.2`, `0.8` | q > 0: the length kept before the end, a fraction of the lamella's extent, drawn uniformly between the two. |
 | `termination_compensation` | `"widen"` | q > 0: `"widen"` restores each grain's twinned volume; `"none"` loses the cut-off part. |
+| `second_family_probability` | `0` | p > 0: a twinned grain also twins on its second-best variant with probability p, in the matrix between its first lamellae. No Neper export; mesh the exact geometry. |
+| `second_family_share` | `0.3` | p > 0: the second family's share of the grain's twinned volume. |
 
 ### `spacing`
 
@@ -545,3 +549,39 @@ combined with `mismatch_search_sweeps` or `neighbour_coupling`, which re-place s
 
 **Statistic.** The share of traces that end inside a grain section
 (`traces_ending_inside` in the section summary) is 0 in the reference model and grows with q.
+
+### `second_family_probability`, `second_family_share` (two twin families)
+
+The reference model twins every grain on one variant, the one with the largest Schmid factor.
+With `second_family_probability` p > 0 each twinned grain also gets, with probability p,
+lamellae of its second-best variant (variant rank 1, the variant the `neighbour_coupling`
+prototypes call rank 1): slabs along that variant's normal n₂ that exist only in the grain's
+matrix, between the first family's lamellae. Where a second-family slab would cross a
+first-family lamella, the first family stays, so every piece is a matrix layer ∩ a slab
+along n₂ and stays convex; in sections the second family's traces stop at the first
+family's.
+
+The grain's twinned volume V (the exact volume of its first family in the whole Laguerre
+cell) is shared, so the twin fraction is unchanged: the first family's widths shrink by a
+common factor to hold (1 − s) V (s = `second_family_share`), and the second family (as many
+lamellae as the first, centred by random sequential adsorption along n₂ with the grain's hard
+core, `min_distance_among_lamellae` and `min_distance_from_endpoints` scaled to the grain's
+extent along n₂) gets a common half-width that holds s V, both by bisection on exact volumes.
+If the second family can't hold s V between its hard-core limits, the first family takes back
+the rest. A grain whose two normals are parallel keeps one family. The step runs after the
+solver (with either solver, after bands) on random numbers of its own: the run seed's
+generator jumped (cells + 3) times.
+
+`results.json` gives such a grain a `second_family` entry (the variant's `normal`,
+`orientation`, `twinning_strain` and its `lamellae`); `run.json` reports under
+`lamella_model.second_family` the grains that got one, their lamellae, grains short of the
+share and the mean realised share. In the exact geometry the second family's pieces have
+`family` 2 in `subcells.csv`, with that variant's orientation and eigenstrain, and the run is
+meshed with `tessa mesh`; like terminations it has no Neper two-scale export, the slab-only
+analyses (TSED-lin, the mismatch proxy, boundary contacts) refuse it, and it can't be combined
+with `mismatch_search_sweeps` or `neighbour_coupling`. It can't be combined with
+`termination_share` yet either: a terminated lamella's matrix piece would have to be split
+along a second normal.
+
+**Statistic.** The share of twinned grain sections that show traces of two families
+(`two_family_share` in the section summary) is 0 in the reference model and grows with p.

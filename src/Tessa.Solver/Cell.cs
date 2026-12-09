@@ -26,6 +26,9 @@ public sealed class Cell
     public IReadOnlyList<double> LamellaOrientation { get; set; } = [];
     public List<Lamella> Lamellae { get; set; } = [];
 
+    // LamellaOptions.SecondFamilyProbability: the grain's second twin family, or null.
+    public SecondTwinFamily? SecondFamily { get; set; }
+
     // LamellaOptions.Nucleation: the cumulative distribution of nucleation sites over equal
     // bins of [A, B] (last entry 1), or null for uniform positions.
     public IReadOnlyList<double>? NucleationCdf { get; set; }

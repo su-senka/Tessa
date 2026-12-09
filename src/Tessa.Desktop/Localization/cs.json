@@ -721,5 +721,9 @@
   "Where along the twinning normal lamellae are drawn: anywhere, or where the grain has much boundary area or many triple lines. Needs random or packet spacing.": "Kde podél normály dvojčatění se lamely losují: kdekoli, nebo tam, kde má zrno velkou plochu hranic nebo mnoho trojných čar. Vyžaduje náhodné rozmístění nebo rozmístění v paketech.",
   "Anywhere (reference)": "Kdekoli (referenční model)",
   "At grain boundaries": "Na hranicích zrn",
-  "At triple junctions": "Na trojných čarách"
+  "At triple junctions": "Na trojných čarách",
+  "Grains with a second twin family": "Zrna s druhou rodinou dvojčat",
+  "Probability that a twinned grain also twins on its second-best variant, in the matrix between its first lamellae. 0: one family (reference). Not exported to Neper: mesh the exact geometry.": "Pravděpodobnost, že dvojčatící zrno dvojčatí i ve své druhé nejlepší variantě, v matrici mezi lamelami první rodiny. 0: jedna rodina (referenční model). Neexportuje se do Neperu: síťujte přesnou geometrii.",
+  "Second family's share": "Podíl druhé rodiny",
+  "Share of the grain's twinned volume in the second family; the first family thins to keep the total.": "Podíl dvojčatového objemu zrna ve druhé rodině; první rodina se ztenčí, aby se celkový objem zachoval."
 }
