@@ -144,8 +144,8 @@ public sealed class SceneView : Control
         var (centre, radius) = Fit();
         if (_dirty)
         {
-            var accent = this.TryFindResource("AccentTextBrush", ActualThemeVariant, out var value) && value is ISolidColorBrush b
-                ? b.Color : Colors.DodgerBlue;
+            var accent = this.TryFindResource("SelectionBrush", ActualThemeVariant, out var value) && value is ISolidColorBrush b
+                ? b.Color : Colors.Black;
             _renderer.Render(Triangles, _camera, centre, radius, w, h, (float)scaling, Highlighted, accent.ToUInt32());
             using var buffer = _bitmap.Lock();
             for (int y = 0; y < h; y++)
