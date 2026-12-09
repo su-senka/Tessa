@@ -169,8 +169,15 @@ public static class Pipeline
         var neperDir = Path.Combine(workspace.ArtifactsDir, "neper");
         // The Neper inputs are written for the Neper that runs them (Neper 7 reads seed
         // weights as w = r²); with Neper not run, for Neper ≤ 6 as the original code did.
-        // Neper failures surface as exceptions — no silent fallback.
-        var neper = request.RunNeper ? request.Neper ?? NeperProcessRunner.Create() : null;
+        // Neper failures surface as exceptions — no silent fallback. A missing Neper is reported
+        // at the Neper stage, so the exact geometry (which doesn't need it) is still written.
+        INeperRunner? neper = null;
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? neperMissing = null;
+        if (request.RunNeper)
+        {
+            try { neper = request.Neper ?? NeperProcessRunner.Create(); }
+            catch (FileNotFoundException ex) { neperMissing = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+        }
         var neperSyntax = TwoScaleExport.SyntaxFor(neper);
         if (neper is not null && neper.Version is null)
             RunnerLog.NeperVersionUnknown(logger);
@@ -185,6 +192,7 @@ public static class Pipeline
 
         BeginStage(PipelineStage.TwoScaleTessellation, "Two-scale Neper tessellation");
         string? smallTess = null, twoScaleTess = null;
+        neperMissing?.Throw();
         if (neper is not null)
         {
             var (small, twoScale) = TwoScaleExport.RunNeper(neper, layout, neperDir, config.Model.NeperRegularization);
