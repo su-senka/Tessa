@@ -26,11 +26,13 @@ dotnet run --project src/Tessa.Desktop
 - **New Run** — edit a configuration as a grouped form. Problems are shown next to the field
   they concern as you type; Run is enabled when the configuration is valid. *Run Again* on a
   run loads that run's exact configuration (including its seed) here.
-- **Run** — *Overview* (grains, twinned grains, lamellae, twinned volume fraction, time per
-  stage), *Grains* (sortable table: click a column header, again to reverse — the accessible view of everything charted), *Section*
+- **Run** — *Overview* (the twinned volume fraction as the lead figure, then grains, twinned
+  grains and lamellae; model, placement and seed; time per stage), *Grains* (sortable table: click a column header, again to reverse — the accessible view of everything charted), *Section*
   (see below), *Charts*
   (propensity and volume-fraction distributions, propensity against threshold, lamella
   position and width density; hover for values), *Files* (open or show outputs), *Log*.
+  *Run Again…* sits next to the tabs; *Export Tables…* and *Show in Finder* are in its *More*
+  (…) menu and in the File menu.
 - **Section** — an exact planar cut through the run's nested tessellation
   (`artifacts/geometry/nested.tess`): every grain, matrix layer and twin lamella the plane
   crosses, as polygons computed from the geometry (no mesh, no voxels). The plane is
@@ -95,9 +97,10 @@ dotnet run --project src/Tessa.Desktop
     intervals (up to six table rows), and below it the distribution over the realizations:
     every run as a dot over a box plot (quartiles, median, whiskers to Tukey's fences), with
     outliers as rings (the rule is in [studies.md](studies.md#outliers)). *Update Tables*
-    rereads the runs and writes study.csv, summary.csv and summary.md; *Fit in Regression*
-    opens study.csv in Regression; *Package for FEM…* writes one zip with the meshed runs
-    (`tessa study --package`; runs not yet meshed are listed in its README as missing).
+    rereads the runs and writes study.csv, summary.csv and summary.md. The *More* (…) menu
+    next to it has *Open summary.md*, *Fit in Regression* (opens study.csv in Regression) and
+    *Package for FEM…*, which writes one zip with the meshed runs (`tessa study --package`;
+    runs not yet meshed are listed in its README as missing).
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
   and **Use in New Run** points the configuration at the new files. Replacing existing inputs

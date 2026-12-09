@@ -199,7 +199,7 @@
 
     <!-- Inspector (trailing). -->
     <Border Grid.Column="2" Width="290" IsVisible="{Binding InspectorVisible}"
-            Background="{DynamicResource ContentBrush}"
+            Background="{DynamicResource InspectorBrush}"
             BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1,0,0,0">
       <ScrollViewer Margin="0,52,0,0">
         <views:InspectorView DataContext="{Binding Inspector}" Margin="16,4,16,16" />

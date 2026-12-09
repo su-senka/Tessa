@@ -239,6 +239,64 @@ public sealed class RenderingTests : IDisposable
         Assert.Equal(2 * (23 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
+    // On a 2× (Retina) display the 3D image must cover the same area as at 1× (dragging):
+    // drawing it with its DPI-scaled size as the source rectangle showed only its top-left
+    // quarter, magnified, so grains spilled out of the cube outline.
+    [Fact]
+    public async Task SceneViewDrawsTheSameAtEveryScale()
+    {
+        await Headless.Run(() =>
+        {
+            var square = new[]
+            {
+                new Tessa.Desktop.Rendering.SceneTriangle(new(0, 0, 0), new(1, 0, 0), new(1, 1, 0), 0xFFFF0000, 0, 7),
+                new Tessa.Desktop.Rendering.SceneTriangle(new(0, 0, 0), new(1, 1, 0), new(0, 1, 0), 0xFFFF0000, 0, 7),
+            };
+            var view = new Tessa.Desktop.Controls.SceneView
+            {
+                Triangles = square, ShowCube = false,
+                Camera = new Tessa.Desktop.Rendering.OrbitCamera(-90, 89, 0.6),
+            };
+            var window = new Window { Width = 300, Height = 300, Content = view };
+            window.Show();
+            // The red pixels' count and centre (in frame pixels).
+            (int Count, double X, double Y) Red()
+            {
+                view.Camera = view.Camera; // re-render
+                Dispatcher.UIThread.RunJobs();
+                var frame = window.CaptureRenderedFrame()!;
+                int w = frame.PixelSize.Width, h = frame.PixelSize.Height;
+                var pixels = new int[w * h];
+                var handle = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+                try { frame.CopyPixels(new PixelRect(0, 0, w, h), handle.AddrOfPinnedObject(), pixels.Length * 4, w * 4); }
+                finally { handle.Free(); }
+                // Red in either byte order (RGBA or BGRA): one outer channel bright, the rest dark.
+                bool IsRed(int p) => ((p >> 8) & 255) < 90 && (((p >> 16) & 255) > 150) != ((p & 255) > 150);
+                int count = 0;
+                double sx = 0, sy = 0;
+                for (int i = 0; i < pixels.Length; i++)
+                    if (IsRed(pixels[i])) { count++; sx += i % w; sy += i / w; }
+                return (count, sx / Math.Max(count, 1), sy / Math.Max(count, 1));
+            }
+            try
+            {
+                Tessa.Desktop.Controls.SceneView.RenderScalingOverride = 1;
+                var one = Red();
+                Tessa.Desktop.Controls.SceneView.RenderScalingOverride = 2;
+                var two = Red();
+                Assert.True(one.Count > 1000, $"{one}");
+                Assert.InRange(two.Count, one.Count * 0.95, one.Count * 1.05);
+                Assert.InRange(two.X, one.X - 3, one.X + 3);
+                Assert.InRange(two.Y, one.Y - 3, one.Y + 3);
+            }
+            finally
+            {
+                Tessa.Desktop.Controls.SceneView.RenderScalingOverride = null;
+                window.Close();
+            }
+        });
+    }
+
 #pragma warning disable CS0618 // screenshots only; the default PNG encoder is fine
     private static void SavePng(Avalonia.Media.Imaging.Bitmap frame, string path) => frame.Save(path);
 #pragma warning restore CS0618

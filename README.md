@@ -69,7 +69,9 @@ tessa plot lamellae --run <run> --out <prefix>
 tessa plot lamella-counts --study <study> --x <key> [--by <key>] --out <prefix>
 tessa plot disorientations --run <run>... [--permutations <n>] [--seed <n>] --out <prefix>
 tessa plot boundaries --run <run>... --out <prefix>
-          (distributions, lamellae, lamella-counts, disorientations, boundaries: --study <study> [--where key=value]... [--by key]... [--labels a,b,…])
+tessa plot tsed-lin --run <run>... [--grid <n>] [--c11 <GPa>] [--c12 <GPa>] [--c44 <GPa>] --out <prefix>
+tessa plot marking-tests --run <run>... [--groups 1,10,…] [--permutations <n>] [--seed <n>] --out <prefix>
+          (distributions, lamellae, lamella-counts, disorientations, boundaries, tsed-lin, marking-tests: --study <study> [--where key=value]... [--by key]... [--labels a,b,…])
 tessa plot grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>] --out <prefix>
 tessa doctor
 ```

@@ -245,6 +245,46 @@ public class ConfigTests
         Assert.False(model.IsReferenceModel);
     }
 
+    // The min-TSED search is off by default, changes the results when on, and must be a
+    // whole number >= 0.
+    [Fact]
+    public void MismatchSearchSweepsAreParsed()
+    {
+        Assert.Equal(0, ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir()).Model.MismatchSearchSweeps);
+        var cfg = TinyConfigMinimal();
+        cfg["model"] = System.Text.Json.JsonElement.Parse("""{ "mismatch_search_sweeps": 20 }""");
+        var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
+        Assert.Equal(20, model.MismatchSearchSweeps);
+        Assert.False(model.IsReferenceModel);
+        Assert.Equal(20, ConfigWriter.ModelToJson(model)["mismatch_search_sweeps"]!.GetValue<int>());
+
+        foreach (var bad in new[] { "-1", "2.5", "\"10\"" })
+        {
+            cfg["model"] = System.Text.Json.JsonElement.Parse("{ \"mismatch_search_sweeps\": " + bad + " }");
+            var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+            Assert.Contains("model.mismatch_search_sweeps: expected a whole number >= 0", ex.Errors);
+        }
+    }
+
+    [Fact]
+    public void MismatchFluctuationScaleIsParsed()
+    {
+        Assert.Equal(0, ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir()).Model.MismatchFluctuationScale);
+        var cfg = TinyConfigMinimal();
+        cfg["model"] = System.Text.Json.JsonElement.Parse("""{ "mismatch_fluctuation_scale": 0.039 }""");
+        var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
+        Assert.Equal(0.039, model.MismatchFluctuationScale);
+        Assert.True(model.IsReferenceModel); // no effect without a search
+        Assert.Equal(0.039, ConfigWriter.ModelToJson(model)["mismatch_fluctuation_scale"]!.GetValue<double>());
+
+        foreach (var bad in new[] { "-0.1", "\"0.1\"" })
+        {
+            cfg["model"] = System.Text.Json.JsonElement.Parse("{ \"mismatch_fluctuation_scale\": " + bad + " }");
+            var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+            Assert.Contains("model.mismatch_fluctuation_scale: expected a number >= 0", ex.Errors);
+        }
+    }
+
     // The Neper export option doesn't change the simulation results.
     [Fact]
     public void ConsistentNeperExportKeepsTheReferenceModel()

@@ -357,7 +357,7 @@ public static class ConfigLoader
             var known = new[]
             {
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "twin_variant_order", "placement_rules",
-                "random_streams", "consistent_neper_export", "neper_regularization",
+                "random_streams", "consistent_neper_export", "neper_regularization", "mismatch_search_sweeps", "mismatch_fluctuation_scale",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -408,8 +408,28 @@ public static class ConfigLoader
                 }
             }
 
+            int sweeps = 0;
+            if (el.TryGetProperty("mismatch_search_sweeps", out var sweepsEl))
+            {
+                if (sweepsEl.ValueKind == JsonValueKind.Number && sweepsEl.TryGetInt32(out var n) && n >= 0)
+                    sweeps = n;
+                else
+                    errors.Add("model.mismatch_search_sweeps: expected a whole number >= 0");
+            }
+
+            double fluctuationScale = 0;
+            if (el.TryGetProperty("mismatch_fluctuation_scale", out var scaleEl))
+            {
+                if (scaleEl.ValueKind == JsonValueKind.Number && scaleEl.TryGetDouble(out var l) && l >= 0 && double.IsFinite(l))
+                    fluctuationScale = l;
+                else
+                    errors.Add("model.mismatch_fluctuation_scale: expected a number >= 0");
+            }
+
             return new ModelOptions
             {
+                MismatchSearchSweeps = sweeps,
+                MismatchFluctuationScale = fluctuationScale,
                 ExactCellVolume = Flag("exact_cell_volume"),
                 FullPrecisionGeometry = Flag("full_precision_geometry"),
                 CanonicalNormalSign = Flag("canonical_normal_sign"),

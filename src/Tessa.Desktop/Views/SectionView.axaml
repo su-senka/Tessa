@@ -70,22 +70,19 @@
         <TextBlock Classes="headline" Text="{l:T 'Colour'}" Margin="4,8,4,0" />
         <Border Classes="group" Padding="12,10">
           <StackPanel Spacing="4">
-            <RadioButton GroupName="colour" Content="{l:T 'Orientation (IPF)'}" IsEnabled="{Binding HasOrientations}"
-                         ToolTip.Tip="{l:T 'Needs the cells’ orientations (*ori in the file)'}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Orientation}" />
-            <RadioButton GroupName="colour" Content="{l:T 'Phase (matrix, lamella)'}" IsVisible="{Binding IsRun}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Phase}" />
-            <RadioButton GroupName="colour" Content="{Binding GrainLabel}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Grain}" />
-            <RadioButton GroupName="colour" Content="{l:T 'Cell at the first scale'}" IsVisible="{Binding IsMultiscale}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Parent}" />
-            <RadioButton GroupName="colour" Content="{l:T 'Twinning propensity'}" IsVisible="{Binding IsRun}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=Propensity}" />
-            <RadioButton GroupName="colour" Content="{l:T 'Twin fraction error'}" IsVisible="{Binding IsRun}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=FractionError}" />
-            <RadioButton GroupName="colour" Content="{l:T 'Element quality (mesh)'}" IsVisible="{Binding ShowsMeshOptions}"
-                         ToolTip.Tip="{l:T 'Smallest dihedral angle of each element'}"
-                         IsChecked="{Binding Coloring, Converter={StaticResource EnumEquals}, ConverterParameter=ElementQuality}" />
+            <!-- A choice among up to seven: a pop-up button, not a column of radio buttons. -->
+            <ComboBox HorizontalAlignment="Stretch" SelectedValue="{Binding Coloring}" SelectedValueBinding="{ReflectionBinding Tag}"
+                      AutomationProperties.Name="{l:T 'Colour'}">
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.Orientation}" Content="{l:T 'Orientation (IPF)'}" IsEnabled="{Binding HasOrientations}"
+                            ToolTip.Tip="{l:T 'Needs the cells’ orientations (*ori in the file)'}" />
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.Phase}" Content="{l:T 'Phase (matrix, lamella)'}" IsVisible="{Binding IsRun}" />
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.Grain}" Content="{Binding GrainLabel}" />
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.Parent}" Content="{l:T 'Cell at the first scale'}" IsVisible="{Binding IsMultiscale}" />
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.Propensity}" Content="{l:T 'Twinning propensity'}" IsVisible="{Binding IsRun}" />
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.FractionError}" Content="{l:T 'Twin fraction error'}" IsVisible="{Binding IsRun}" />
+              <ComboBoxItem Tag="{x:Static vm:SectionColoring.ElementQuality}" Content="{l:T 'Element quality (mesh)'}" IsVisible="{Binding ShowsMeshOptions}"
+                            ToolTip.Tip="{l:T 'Smallest dihedral angle of each element'}" />
+            </ComboBox>
             <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Margin="0,4,0,0"
                        Text="{Binding SymmetryNote}" IsVisible="{Binding HasSymmetryNote}" />
             <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding ShowsIpfReference}">

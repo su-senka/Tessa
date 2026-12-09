@@ -126,6 +126,40 @@ public sealed class NestedGeometryTests : IDisposable
         Assert.InRange(BoundaryLamellae.PooledOverlap(contacts), 0.2, 5);
     }
 
+    // The in-plane eigenstrain jump on every boundary piece is χ_A ε_A − χ_B ε_B. With ε = I in
+    // every grain, |P I P|² = 2 on any plane, so the mismatch counts the area that is lamella on
+    // exactly one side; with the real eigenstrains it is non-negative and splits into a uniform
+    // and a fluctuating part.
+    [Fact]
+    public void BoundaryMismatchFollowsTheLamellaTraces()
+    {
+        var config = FixtureCase.Medium.WithInputs(FixtureCase.BaseConfig());
+        var inputs = Pipeline.ReadInputs(config);
+        var twinning = Pipeline.AnalyzeTwinning(config, inputs);
+        var geometry = Build("medium").Geometry;
+        var contacts = BoundaryLamellae.Compute(geometry);
+
+        var identity = BoundaryMismatch.Compute(geometry, _ => new BoundaryMismatch.Sym3(1, 1, 1, 0, 0, 0));
+        Assert.Equal(contacts.Count, identity.Count);
+        foreach (var (c, m) in contacts.Zip(identity))
+        {
+            Assert.Equal((c.CellA, c.CellB), (m.CellA, m.CellB));
+            Assert.Equal(c.Area, m.Area, 12);
+            Assert.Equal(2 * (c.LamellaA + c.LamellaB - 2 * c.Both), m.MeanSquare * m.Area, 12);
+            Assert.Equal(2 * Math.Pow((c.LamellaA - c.LamellaB) / c.Area, 2), m.Uniform, 12);
+        }
+
+        var real = Pipeline.Mismatches(geometry, twinning);
+        foreach (var (c, m) in contacts.Zip(real))
+        {
+            Assert.True(m.Uniform <= m.MeanSquare + 1e-15);
+            if (c.LamellaA == 0 && c.LamellaB == 0) Assert.Equal(0, m.MeanSquare);
+        }
+        var (ms, uniform, fluctuation) = BoundaryMismatch.Pooled(real);
+        Assert.True(ms > 0 && fluctuation > 0);
+        Assert.Equal(ms, uniform + fluctuation, 12);
+    }
+
     // nested.tess is consistent: every face belongs to one or two polyhedra (opposite signs),
     // its edges chain its vertices, and the scale section gives each cell's grain and layer.
     [Fact]

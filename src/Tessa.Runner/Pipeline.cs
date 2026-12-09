@@ -99,15 +99,28 @@ public static class Pipeline
         var cells = BuildCells(config, inputs, twinning, feret);
 
         BeginStage(PipelineStage.PlacingLamellae, "Placing lamellae", cells.Count);
-        var solverResult = SolverFactory.Build(config.SolverBackend).Solve(new SolverRequest
+        var solver = SolverFactory.Build(config.SolverBackend);
+        var solverSettings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams);
+        var solverResult = solver.Solve(new SolverRequest
         {
             Cells = cells,
-            Settings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams),
+            Settings = solverSettings,
             Rng = new Xoshiro256StarStar(request.Seed),
             Progress = progress is null ? null : new SyncProgress<int>(done => progress.Report(
                 new PipelineProgress(PipelineStage.PlacingLamellae, "Placing lamellae", done, cells.Count))),
             CancellationToken = cancellationToken,
         });
+        if (config.Model.MismatchSearchSweeps > 0)
+        {
+            var search = MismatchSearch.Run(
+                cells, MismatchSearch.Energy(inputs, twinning, fluctuationScale: config.Model.MismatchFluctuationScale), solver.Placement(cells, solverSettings),
+                config.Model.MismatchSearchSweeps, request.Seed,
+                progress is null ? null : new SyncProgress<(int Done, int Total)>(p => progress.Report(
+                    new PipelineProgress(PipelineStage.PlacingLamellae, "Lowering the boundary mismatch", p.Done, p.Total))),
+                cancellationToken);
+            manifest.MismatchSearch = search.ToJson();
+            RunnerLog.MismatchSearched(logger, search.InitialMismatch, search.FinalMismatch, search.Accepted, search.Moves);
+        }
         var backendName = ConfigLoader.SolverBackendToString(solverResult.Backend);
         RunnerLog.SolverSelected(logger, backendName);
 
@@ -235,21 +248,42 @@ public static class Pipeline
     public static JsonObject RebuildGeometry(string runDirectory) =>
         GeometryStage.Write(LoadGeometry(runDirectory), Path.Combine(runDirectory, "artifacts"));
 
-    // How the lamellae of neighbouring grains meet on their boundaries (BoundaryLamellae),
-    // from the run's rebuilt exact geometry.
-    public static IReadOnlyList<BoundaryLamellae.Contact> BoundaryContacts(string runDirectory) =>
-        BoundaryLamellae.Compute(LoadGeometry(runDirectory).Geometry);
+    // How the lamellae of neighbouring grains meet (BoundaryLamellae) and how incompatible
+    // their eigenstrains are on the boundaries (BoundaryMismatch), from one rebuild of the run's
+    // exact geometry.
+    public static (IReadOnlyList<BoundaryLamellae.Contact> Contacts, IReadOnlyList<BoundaryMismatch.Contact> Mismatches)
+        BoundaryAnalysis(string runDirectory)
+    {
+        var (result, twinning) = LoadGeometryAndTwinning(runDirectory);
+        return (BoundaryLamellae.Compute(result.Geometry), Mismatches(result.Geometry, twinning));
+    }
+
+    // The boundary mismatch of a finished run split into the proxy terms of MismatchEnergy.Parts.
+    public static MismatchEnergy.Parts MismatchParts(string runDirectory)
+    {
+        var (_, inputs, twinning, cells) = LoadRun(runDirectory);
+        return MismatchSearch.Energy(inputs, twinning).Components(cells.Select(c => MismatchSearch.Slabs(c.Lamellae)).ToList());
+    }
+
+    internal static IReadOnlyList<BoundaryMismatch.Contact> Mismatches(NestedGeometry geometry, TwinningParameters twinning) =>
+        BoundaryMismatch.Compute(geometry, cell => BoundaryMismatch.Sym3.From(twinning.LamellaEigenstrains[cell]));
 
     // The exact nested geometry of a finished run, rebuilt as RebuildGeometry describes.
-    internal static GeometryStage.Result LoadGeometry(string runDirectory)
-    {
-        var manifestPath = Path.Combine(runDirectory, "run.json");
-        var resultsPath = Path.Combine(runDirectory, "artifacts", "results.json");
-        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifestPath))!;
-        if (manifest["config"] is not JsonObject configJson)
-            throw new InvalidDataException($"{manifestPath} has no config.");
-        var config = ConfigLoader.LoadFromJson((JsonObject)configJson.DeepClone(), runDirectory);
+    internal static GeometryStage.Result LoadGeometry(string runDirectory) => LoadGeometryAndTwinning(runDirectory).Geometry;
 
+    internal static (GeometryStage.Result Geometry, TwinningParameters Twinning) LoadGeometryAndTwinning(string runDirectory)
+    {
+        var (config, inputs, twinning, cells) = LoadRun(runDirectory);
+        var (layout, _) = TwoScaleLayoutOf(config, inputs, twinning, cells);
+        return (GeometryStage.Build(inputs, twinning, layout), twinning);
+    }
+
+    // A finished run's inputs, twinning analysis and cells with their lamellae (results.json),
+    // the deterministic steps redone from run.json's config.
+    internal static (AppConfig Config, SimulationInputs Inputs, TwinningParameters Twinning, List<Cell> Cells) LoadRun(string runDirectory)
+    {
+        var resultsPath = Path.Combine(runDirectory, "artifacts", "results.json");
+        var config = RunConfig(runDirectory);
         var inputs = ReadInputs(config);
         var twinning = AnalyzeTwinning(config, inputs);
         var cells = BuildCells(config, inputs, twinning, ComputeGeometry(config, inputs, twinning));
@@ -271,8 +305,48 @@ public static class Pipeline
                 .ToList();
         }
 
-        var (layout, _) = TwoScaleLayoutOf(config, inputs, twinning, cells);
-        return GeometryStage.Build(inputs, twinning, layout);
+        return (config, inputs, twinning, cells);
+    }
+
+    // The config recorded in a run's run.json.
+    internal static AppConfig RunConfig(string runDirectory)
+    {
+        var manifestPath = Path.Combine(runDirectory, "run.json");
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifestPath))!;
+        if (manifest["config"] is not JsonObject configJson)
+            throw new InvalidDataException($"{manifestPath} has no config.");
+        return ConfigLoader.LoadFromJson((JsonObject)configJson.DeepClone(), runDirectory);
+    }
+
+    // A run's inner grains as a marked tessellation for MarkingTests: their orientations
+    // (sample → crystal matrices), exact volumes (clipped to the unit cube) and the pairs that
+    // share a face, with the face's area; indices are positions among the inner grains.
+    public static (IReadOnlyList<double[,]> Orientations, IReadOnlyList<double> Volumes, IReadOnlyList<MarkingTests.Pair> Pairs)
+        MarkedTessellation(string runDirectory)
+    {
+        var inputs = ReadInputs(RunConfig(runDirectory));
+        var inner = inputs.InnerCells.Order().ToArray();
+        var position = new Dictionary<int, int>();
+        for (int k = 0; k < inner.Length; k++) position[inner[k]] = k;
+
+        var polyhedra = CellPolyhedra.Compute(inputs.Generators, inputs.Radii);
+        var anyDirection = inputs.Generators.Select(_ => (IReadOnlyList<double>)[0.0, 0.0, 1.0]).ToList();
+        var volumes = FeretGeometry.ComputeClippedToUnitCube(inputs.Generators, inputs.Radii, anyDirection).CellVolumes;
+        var pairs = new List<MarkingTests.Pair>();
+        foreach (int cell in inner)
+        {
+            var vertices = polyhedra.VerticesOf(cell);
+            foreach (var (neighbor, local) in polyhedra.FacesOf(cell))
+            {
+                if (neighbor <= cell || !position.ContainsKey(neighbor)) continue;
+                var polygon = new Vec3[local.Length];
+                for (int k = 0; k < local.Length; k++)
+                    polygon[k] = new Vec3(vertices[3 * local[k]], vertices[3 * local[k] + 1], vertices[3 * local[k] + 2]);
+                pairs.Add(new MarkingTests.Pair(position[cell], position[neighbor], Vec3.Newell(polygon).Length / 2));
+            }
+        }
+        return (inner.Select(c => CubicDisorientation.Matrix(inputs.Orientations[c])).ToList(),
+            inner.Select(c => volumes[c]).ToList(), pairs);
     }
 
     // Twinning analysis, geometry and cell assembly — everything before the solver.
