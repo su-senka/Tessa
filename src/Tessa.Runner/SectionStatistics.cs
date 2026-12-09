@@ -1,3 +1,4 @@
+using Tessa.Crystallography;
 using Tessa.Geometry;
 
 namespace Tessa.Runner;
@@ -7,7 +8,7 @@ namespace Tessa.Runner;
 // lamella section its apparent thickness (the band's width across its trace in the plane).
 // Planes are random: a uniform direction through a uniform point of the core [¼, ¾]³. Grain
 // sections touching the cube's faces are flagged (an EBSD map drops grains cut by its edge).
-public static class SectionStatistics
+public static partial class SectionStatistics
 {
     private const double OnWall = 1e-9;
 
@@ -20,13 +21,18 @@ public static class SectionStatistics
         double TrueThickness, double Inclination, bool OnEdge);
 
     public sealed record Result(IReadOnlyList<SectionPlane> Planes, IReadOnlyList<GrainSection> Grains,
-        IReadOnlyList<LamellaSection> Lamellae);
-
-    public static Result Compute(string runDirectory, int planes, int seed)
+        IReadOnlyList<LamellaSection> Lamellae)
     {
-        var geometry = Pipeline.LoadGeometryAndTwinning(runDirectory).Geometry.Geometry;
-        return Compute(geometry, RandomPlanes(planes, seed));
+        // Section adjacency (SectionStatistics.Adjacency.cs): the boundary segments between
+        // touching section polygons, per plane the twin-trace summary, and the chains of twin
+        // traces connected across grain boundaries.
+        public IReadOnlyList<SectionBoundary> Boundaries { get; init; } = [];
+        public IReadOnlyList<TraceSummary> Traces { get; init; } = [];
+        public IReadOnlyList<TraceChain> Chains { get; init; } = [];
     }
+
+    public static Result Compute(string runDirectory, int planes, int seed) =>
+        Compute(runDirectory, planes, seed, new AdjacencyOptions());
 
     public static IReadOnlyList<SectionPlane> RandomPlanes(int count, int seed)
     {
@@ -43,7 +49,13 @@ public static class SectionStatistics
         return result;
     }
 
-    public static Result Compute(NestedGeometry geometry, IReadOnlyList<SectionPlane> planes)
+    public static Result Compute(NestedGeometry geometry, IReadOnlyList<SectionPlane> planes) =>
+        Compute(geometry, planes, null, new AdjacencyOptions());
+
+    // With each sub-cell's orientation (passive Bunge matrix, sample → crystal) for the
+    // disorientations across section boundaries (NaN without).
+    public static Result Compute(NestedGeometry geometry, IReadOnlyList<SectionPlane> planes,
+        Func<int, double[,]>? subCellOrientation, AdjacencyOptions options)
     {
         var tessellation = new Tessellation(
             geometry.Vertices,
@@ -52,11 +64,13 @@ public static class SectionStatistics
             null, null, null);
         var grains = new List<GrainSection>();
         var lamellae = new List<LamellaSection>();
+        var adjacency = new AdjacencyAccumulator(geometry, subCellOrientation, options);
         for (int p = 0; p < planes.Count; p++)
         {
             var plane = planes[p];
             var byGrain = new Dictionary<int, (double Area, double Twinned, int Lamellae, bool OnEdge)>();
-            foreach (var polygon in PlaneSection.Cut(tessellation, plane))
+            var sections = PlaneSection.Cut(tessellation, plane);
+            foreach (var polygon in sections)
             {
                 var sub = geometry.SubCells[polygon.Cell];
                 var layers = geometry.Grains[sub.Grain];
@@ -77,8 +91,14 @@ public static class SectionStatistics
             foreach (var (cell, acc) in byGrain.OrderBy(kv => kv.Key))
                 grains.Add(new GrainSection(p, cell, acc.Area, 2 * Math.Sqrt(acc.Area / Math.PI),
                     acc.Area > 0 ? acc.Twinned / acc.Area : 0, acc.Lamellae, acc.OnEdge));
+            adjacency.Add(p, plane, sections);
         }
-        return new Result(planes, grains, lamellae);
+        return new Result(planes, grains, lamellae)
+        {
+            Boundaries = adjacency.Boundaries,
+            Traces = adjacency.Traces,
+            Chains = adjacency.Chains,
+        };
     }
 
     // The band's width across its trace: the extent of the polygon along the in-plane direction

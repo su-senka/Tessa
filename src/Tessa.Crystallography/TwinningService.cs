@@ -66,6 +66,7 @@ public static class TwinningService
                 var e = g.Transpose() * td.StrainSymGL[i] * g;
                 return (IReadOnlyList<double>)[e[0, 0], e[1, 1], e[2, 2], e[1, 2], e[2, 0], e[0, 1]];
             }).ToList(),
+            Variants = td.Twsimax.ToList(),
         };
     }
 

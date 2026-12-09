@@ -511,6 +511,29 @@ public sealed partial class SectionViewModel : ObservableObject
         }
     }
 
+    // Export EBSD Map…: the section on screen as a virtual EBSD map (Tessa.Runner.VirtualEbsd),
+    // square grid, this step (in units of the cube's edge), no noise; the format from the file's
+    // extension (.ctf, else .ang), the ground truth next to it (<name>-truth.csv).
+    public const double EbsdStep = 0.0025;
+
+    public string EbsdName => string.Join('-',
+        Path.GetFileName(_workspace.TrimEnd(Path.DirectorySeparatorChar)), "ebsd",
+        Axis == SectionAxis.Oblique ? "oblique" : Axis.ToString().ToLowerInvariant(),
+        Position.ToString("0.00", CultureInfo.InvariantCulture)) + ".ang";
+
+    // Writes the map and returns the files written.
+    public async Task<IReadOnlyList<string>> ExportEbsdAsync(string path)
+    {
+        var format = path.EndsWith(".ctf", StringComparison.OrdinalIgnoreCase) ? Tessa.Runner.VirtualEbsd.FileFormat.Ctf : Tessa.Runner.VirtualEbsd.FileFormat.Ang;
+        var prefix = path.EndsWith(".ang", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ctf", StringComparison.OrdinalIgnoreCase)
+            ? path[..^4] : path;
+        var plane = Plane();
+        var workspace = _workspace;
+        return await Task.Run(() => Tessa.Runner.VirtualEbsd.Write(
+            Tessa.Runner.VirtualEbsd.FromRun(workspace, plane, new Tessa.Runner.VirtualEbsd.Options { Step = EbsdStep }),
+            prefix, [format]));
+    }
+
     private SectionPlane Plane()
     {
         var normal = Axis switch
