@@ -67,6 +67,11 @@ public sealed class TessellationViewModel : IPage
                 : $"{Num(max.X - min.X)} × {Num(max.Y - min.Y)} × {Num(max.Z - min.Z)}",
                 L.F("from ({0}, {1}, {2})", Num(min.X), Num(min.Y), Num(min.Z))),
         };
+        if (t.FormatVersion is { } format)
+            rows.Add(new InfoRow(L.T("Format"), format, t.Seeds is null ? null
+                : TessReader.StoresLaguerreWeights(format)
+                    ? L.T("Seed weights stored as w (Neper 7)")
+                    : L.T("Seed weights stored as radii √w (Neper 6 or older)")));
         if (t.ScaleIds is { Count: > 0 } scale) rows.Add(new InfoRow(L.T("Scales"), (scale[0].Length).ToString(CultureInfo.InvariantCulture)));
         var orientation = new List<InfoRow>
         {
