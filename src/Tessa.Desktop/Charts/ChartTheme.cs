@@ -10,13 +10,13 @@ public sealed record ChartTheme(
 {
     public static ChartTheme Light { get; } = new(
         Surface: Color.FromHex("#FFFFFF"),
-        TextPrimary: Color.FromHex("#1D1D1F"),
-        TextSecondary: Color.FromHex("#646469"),
-        Grid: Color.FromHex("#EDEDF0"),
-        Axis: Color.FromHex("#C7C7CC"),
+        TextPrimary: Color.FromHex("#1C1C1C"),
+        TextSecondary: Color.FromHex("#5E5E5E"),
+        Grid: Color.FromHex("#EEEEEE"),
+        Axis: Color.FromHex("#C8C8C8"),
         Series1: Color.FromHex("#2a78d6"),
         Series2: Color.FromHex("#eb6834"),
-        Reference: Color.FromHex("#8E8E93"),
+        Reference: Color.FromHex("#8A8A8A"),
         // Sequential blue 100 → 700: near-zero recedes toward the light surface.
         Sequential: new[] { "#FFFFFF", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b" }
             .Select(Color.FromHex).ToArray(),
@@ -27,16 +27,16 @@ public sealed record ChartTheme(
             .Select(Color.FromHex).ToArray());
 
     public static ChartTheme Dark { get; } = new(
-        Surface: Color.FromHex("#2A2A2D"),
-        TextPrimary: Color.FromHex("#F5F5F7"),
-        TextSecondary: Color.FromHex("#A8A8AD"),
-        Grid: Color.FromHex("#38383B"),
-        Axis: Color.FromHex("#55555A"),
+        Surface: Color.FromHex("#1C1C1C"),
+        TextPrimary: Color.FromHex("#F8F8F8"),
+        TextSecondary: Color.FromHex("#A8A8A8"),
+        Grid: Color.FromHex("#2F2F2F"),
+        Axis: Color.FromHex("#464646"),
         Series1: Color.FromHex("#3987e5"),
         Series2: Color.FromHex("#d95926"),
-        Reference: Color.FromHex("#8E8E93"),
+        Reference: Color.FromHex("#8A8A8A"),
         // Same blue hue stepped for the dark surface: near-zero recedes toward the surface.
-        Sequential: new[] { "#2A2A2D", "#104281", "#184f95", "#1c5cab", "#2a78d6", "#5598e7", "#86b6ef", "#cde2fb" }
+        Sequential: new[] { "#1C1C1C", "#104281", "#184f95", "#1c5cab", "#2a78d6", "#5598e7", "#86b6ef", "#cde2fb" }
             .Select(Color.FromHex).ToArray(),
         Categorical: new[] { "#3987e5", "#d95926", "#00a888", "#d28e05", "#e24d8b", "#0aac23" }
             .Select(Color.FromHex).ToArray());

@@ -608,3 +608,149 @@ public sealed class SoftwareRendererTests
         Assert.Equal(50, p.X, 3);
     }
 }
+
+// Removing runs, studies and tessellations from the sidebar.
+public sealed class SidebarRemovalTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("tessa-sidebar-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private static string TinyConfig => Path.Combine(Headless.RepoRoot, "examples", "tiny", "config.json");
+
+
+    private sealed class AnswerDialogs(bool confirm) : IDialogs
+    {
+        public int Asked { get; private set; }
+        public Task<string?> OpenFileAsync(string title, IReadOnlyList<string>? patterns = null) => Task.FromResult<string?>(null);
+        public Task<string?> SaveFileAsync(string title, string suggestedName, IReadOnlyList<string>? patterns = null) => Task.FromResult<string?>(null);
+        public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
+        {
+            Asked++;
+            return Task.FromResult(confirm);
+        }
+    }
+
+    private SettingsStore SettingsWithRun(string runId)
+    {
+        var config = ConfigLoader.LoadConfig(TinyConfig) with { TargetPath = _dir, Seed = 1 };
+        SimulationRunner.RunSimulation(config, runIdOverride: runId, runNeper: false);
+        var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        settings.AddResultFolder(_dir);
+        return settings;
+    }
+
+    [Fact]
+    public void RemovingARunHidesItUntilShownAgain()
+    {
+        var settings = SettingsWithRun("to-hide");
+        using var shell = new MainWindowViewModel(settings);
+        var item = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "to-hide");
+        Assert.True(item.CanRemove);
+        Assert.False(shell.NewRunItem.CanRemove);
+        Assert.False(shell.ShowHiddenRunsCommand.CanExecute(null));
+        shell.SelectedItem = item;
+
+        shell.RemoveFromSidebar(item);
+
+        Assert.DoesNotContain(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "to-hide");
+        Assert.Same(shell.NewRunItem, shell.SelectedItem);
+        Assert.True(Directory.Exists(item.Run!.WorkspaceDir)); // the files stay
+        // Still hidden after a restart.
+        using (var again = new MainWindowViewModel(new SettingsStore(Path.Combine(_dir, "settings.json"))))
+            Assert.DoesNotContain(again.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "to-hide");
+
+        Assert.True(shell.ShowHiddenRunsCommand.CanExecute(null));
+        shell.ShowHiddenRunsCommand.Execute(null);
+        Assert.Contains(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "to-hide");
+        Assert.Empty(settings.Current.HiddenRuns);
+    }
+
+    [Fact]
+    public void TheMenuBarHidesTheRunShown()
+    {
+        var settings = SettingsWithRun("shown");
+        using var shell = new MainWindowViewModel(settings);
+        Assert.False(shell.HideCurrentRunCommand.CanExecute(null));
+        shell.SelectedItem = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "shown");
+        Assert.True(shell.HideCurrentRunCommand.CanExecute(null));
+
+        shell.HideCurrentRunCommand.Execute(null);
+
+        Assert.DoesNotContain(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "shown");
+        Assert.Same(shell.NewRun, shell.CurrentPage);
+    }
+
+    [Fact]
+    public async Task MovingARunToTheTrashAsksFirst()
+    {
+        var settings = SettingsWithRun("keep");
+        using var shell = new MainWindowViewModel(settings);
+        var dialogs = new AnswerDialogs(confirm: false);
+        shell.Dialogs = dialogs;
+        var run = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "keep").Run!;
+
+        await shell.MoveRunToTrashAsync(run);
+
+        Assert.Equal(1, dialogs.Asked);
+        Assert.True(Directory.Exists(run.WorkspaceDir));
+        Assert.Contains(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "keep");
+    }
+
+    [Fact]
+    public void RemovingAStudyKeepsItsFiles()
+    {
+        var studyFile = Path.Combine(_dir, "study", "study.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(studyFile)!);
+        File.WriteAllText(studyFile, $$"""{ "base_config": "{{TinyConfig.Replace("\\", "/")}}", "realizations": 1, "grid": {} }""");
+        var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        using var shell = new MainWindowViewModel(settings);
+        shell.OpenStudy(studyFile);
+        var item = Assert.IsType<SidebarItem>(shell.SelectedItem);
+        Assert.NotNull(item.StudyFile);
+
+        shell.RemoveFromSidebar(item);
+
+        Assert.DoesNotContain(shell.SidebarItems.OfType<SidebarItem>(), i => i.StudyFile is not null);
+        Assert.Empty(settings.Current.StudyFiles);
+        Assert.True(File.Exists(studyFile));
+        Assert.Same(shell.NewRunItem, shell.SelectedItem);
+    }
+
+    [Fact]
+    public void TheFreedesktopTrashKeepsWhereItCameFrom()
+    {
+        var data = Path.Combine(_dir, "xdg");
+        foreach (var round in new[] { "", ".2" })
+        {
+            var run = Path.Combine(_dir, "results", "run 1");
+            Directory.CreateDirectory(run);
+            File.WriteAllText(Path.Combine(run, "results.json"), "{}");
+
+            Trash.MoveFreedesktop(run, data);
+
+            Assert.False(Directory.Exists(run));
+            Assert.True(File.Exists(Path.Combine(data, "Trash", "files", "run 1" + round, "results.json")));
+            var info = File.ReadAllText(Path.Combine(data, "Trash", "info", "run 1" + round + ".trashinfo"));
+            Assert.StartsWith("[Trash Info]\nPath=" + Path.GetFullPath(run).Replace(" ", "%20"), info);
+            Assert.Contains("DeletionDate=", info);
+        }
+    }
+
+    // The system's own Trash (macOS, Windows): only with TESSA_TRASH_TEST=1, as it leaves a
+    // small "tessa-trash-test-…" folder in the Trash.
+    [Fact]
+    public void MovesAFolderToTheSystemTrash()
+    {
+        if (Environment.GetEnvironmentVariable("TESSA_TRASH_TEST") != "1" || OperatingSystem.IsLinux()) return;
+        var folder = Path.Combine(_dir, $"tessa-trash-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "note.txt"), "Moved here by Tessa's tests; safe to delete.");
+
+        Trash.Move(folder);
+
+        Assert.False(Directory.Exists(folder));
+        Assert.Throws<FileNotFoundException>(() => Trash.Move(folder));
+    }
+}

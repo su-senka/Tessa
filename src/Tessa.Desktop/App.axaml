@@ -26,7 +26,13 @@
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <!-- Fluent's own controls (checks, sliders, switches, selection) take ink, not blue. -->
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#1C1C1C" />
+        <ColorPaletteResources x:Key="Dark" Accent="#F8F8F8" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Tessa/Theme/Styles.axaml" />
   </Application.Styles>
 

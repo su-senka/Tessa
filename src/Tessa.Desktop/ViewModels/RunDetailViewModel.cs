@@ -374,7 +374,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         _ => stage,
     };
 
-    private static string FormatSize(long bytes) => bytes switch
+    internal static string FormatSize(long bytes) => bytes switch
     {
         < 1024 => $"{bytes} B",
         < 1024 * 1024 => Invariant($"{bytes / 1024.0:0.#} KB"),

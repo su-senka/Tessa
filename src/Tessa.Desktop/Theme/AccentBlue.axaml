@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Settings ▸ General ▸ Accent colour ▸ Blue: replaces the accent tokens of Tokens.axaml
+    (Services/AccentColors.cs adds this dictionary after it). Klein blue in light mode; in dark
+    mode a brighter blue of the same hue for fills, and a light one for links.
+    Contrast (WCAG): white on #002FA7 10.7:1, #002FA7 on the light canvas 9.5:1;
+    white on #2F5BEA 5.5:1, the fill against dark cards 3.1:1, #8EA6FF on dark surfaces >= 7.3:1.
+    The selected grain stays ink with a halo: blue would vanish on blue orientation colours.
+    Primary buttons use PrimaryFillBrush (Tokens.axaml), the same in both accents.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="AccentBrush" Color="#002FA7" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#002FA7" />
+      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#1F002FA7" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="AccentBrush" Color="#2F5BEA" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#8EA6FF" />
+      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#472F5BEA" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+</ResourceDictionary>

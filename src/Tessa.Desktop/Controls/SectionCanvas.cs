@@ -81,9 +81,14 @@ public sealed class SectionCanvas : Control
 
         if (SelectedCid is { } cid)
         {
-            var accent = new Pen(new SolidColorBrush(ThemeColor("AccentTextBrush", Colors.DodgerBlue)), 2.2);
+            var halo = new Pen(new SolidColorBrush(ThemeColor("SelectionHaloBrush", Colors.White)), 4.6);
+            var line = new Pen(new SolidColorBrush(ThemeColor("SelectionBrush", Colors.Black)), 2.2);
             foreach (var shape in Shapes.Where(s => s.Cid == cid))
-                context.DrawGeometry(null, accent, Polygon(shape.Points, t));
+            {
+                var polygon = Polygon(shape.Points, t);
+                context.DrawGeometry(null, halo, polygon);
+                context.DrawGeometry(null, line, polygon);
+            }
         }
     }
 
