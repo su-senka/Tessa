@@ -691,5 +691,9 @@
   "Move “{0}” to the Trash?": "Přesunout „{0}“ do koše?",
   "The run's folder and all its files ({0}) go to the Trash. You can put them back from there.": "Složka běhu se všemi soubory ({0}) se přesune do koše. Odtud ji můžete vrátit.",
   "Could not move {0} to the Trash: {1}": "{0} se nepodařilo přesunout do koše: {1}",
-  "Stop the study before removing it from the sidebar.": "Než studii odeberete z bočního panelu, zastavte ji."
+  "Stop the study before removing it from the sidebar.": "Než studii odeberete z bočního panelu, zastavte ji.",
+  "Export EBSD Map…": "Exportovat mapu EBSD…",
+  "Export EBSD Map": "Exportovat mapu EBSD",
+  "The section as an EBSD map (.ang or .ctf, square grid, step {0} of the cube) with its ground truth (-truth.csv)": "Řez jako mapa EBSD (.ang nebo .ctf, čtvercová síť, krok {0} hrany krychle) se skutečnými hodnotami (-truth.csv)",
+  "The EBSD map can't be written: {0}": "Mapu EBSD nelze zapsat: {0}"
 }
