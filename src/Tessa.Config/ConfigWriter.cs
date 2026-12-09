@@ -51,6 +51,8 @@ public static class ConfigWriter
         ["random_streams"] = ConfigLoader.RandomStreamsToString(model.RandomStreams),
         ["consistent_neper_export"] = model.ConsistentNeperExport,
         ["neper_regularization"] = model.NeperRegularization,
+        ["mismatch_search_sweeps"] = model.MismatchSearchSweeps,
+        ["mismatch_fluctuation_scale"] = model.MismatchFluctuationScale,
     };
 
     private static JsonArray Numbers(IEnumerable<double> values) =>

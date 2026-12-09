@@ -15,7 +15,9 @@ results so far. Every run records its options in `run.json` (`model`, with
   "placement_rules": "tessa",
   "random_streams": "shared",
   "consistent_neper_export": false,
-  "neper_regularization": false
+  "neper_regularization": false,
+  "mismatch_search_sweeps": 0,
+  "mismatch_fluctuation_scale": 0
 }
 ```
 
@@ -29,6 +31,8 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `consistent_neper_export` | `false` | Keep the two Neper segment files consistent; the original export can crash Neper. |
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
 | `neper_regularization` | `false` | Run Neper's lamellar pass with `-regularization 1`, as the original code did. |
+| `mismatch_search_sweeps` | `0` | Min-TSED search: re-place lamellae to lower the eigenstrain mismatch on grain boundaries. |
+| `mismatch_fluctuation_scale` | `0` | The energy of the min-TSED search: 0 for the mean-square mismatch, ℓ > 0 for the calibrated proxy. |
 
 ## `exact_cell_volume` (S1)
 
@@ -171,6 +175,86 @@ fraction actually in `2scale.tess` is not measured by the run.
 
 The difference between `exact_fraction` and `solver_fraction` is the error of the sampled
 volume function (up to about 0.01 on the medium test fixture); `exact_cell_volume` reduces it.
+
+## `mismatch_search_sweeps` (min-TSED search)
+
+The paper places every grain's lamellae independently of its neighbours. This option adds a
+search for low-energy configurations of the whole microstructure, a step towards "the
+realizations with the lowest TSED". The paper's conclusions name that search as future work.
+
+The energy is a geometric proxy, the **eigenstrain mismatch** on grain boundaries (see
+*Lamellae across grain boundaries* in [studies.md](studies.md)). A lamella's eigenstrain
+E_L (Eq. 3.4) is sym(b ⊗ n): compatible across its own twinning plane, so a lamella stores
+elastic energy where it ends, mostly on grain boundaries. On a boundary piece with normal m
+the eigenstrain jumps by Δε = χ_A ε_A − χ_B ε_B (χ = 1 on a lamella). Only its in-plane
+part J = P Δε P (P = I − m⊗m) violates Hadamard's compatibility condition. The search
+minimises U = Σ over boundaries ∫ |J|² dA. That's evaluated from the grains' lamella slabs by
+convex clipping of the boundary faces, without building the nested geometry.
+
+After the solver has placed all lamellae, simulated annealing (`MismatchSearch`) runs
+`sweeps × (twinning grains)` moves:
+
+- **Move:** pick a twinning grain and re-place its lamellae with the solver's own per-grain
+  placement. Every grain keeps the paper's model: its number of lamellae, spacing, widths and
+  target volume fraction.
+- **Acceptance:** with probability min(1, exp(−ΔU/T)).
+- **Temperature:** falls geometrically from T₀ to T₀/1000. T₀ makes a typical uphill move
+  from the start accepted with probability ½.
+- **Result:** the best configuration seen.
+- **Random numbers:** from the run seed's generator jumped (cells + 1) times, so a seed
+  reproduces the search.
+
+`run.json` records `mismatch_search`: moves, accepted moves and the pooled mean square of J
+before and after.
+
+**What it does and doesn't do.** On the paper's tessellation, 50 sweeps take a few seconds.
+In tests on 5 realizations each of κ ∈ {0, 30} and ε ∈ {0.1, 0.2}:
+
+- the mismatch fell by 20–50 %;
+- every grain kept its twinned volume fraction;
+- lamellae continued across boundaries more often;
+- grains ended up with fewer, wider lamellae;
+- the linear-elastic energy TSED-lin (`tessa plot tsed-lin`) fell in every run, by 15 % on
+  average.
+
+**The cube faces.** About 40 % of the twinning grains are cut by the faces of the unit cube.
+The energy has no faces on the cube walls, so the search lowers it by moving these grains'
+lamellae out of the cube: the twinned volume inside the cube fell by about 11 %. Most of the
+TSED-lin drop comes from that: per unit of twinned volume in the cube it fell by only 2 %.
+How lamellae ending on the cube faces should count depends on the FEM boundary conditions
+and is still open.
+
+The mean-square proxy is local: it doesn't reward finely alternating lamellae, whose mismatch
+elastic fields cancel a short distance from the boundary. `mismatch_fluctuation_scale` (below)
+accounts for that. Its relation to the TSED of the FEM simulations (with plasticity) has not
+been calibrated yet. Treat the option as a research tool, not a model change.
+
+## `mismatch_fluctuation_scale` (calibrated proxy)
+
+The energy the search lowers. With the default 0 it is Σ_F ∫|J|² dA. With ℓ > 0 (in cube
+lengths) each boundary face F counts as
+
+  U_F + Φ_F · h_F / ℓ
+
+- U_F = |∫_F J dA|² / |F|: the uniform part, the mismatch of a homogeneous twinned fraction on
+  each side;
+- Φ_F = ∫_F |J|² dA − U_F: the fluctuation, from where lamellae end on the face;
+- h_F: the mean thickness of the lamellae on F (area-weighted over both sides).
+
+A uniform jump relaxes over the grain, a fluctuating one only over about a lamella thickness,
+so the fluctuation counts in proportion to h_F. `tessa plot tsed-lin` writes the terms per
+run (`proxy_uniform`, `proxy_fluctuation`, `proxy_fluctuation_thickness`). A least-squares fit
+of TSED-lin on 280 runs with independent placement (the paper's κ × ε design, 10 realizations each) gave
+549 U + 14 240 Φh (MJ/m³), so ℓ = 549 / 14 240 ≈ 0.039.
+
+- **Fit:** R² = 0.98 on the fitted runs. On 40 runs before and after a search with the mean
+  square it kept R² = 0.96; the mean square alone dropped from 0.94 to 0.76 there.
+- **Search with ℓ = 0.039** (the same 20 starting configurations, 50 sweeps): TSED-lin fell
+  by 19 % on average against 15 % with the mean square, more in all 20 runs, and twice as
+  much at ε = 0.2. Per unit of twinned volume in the cube it fell by 11 % against 2 %. The
+  cube faces still cost twinned volume (8 %).
+- The coefficients depend on the elastic constants and on TSED-lin's periodic boundary
+  conditions. Without a search (`mismatch_search_sweeps` 0) the option changes nothing.
 
 ## Not available as options
 

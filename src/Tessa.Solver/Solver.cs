@@ -8,6 +8,14 @@ public abstract class Solver
     public abstract string Backend { get; }
     public abstract SolverResult Solve(SolverRequest request);
 
+    // The lamellae the backend places in one cell with the given random stream (empty for a
+    // cell that doesn't twin), as Solve does for every cell. `cells` are all cells of the run
+    // (the deterministic backend scales by their largest volume fraction).
+    public abstract Func<Cell, Xoshiro256StarStar, List<Lamella>> Placement(IReadOnlyList<Cell> cells, SolverSettings settings);
+
+    // Cells that get lamellae: inner grains whose twinning propensity exceeds the threshold.
+    public static bool Twins(Cell cell) => cell.IsInner && cell.TwinningPropensity > cell.TwinningThreshold;
+
     // Calls place(cell, rng) for every cell. With RandomStreams.Shared the cells share the
     // request's generator and are placed in order; with PerGrain cell i gets its own copy
     // jumped i + 1 times and the cells are placed in parallel. Placing one cell must touch

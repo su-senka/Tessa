@@ -119,6 +119,11 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
     public object? Inspector { get; }
 
     public IReadOnlyList<StatTile> Tiles { get; }
+    // The summary's one lead figure (the twinned volume fraction, the run's result) and the rest.
+    public StatTile LeadTile => Tiles[^1];
+    public IReadOnlyList<StatTile> SecondaryTiles => Tiles.Take(Tiles.Count - 1).ToList();
+    // Model · placement · seed, under the summary (the inspector has the details).
+    public string RunFacts => string.Join(" · ", new[] { ModelLabel, SolverLabel, SeedLabel }.Where(t => t.Length > 0));
     public IReadOnlyList<StageTiming> Stages { get; }
     public bool HasStages => Stages.Count > 0;
     public IReadOnlyList<OutputFile> Files { get; }
@@ -279,6 +284,14 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         };
         foreach (var (key, label) in new[] { ("exact_cell_volume", L.T("Exact grain volumes")), ("full_precision_geometry", L.T("Full-precision geometry")), ("canonical_normal_sign", L.T("Canonical normal sign")) })
             modelRows.Add(new InfoRow(label, model[key]!.GetValue<bool>() ? L.T("On") : L.T("Off")));
+        // Runs made before the option have no mismatch_search_sweeps entry: the search was off.
+        if (model["mismatch_search_sweeps"]?.GetValue<int>() is int sweeps and > 0)
+        {
+            var search = m["mismatch_search"];
+            modelRows.Add(new InfoRow(L.T("Min-TSED search"), L.P(sweeps, "{0} sweep|{0} sweeps|{0} sweeps") + (search is null ? ""
+                : L.F(", mismatch {0:G3} → {1:G3}",
+                    search["initial_mean_square"]!.GetValue<double>(), search["final_mean_square"]!.GetValue<double>()))));
+        }
 
         return
         [

@@ -306,6 +306,11 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 L.T("Drop very narrow segments from both Neper files. The original export makes Neper crash on some grains.")),
             F("model.neper_regularization", L.T("Neper regularization"), FieldKind.Toggle,
                 L.T("The original export's \"-regularization 1\". It merges or removes thin lamellae; use it only to reproduce older runs.")),
+            F("model.mismatch_search_sweeps", L.T("Min-TSED search"), FieldKind.OptionalInteger,
+                L.T("Sweeps of simulated annealing that re-place single grains' lamellae to lower the eigenstrain mismatch on grain boundaries. Empty: off (reference)."),
+                placeholder: L.T("Off")),
+            F("model.mismatch_fluctuation_scale", L.T("Search energy scale"), FieldKind.Number,
+                L.T("0: the search lowers the mean-square mismatch. ℓ > 0 (cube lengths): the uniform part plus the fluctuating part weighted by lamella thickness / ℓ, fitted to the linear-elastic energy at ℓ = 0.039.")),
         ]));
         Sections.Add(new ConfigSection(L.T("Output"), null,
         [

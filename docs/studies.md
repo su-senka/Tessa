@@ -141,6 +141,8 @@ tessa plot lamella-counts --study S --by kappa --x eps --out fig            # Fi
 tessa plot lamellae --study S --where kappa=0 --where eps=0.2 --out fig     # Fig. 8
 tessa plot disorientations --study S --where eps=0.1 --by kappa --out fig   # orientation statistics
 tessa plot boundaries --study S --where eps=0.2 --by kappa --out fig        # lamellae across boundaries
+tessa plot tsed-lin --study S --by kappa --grid 64 --out fig                # linear-elastic energy
+tessa plot marking-tests --study S --where eps=0.1 --groups 1,10 --out fig  # Pawlas et al. (2020) tests
 ```
 
 `--where key=value` keeps runs with that grid value (repeatable; grid keys or their short
@@ -185,3 +187,89 @@ overlap ratios per panel; `<prefix>-boundaries.csv` gives per run the number of 
 pooled (area-weighted) overlap Σ A∩B / Σ (A·B/|F|) and the mean trace angle. Tessa places
 lamellae independently per grain, so these statistics are the baseline for a
 neighbour-aware lamella model.
+
+The CSV also gives the **eigenstrain mismatch** on the boundaries
+(`Tessa.Geometry.BoundaryMismatch`). A lamella's eigenstrain, the paper's
+E_L = ½(FᵀF − I) with F = I + s a₁⊗n₁ (Eq. 3.4) rotated to the sample frame, is
+sym(b ⊗ n₁): compatible across its own twinning plane, so a lamella stores elastic energy
+where it ends. On a grain-boundary piece with normal m the eigenstrain jumps by
+Δε = χ_A ε_A − χ_B ε_B (χ = 1 on a lamella), and it is compatible exactly when its in-plane
+part J = P Δε P (P = I − m⊗m) vanishes (Hadamard's jump condition). Per run, area-weighted
+over all boundaries:
+
+- `mismatch_mean_square`: the mean of |J|² (Frobenius norm, strain²);
+- `mismatch_uniform`: the part a homogeneous twinned fraction on each side would give,
+  |mean J|² per boundary;
+- `mismatch_fluctuation`: the rest, from where lamellae end on the boundary, which the
+  neighbour's lamellae can match or not.
+
+These are geometric measures, not energies: turning them into one needs a stiffness and a
+length scale.
+
+### Linear-elastic energy (TSED-lin)
+
+`tsed-lin` solves linear elasticity on an n³ voxel grid of the unit cube (`--grid`, a power
+of two, default 64). It uses an FFT solver: Moulinec & Suquet's basic scheme, periodic, with
+zero mean stress (`Tessa.Elasticity`).
+
+- **Grains:** each voxel belongs to the Laguerre cell nearest in power distance. Its lamellae
+  are the intervals of (x − g)·n.
+- **Matrix voxels:** cubic B2 stiffness in the grain's orientation.
+- **Lamella voxels:** the same stiffness in the twin orientation, plus the eigenstrain E_L
+  (Eq. 3.4).
+- **Elastic constants:** C11 = 162, C12 = 129, C44 = 34 GPa (Mercier et al. 1980); change
+  them with `--c11`, `--c12`, `--c44`.
+
+`<prefix>-tsed-lin.csv` gives per run, in MJ/m³:
+
+- the mean energy density ½ (ε − ε*) : C : (ε − ε*) over the cube, its lamellae and its
+  matrix;
+- the same over the core [1/8, 7/8]³, away from the periodic boundaries;
+- the boundary mismatch of `boundaries` next to it.
+
+It is a validator for the mismatch measure, not the paper's TSED. It has no plasticity, no
+load and periodic instead of the FEM boundary conditions. Its values are therefore much larger
+than an elastoplastic FEM's and only comparable between runs.
+
+- **Grid:** the energy converges roughly linearly with the voxel size (about 11 % above the
+  128³ value at 64³). Differences between runs are stable already at 64³ (2 s per run;
+  10 s at 128³).
+- **Solver tests:**
+  - a laminate matches the exact solution to 10⁻⁶;
+  - a compatible twin lamella stores no energy;
+  - a spherical inclusion is within 10 % of Eshelby's energy.
+
+### Independence of orientations (Pawlas et al. 2020)
+
+`marking-tests` applies the tests of Pawlas, Karafiátová & Heller (Spatial Statistics 39,
+2020, 100469) to each run's inner grains. Each test is run on two statistics:
+
+- the weighted mean disorientation Δ̄ of neighbouring grains (`avg`: two-sided Monte Carlo
+  rank test);
+- the weighted disorientation distribution function F̄(β) on 51 points of [0°, 62.8°] (`erl`:
+  global envelope test with the extreme rank length ordering, ties at maximum rank).
+
+Each statistic comes with three weights: binary `b`, volume ratio `v` and √(face area) `a`.
+Neighbours, face areas and volumes come from the exact Laguerre cells clipped to the cube.
+
+The null model keeps the tessellation and permutes the orientations, `--permutations`
+times (default 1999):
+
+- `--groups 1`: among all inner grains (independent marking);
+- `--groups k`: within k groups of almost equal size ordered by grain volume (random
+  labelling restricted to k groups).
+
+`<prefix>-marking-tests.csv` has one row per run, k and weight: Δ̄, its null mean and SD, and
+the two p-values.
+
+`<prefix>-marking-tests.png` is the paper's Fig. 8 for the first run of each panel (binary
+weights, the first k): F̄(β) minus the mean of the permuted functions, against the 95 %
+global envelope of the permuted functions for the ERL measure. Centring makes small departures
+visible; the test rejects at 5 % where the curve leaves the band.
+
+On a lattice test case:
+
+- independent marking kept the 5 % level;
+- spatially smooth orientations were rejected;
+- volume-dependent orientations were seen by the `v` weights only, as in the paper;
+- the restricted test with the right k didn't reject them.

@@ -62,12 +62,12 @@
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
-  <!-- Grouped boxes (System Settings style). -->
+  <!-- Grouped boxes (System Settings style): white on the grey canvas, a hairline, no shadow. -->
   <Style Selector="Border.group">
     <Setter Property="Background" Value="{DynamicResource GroupBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource GroupBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{StaticResource GroupRadius}" />
     <Setter Property="Padding" Value="14,4" />
   </Style>
   <Style Selector="Border.row">
@@ -100,15 +100,31 @@
     <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
   </Style>
 
-  <!-- Buttons: macOS push-button proportions. -->
+  <!-- Buttons: macOS push buttons, a surface with a hairline and a half-point shadow (not
+       Fluent's grey slab). -->
   <Style Selector="Button">
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="12,3" />
     <Setter Property="MinHeight" Value="24" />
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button:not(.toolbar):not(.link):not(.sortHeader):not(.runCell) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource ButtonShadow}" />
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
   </Style>
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="White" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
@@ -126,6 +142,7 @@
   <Style Selector="Button.toolbar">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="MinWidth" Value="32" />
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,0" />
@@ -153,6 +170,13 @@
   </Style>
   <Style Selector="ToggleButton.toolbar:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+  </Style>
+  <!-- More (…) pull-down: a push button holding only the symbol. -->
+  <Style Selector="Button.more">
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="MinWidth" Value="28" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
   <Style Selector="Button.link">
     <Setter Property="Background" Value="Transparent" />
@@ -262,10 +286,24 @@
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
   </Style>
 
-  <!-- Stat tiles: label, then value. -->
+  <!-- Summary: one lead figure, the rest secondary (one grouped box, hairlines between). -->
+  <Style Selector=":is(TextBlock).leadValue">
+    <Setter Property="FontSize" Value="34" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="-0.6" />
+  </Style>
   <Style Selector=":is(TextBlock).statValue">
-    <Setter Property="FontSize" Value="22" />
+    <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.vrule">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+    <Setter Property="Margin" Value="20,2" />
+  </Style>
+  <!-- Bars that measure (stage timings): neutral data ink, the accent stays for actions. -->
+  <Style Selector="ProgressBar.data">
+    <Setter Property="Foreground" Value="{DynamicResource DataBrush}" />
   </Style>
 
   <!-- Progress. -->

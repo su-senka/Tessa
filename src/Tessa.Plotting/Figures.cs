@@ -176,6 +176,53 @@ public static class Figures
         return SaveGrid(plots, 2, path, 1300, 380 * panels.Count);
     }
 
+    // Pawlas, Karafiátová & Heller (2020), Fig. 8, centred: the weighted disorientation
+    // distribution F̄(β) of neighbouring grains minus its mean under the permutation null
+    // model, with the 95 % global ERL envelope of the permuted functions. The test rejects
+    // independent marking at 5 % about where the curve leaves the band. One panel per run.
+    public static string MarkingEnvelopes(
+        IReadOnlyList<(string Label, double[] Beta, double[] Observed, double[] NullMean, double[] Lower, double[] Upper, double PAvg, double PErl, int Permutations)> panels,
+        string path)
+    {
+        var accent = Color.FromHex("#257de0");
+        var band = Color.FromHex("#8a9199").WithAlpha(0.28);
+        double extent = 1e-3;
+        foreach (var p in panels)
+            for (int r = 0; r < p.Beta.Length; r++)
+                extent = Math.Max(extent, Math.Max(Math.Abs(p.Observed[r] - p.NullMean[r]),
+                    Math.Max(Math.Abs(p.Lower[r] - p.NullMean[r]), Math.Abs(p.Upper[r] - p.NullMean[r]))));
+        extent *= 1.1;
+
+        var plots = panels.Select((p, i) =>
+        {
+            var plot = new Plot();
+            var lower = p.Lower.Select((v, r) => v - p.NullMean[r]).ToArray();
+            var upper = p.Upper.Select((v, r) => v - p.NullMean[r]).ToArray();
+            var fill = plot.Add.FillY(p.Beta, lower, upper);
+            fill.FillColor = band;
+            fill.LineWidth = 0;
+            fill.LegendText = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"95 % global envelope, {p.Permutations} permutations");
+            plot.Add.HorizontalLine(0, 1, Colors.Black.WithAlpha(0.35), LinePattern.Dotted);
+            var observed = plot.Add.ScatterLine(p.Beta, p.Observed.Select((v, r) => v - p.NullMean[r]).ToArray(), accent);
+            observed.LineWidth = 2;
+            observed.LegendText = "observed";
+            plot.Title(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{p.Label}   p(avg) = {p.PAvg:0.###}, p(erl) = {p.PErl:0.####}"), 13);
+            plot.YLabel("F̄(β) − permutation mean", 13);
+            if (i == panels.Count - 1) plot.XLabel("Disorientation angle β (°)", 13);
+            plot.Axes.SetLimits(0, p.Beta[^1], -extent, extent);
+            plot.Grid.MajorLineColor = Colors.Black.WithAlpha(0.06);
+            plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericFixedInterval(10);
+            plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericFixedInterval(0.05);
+            plot.Legend.ShadowColor = Colors.Transparent;
+            plot.Legend.OutlineColor = Colors.Black.WithAlpha(0.15);
+            if (i == 0) plot.ShowLegend(Alignment.UpperLeft); else plot.HideLegend();
+            return plot;
+        }).ToList();
+        return SaveRows(plots, path, Width, 260 * plots.Count);
+    }
+
     // Disorientation angles (degrees) between neighbouring grains as a density histogram,
     // with the same grains' random pairs (the texture's uncorrelated distribution) and
     // Mackenzie's distribution for uniform orientations as outlines; one panel per group.

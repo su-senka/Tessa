@@ -7,12 +7,11 @@
   <ScrollViewer>
     <StackPanel MaxWidth="720" Margin="24,8,24,32" Spacing="6">
 
-      <!-- Document bar: which config, and what's wrong with it. -->
-      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+      <!-- Document bar: where the config lives (the toolbar names it) and its file actions. -->
+      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
         <StackPanel Spacing="2" VerticalAlignment="Center">
-          <TextBlock Classes="title2" Text="{Binding Editor.DisplayName}" />
-          <TextBlock Classes="callout secondary" Text="{Binding Editor.FilePath}" TextTrimming="CharacterEllipsis"
-                     IsVisible="{Binding Editor.HasFile}" />
+          <TextBlock Classes="callout secondary" Text="{Binding Editor.FilePath}" TextTrimming="LeadingCharacterEllipsis"
+                     ToolTip.Tip="{Binding Editor.FilePath}" IsVisible="{Binding Editor.HasFile}" />
           <TextBlock Classes="callout secondary" Text="{l:T 'Not saved — loaded from a run or edited.'}" IsVisible="{Binding !Editor.HasFile}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

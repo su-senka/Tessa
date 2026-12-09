@@ -177,20 +177,10 @@ public sealed class AnnealingSolver : Solver
 {
     public override string Backend => "annealing";
 
-    public override SolverResult Solve(SolverRequest request)
-    {
-        var cells = request.Cells;
-        if (cells.Count == 0)
-            return new SolverResult(SolverBackend.Annealing, "ok", "Annealing solver: no cells provided");
-
-        PlaceAll(request, (cell, rng) =>
-        {
-            if (!cell.IsInner || cell.TwinningPropensity <= cell.TwinningThreshold)
-            {
-                cell.Lamellae = [];
-                return;
-            }
-            var state = AnnealingHelpers.SimulatedAnnealing(
+    public override Func<Cell, Xoshiro256StarStar, List<Lamella>> Placement(IReadOnlyList<Cell> cells, SolverSettings settings) =>
+        (cell, rng) => !Twins(cell)
+            ? []
+            : AnnealingHelpers.SaveLamellae(cell, AnnealingHelpers.SimulatedAnnealing(
                 cell,
                 rng,
                 tol: SolverConstants.SaTolerance,
@@ -199,11 +189,18 @@ public sealed class AnnealingSolver : Solver
                 d: SolverConstants.SaCenterPerturbation,
                 l: SolverConstants.SaWidthPerturbation,
                 t0: SolverConstants.SaInitialTemperature,
-                alpha: SolverConstants.SaCoolingAlpha);
-            cell.Lamellae = AnnealingHelpers.SaveLamellae(cell, state);
-        });
+                alpha: SolverConstants.SaCoolingAlpha));
 
-        var placed = cells.Where(c => c.IsInner && c.TwinningPropensity > c.TwinningThreshold).ToList();
+    public override SolverResult Solve(SolverRequest request)
+    {
+        var cells = request.Cells;
+        if (cells.Count == 0)
+            return new SolverResult(SolverBackend.Annealing, "ok", "Annealing solver: no cells provided");
+
+        var place = Placement(cells, request.Settings);
+        PlaceAll(request, (cell, rng) => cell.Lamellae = place(cell, rng));
+
+        var placed = cells.Where(Twins).ToList();
         int processed = placed.Count;
         int totalLamellae = placed.Sum(c => c.NumberOfLamellae());
         return new SolverResult(
