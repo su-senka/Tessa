@@ -42,3 +42,8 @@ TestResults/
 
 # Native build output
 artifacts/
+
+# Python
+__pycache__/
+.pytest_cache/
+*.egg-info/

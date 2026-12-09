@@ -1,6 +1,7 @@
 using Tessa.Cli;
 using Tessa.Cli.Commands;
 using Tessa.Config;
+using Tessa.Neper;
 using Xunit;
 
 namespace Tessa.UnitTests;
@@ -233,6 +234,21 @@ public class CliTests
 
         var compatCheck = checks.First(c => c.Name == "dotnet-compat");
         Assert.Equal("ok", compatCheck.Status);
+    }
+
+    [Fact]
+    public void DoctorCommand_NeperCheckReportsTheVersion()
+    {
+        var seven = DoctorCommand.NeperCheck("/opt/neper", _ => NeperVersion.Parse("7.0.1"));
+        Assert.Equal("ok", seven.Status);
+        Assert.Contains("version 7.0.1 (>= 7", seven.Detail);
+
+        var four = DoctorCommand.NeperCheck("/opt/neper", _ => NeperVersion.Parse("4.10.2-22"));
+        Assert.Equal("ok", four.Status);
+        Assert.Contains("version 4.10.2-22 (< 7", four.Detail);
+
+        Assert.Equal("warn", DoctorCommand.NeperCheck("/opt/neper", _ => null).Status);
+        Assert.Equal("warn", DoctorCommand.NeperCheck(null, _ => throw new InvalidOperationException()).Status);
     }
 
     [Fact]

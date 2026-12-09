@@ -6,11 +6,18 @@ namespace Tessa.Neper;
 public interface INeperRunner
 {
     void Run(IReadOnlyList<string> arguments, string workingDirectory);
+
+    // The Neper version, which decides the input syntax (NeperSyntax); null when unknown,
+    // in which case the Neper ≤ 6 syntax is used.
+    NeperVersion? Version => null;
 }
 
 public sealed class NeperProcessRunner(string executable, double? timeoutSeconds = null) : INeperRunner
 {
     public string Executable { get; } = executable;
+
+    // Detected once per executable (`neper --version`).
+    public NeperVersion? Version => NeperVersion.Detect(Executable);
 
     public void Run(IReadOnlyList<string> arguments, string workingDirectory) =>
         ProcessRunner.RunCommand([Executable, .. arguments], workingDirectory, timeoutSeconds, check: true);

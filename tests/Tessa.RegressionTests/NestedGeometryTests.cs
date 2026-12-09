@@ -1,4 +1,5 @@
 using System.Globalization;
+using Tessa.Crystallography;
 using Tessa.Geometry;
 using Tessa.Infra;
 using Tessa.RegressionTests.Support;
@@ -141,6 +142,55 @@ public sealed class NestedGeometryTests : IDisposable
         Assert.True(double.IsNaN(SectionStatistics.Slope([(0, 1), (1, 3)])));
         var hull = SectionStatistics.ConvexHull([(0, 0), (1, 0), (1, 1), (0, 1), (0.5, 0.5)]);
         Assert.Equal(4, hull.Count);
+    }
+
+    // Section adjacency: every section polygon's perimeter is its part on the cube's faces plus
+    // the boundaries it shares with its neighbours; kinds follow the sub-cells' grains and phases.
+    [Fact]
+    public void SectionBoundariesMakeUpThePolygonPerimeters()
+    {
+        var built = Build("medium");
+        var geometry = built.Geometry;
+        var planes = SectionStatistics.RandomPlanes(4, seed: 5);
+        var result = SectionStatistics.Compute(geometry, planes, SectionStatistics.SubCellOrientations(built),
+            new SectionStatistics.AdjacencyOptions());
+        var tessellation = new Tessellation(geometry.Vertices, geometry.Faces.Select(f => f.Vertices).ToList(),
+            geometry.SubCellFaces.Select(l => l.Select(x => (x.Face, x.Front)).ToArray()).ToList(), null, null, null);
+        static bool OnWall(Vec3 a, Vec3 b)
+        {
+            foreach (var (x, y) in new[] { (a.X, b.X), (a.Y, b.Y), (a.Z, b.Z) })
+                if ((Math.Abs(x) < 1e-9 && Math.Abs(y) < 1e-9) || (Math.Abs(x - 1) < 1e-9 && Math.Abs(y - 1) < 1e-9)) return true;
+            return false;
+        }
+        for (int p = 0; p < planes.Count; p++)
+        {
+            var shared = new Dictionary<int, double>();
+            foreach (var b in result.Boundaries.Where(b => b.Plane == p))
+            {
+                shared[b.SubCellA] = shared.GetValueOrDefault(b.SubCellA) + b.Length;
+                shared[b.SubCellB] = shared.GetValueOrDefault(b.SubCellB) + b.Length;
+                var (a, c) = (geometry.SubCells[b.SubCellA], geometry.SubCells[b.SubCellB]);
+                Assert.Equal(a.Grain != c.Grain, b.AcrossGrains);
+                Assert.Equal(a.IsLamella && c.IsLamella && a.Grain != c.Grain, b.Kind == "lamella-lamella");
+                Assert.InRange(b.Disorientation, 0, CubicDisorientation.MaxDegrees + 1e-6);
+            }
+            foreach (var polygon in PlaneSection.Cut(tessellation, planes[p]))
+            {
+                double perimeter = 0, wall = 0;
+                for (int i = 0; i < polygon.Points.Length; i++)
+                {
+                    var (a, b) = (polygon.Points[i], polygon.Points[(i + 1) % polygon.Points.Length]);
+                    perimeter += (b - a).Length;
+                    if (OnWall(a, b)) wall += (b - a).Length;
+                }
+                Assert.Equal(perimeter - wall, shared.GetValueOrDefault(polygon.Cell), 9);
+            }
+        }
+        // Twin boundaries inside a grain are the {114} twin's disorientation, the same everywhere.
+        var twin = result.Boundaries.Where(b => b.Kind == "twin").Select(b => b.Disorientation).ToList();
+        Assert.NotEmpty(twin);
+        Assert.All(twin, d => Assert.Equal(twin[0], d, 6));
+        Assert.Equal(result.Traces.Sum(t => t.LamellaSections), result.Chains.Where(c => c.Aligned).Sum(c => c.Length));
     }
 
     [Fact]

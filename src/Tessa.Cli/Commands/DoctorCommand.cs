@@ -44,10 +44,7 @@ internal static class DoctorCommand
 
         checks.Add(NativeLibraryCheck());
 
-        var neperPath = NeperExecutable.Discover();
-        checks.Add(neperPath is not null
-            ? new("tool:neper", "ok", $"found at {neperPath}")
-            : new("tool:neper", "warn", "not found in PATH or TESSA_NEPER"));
+        checks.Add(NeperCheck(NeperExecutable.Discover(), path => NeperVersion.Detect(path)));
 
         var gmshPath = GmshExecutable.Discover();
         checks.Add(gmshPath is not null
@@ -60,6 +57,22 @@ internal static class DoctorCommand
             : new("tool:cmake", "warn", "not found in PATH; needed to build the native library from source"));
 
         return checks;
+    }
+
+    // Neper's location and version: Neper 7 reads seed weights as the Laguerre weight
+    // w = r² and renames -regularization to -reg, so the inputs depend on it.
+    internal static DoctorCheck NeperCheck(string? path, Func<string, NeperVersion?> detect)
+    {
+        if (path is null) return new("tool:neper", "warn", "not found in PATH or TESSA_NEPER");
+        return detect(path) switch
+        {
+            { IsAtLeast7: true } v => new("tool:neper", "ok",
+                $"found at {path}, version {v.Text} (>= 7: seed weights written as w = r², -reg)"),
+            { } v => new("tool:neper", "ok",
+                $"found at {path}, version {v.Text} (< 7: seed weights written as radii, -regularization)"),
+            null => new("tool:neper", "warn",
+                $"found at {path}, but `neper --version` printed no version; inputs are written for Neper <= 6"),
+        };
     }
 
     private static DoctorCheck NativeLibraryCheck()

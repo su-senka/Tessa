@@ -59,6 +59,14 @@ dotnet run --project src/Tessa.Desktop
   Tessa wrote the geometry offer *Build Geometry*, which derives it from the run's
   configuration and results.
 
+  The share menu (top right of the section) also has **Export EBSD Map…**: the plane on screen
+  as a virtual EBSD map, EDAX `.ang` or Oxford `.ctf` (from the file name's extension), on a
+  square grid with step 0.0025 of the cube's edge, with the ground truth of every point
+  (grain, lamella, phase, variant, exact orientation) in `<name>-truth.csv` beside it. The
+  geometry is rebuilt from the run's configuration, so the run's inputs must still be in place.
+  `tessa ebsd` has the other options (step, hexagonal grid, noise, non-indexed points); see
+  [ebsd.md](ebsd.md) for the formats and the Euler conventions.
+
   **3D** shows the block instead: the plane cuts it (the part with n · p ≤ offset stays,
   capped by the exact section; *Cut at the plane* off shows the whole cube), with the same
   colours. Drag to rotate, scroll to zoom, double-click to reset the view; clicking selects a
@@ -83,7 +91,9 @@ dotnet run --project src/Tessa.Desktop
   for a multiscale tessellation *Cell at the first scale*. The orientation colours are the
   cubic ones; for a file of another crystal symmetry (Neper writes triclinic unless told
   `-oricrysym cubic`) the page says so. Clicking a cell shows its id, volume (area in 2D),
-  seed, weight, Bunge angles and multiscale ids; the inspector describes the file. Opened
+  seed, Laguerre weight w (with the radius √w), Bunge angles and multiscale ids; the
+  inspector describes the file, including its format version: from 3.6 (Neper 7) the file
+  stores seed weights as w, before as radii √w, and the page converts them. Opened
   files stay in the sidebar under *Tessellations* (*Remove Tessellation from Sidebar* drops
   one).
 - **Study** — `tessa study` (see [studies.md](studies.md)). *File → New Study…* creates
@@ -155,7 +165,7 @@ same for the command-line figures.
 *General*: the interface language; the accent colour (*Ink*, the default, leaves colour to the
 results; *Blue* marks links, the selected sidebar row and controls, applied at once; primary
 buttons carry the logo's navy gradient in both);
-and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper, and an optional
+and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
 path to the Neper executable. Settings are stored in
 `~/Library/Application Support/Tessa/settings.json`.
 

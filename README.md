@@ -73,6 +73,9 @@ tessa plot tsed-lin --run <run>... [--grid <n>] [--c11 <GPa>] [--c12 <GPa>] [--c
 tessa plot marking-tests --run <run>... [--groups 1,10,…] [--permutations <n>] [--seed <n>] --out <prefix>
           (distributions, lamellae, lamella-counts, disorientations, boundaries, tsed-lin, marking-tests: --study <study> [--where key=value]... [--by key]... [--labels a,b,…])
 tessa plot grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>] --out <prefix>
+tessa plot sections --run <run>... [--planes <n>] [--seed <s>] [--align-cutoff <deg>] [--min-segment <l>] --out <prefix>
+tessa ebsd <run dir> [--plane x|y|z] [--offset <d>] [--normal "a b c"] [--step <s>] [--grid square|hex]
+           [--format ang|ctf|both] [--noise <deg>] [--non-indexed <f>] [--seed <n>] [--scale <µm>] [--out <prefix>]
 tessa doctor
 ```
 
@@ -112,12 +115,27 @@ these commands.
   interrupted study, and writes `study.csv` (one row per run, ready for `tessa fit`) and
   per-grid-point summaries in the paper's form: mean, SD and the 95% Student-t interval. Mesh
   its runs afterwards with `tessa mesh`. See [docs/studies.md](docs/studies.md).
+- `plot sections` cuts runs with random planes and reports what an EBSD map would show: grain
+  and lamella sections, which section polygons touch (with disorientations), and whether twin
+  traces meet and line up across grain boundaries (see
+  [docs/studies.md](docs/studies.md)).
+- `ebsd` writes an exact section of a run as a virtual EBSD map (EDAX `.ang`, Oxford `.ctf`) on a
+  square or hexagonal grid, optionally with orientation noise and non-indexed points, and the
+  ground truth of every point (grain, lamella, phase, variant, orientation) as CSV. See
+  [docs/ebsd.md](docs/ebsd.md) for the Euler conventions and how to load the maps in MTEX and orix.
 - `doctor` checks the .NET runtime, the native voro++ library, Neper, Gmsh and CMake.
 
 Each run creates a workspace under `target_path`:
 
 - `runs_subdir` (default): `target_path/runs/<run_id>/`
 - `target_subdir`: `target_path/<run_id>/`
+
+## Python
+
+`python/tessa_io` is a small package (numpy and pandas only) that loads a run's outputs —
+`results.json`, `fraction_check.csv`, `subcells.csv`, the ground truth of virtual EBSD maps —
+into pandas DataFrames, with the tables documented in its
+[README](python/tessa_io/README.md).
 
 ## Reproducibility
 
@@ -212,7 +230,11 @@ review the diff (see `tests/Tessa.RegressionTests/Fixtures/README.md`).
   library from elsewhere.
 - **[Neper](https://neper.info/)** — builds the two-scale tessellation (`small.tess`: grains,
   `2scale.tess`: grains split into lamellae). Must be on `PATH` (or set `TESSA_NEPER`); with
-  `tessa run --no-neper` only its input files are written (`artifacts/neper/`).
+  `tessa run --no-neper` only its input files are written (`artifacts/neper/`). Neper 4.10
+  through 7 work: Tessa reads the version (`neper --version`) and, for Neper 7, writes the
+  seed weights as Laguerre weights w = r² and uses the new option names (`-reg`); for older
+  versions, or without Neper, the input files are the original ones byte for byte. `run.json`
+  records the version under `neper`, and `tessa doctor` reports it.
 - **[Gmsh](https://gmsh.info/)** (optional) — `tessa mesh` runs it as an external program
   (GPL, never linked). On `PATH` or set `TESSA_GMSH`.
 
