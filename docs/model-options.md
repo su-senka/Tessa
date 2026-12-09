@@ -38,6 +38,7 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `mismatch_search_sweeps` | `0` | Min-TSED search: re-place lamellae to lower the eigenstrain mismatch on grain boundaries. |
 | `mismatch_fluctuation_scale` | `0` | The energy of the min-TSED search: 0 for the mean-square mismatch, ℓ > 0 for the calibrated proxy. |
 | `mismatch_cube_faces` | `"free"` | How the min-TSED search treats grains cut by the cube: `"periodic"`, `"frozen"` or `"keep-in-cube"`. |
+| `lamella_width_exponent` | `1` | Widths ∝ L^α instead of ∝ L (L = the grain's Feret length); 0.5 gives the Kittel-type √L. See below. |
 | `neighbour_coupling` | `"none"` | **Prototype.** `"positions"` or `"variants"`: neighbour-aware lamellae, sampled after the solver. |
 | `neighbour_coupling_strength` | `0` | θ of the coupled model (0: no coupling). |
 | `neighbour_coupling_sweeps` | `20` | Metropolis moves per grain that has a choice. |
@@ -325,3 +326,15 @@ not). It can't be combined with `mismatch_search_sweeps`.
   direction is exactly 0, the reference model gives a volume fraction of 0; the Python code
   divided by zero (∞, clamped to 1). Zero is the physically sensible value and the case does
   not occur in practice, so there is no switch.
+
+## `lamella_width_exponent`
+
+`min_lamella_width` and `max_lamella_width` are fractions of each grain's Feret length L along
+its twinning normal, so lamella widths are proportional to grain size. A balance of elastic
+energy (∝ L³) and twin-wall energy (∝ L²) predicts widths ∝ √L instead, above a critical grain
+size. With α ≠ 1 the relative widths are multiplied by (L / L_med)^(α − 1), with L_med the
+median Feret length of the inner grains: a median grain keeps its widths, larger grains get
+relatively thinner (α < 1) lamellae and need more of them for the same twin fraction (up to
+`max_lamellae_per_cell`). Distances from the boundary and between lamellae stay ∝ L. Which
+exponent the material follows is a question for measured data (a log–log slope of twin width
+against grain size).

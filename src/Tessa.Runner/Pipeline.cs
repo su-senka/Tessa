@@ -297,6 +297,18 @@ public static class Pipeline
         return (BoundaryLamellae.Compute(result.Geometry), Mismatches(result.Geometry, twinning));
     }
 
+    // The lamella contacts of a finished run with each pair's cubic disorientation (degrees).
+    public static IReadOnlyList<(BoundaryLamellae.Contact Contact, double Disorientation)> ContactsWithDisorientation(string runDirectory)
+    {
+        var (config, inputs, twinning, cells) = LoadRun(runDirectory);
+        var (layout, _) = TwoScaleLayoutOf(config, inputs, twinning, cells);
+        var geometry = GeometryStage.Build(inputs, twinning, layout).Geometry;
+        var matrices = inputs.Orientations.Select(CubicDisorientation.Matrix).ToArray();
+        return BoundaryLamellae.Compute(geometry)
+            .Select(c => (c, CubicDisorientation.Angle(matrices[c.CellA], matrices[c.CellB]) * 180 / Math.PI))
+            .ToList();
+    }
+
     // The boundary mismatch of a finished run split into the proxy terms of MismatchEnergy.Parts.
     public static MismatchEnergy.Parts MismatchParts(string runDirectory)
     {
@@ -416,6 +428,8 @@ public static class Pipeline
         AppConfig config, SimulationInputs inputs, TwinningParameters twinning, FeretResult feret)
     {
         bool exactVolume = config.Model.ExactCellVolume;
+        double widthExponent = config.Model.LamellaWidthExponent;
+        double medianLength = widthExponent == 1 ? 1 : MedianInnerFeretLength(inputs, feret);
         var cells = new List<Cell>(inputs.Generators.Count);
         for (int index = 0; index < inputs.Generators.Count; index++)
         {
@@ -436,8 +450,10 @@ public static class Pipeline
             double scale = Math.Abs(cell.B - cell.A);
             cell.MinDistanceFromEndpoints = scale * config.MinDistanceFromEndpoints;
             cell.MinDistanceAmongLamellae = scale * config.MinDistanceAmongLamellae;
-            cell.MinLamellaWidth = scale * config.MinLamellaWidth;
-            cell.MaxLamellaWidth = scale * config.MaxLamellaWidth;
+            // Widths ∝ L^α (ModelOptions.LamellaWidthExponent); α = 1 leaves them ∝ L untouched.
+            double widthScale = widthExponent == 1 ? scale : scale * Math.Pow(scale / medianLength, widthExponent - 1);
+            cell.MinLamellaWidth = widthScale * config.MinLamellaWidth;
+            cell.MaxLamellaWidth = widthScale * config.MaxLamellaWidth;
             cell.GrowthRates = config.GrowthRates.ToList();
             cell.Orientation = inputs.Orientations[index];
             cell.LamellaOrientation = twinning.LamellaOrientations[index];
@@ -447,6 +463,18 @@ public static class Pipeline
 
         ComputeTwinningThresholds(cells, config.CriticalPropensitySmallestCell, config.CriticalPropensityLargestCell);
         return cells;
+    }
+
+    // The median Feret length |B − A| of the inner grains (all grains if none is inner).
+    internal static double MedianInnerFeretLength(SimulationInputs inputs, FeretResult feret)
+    {
+        var lengths = Enumerable.Range(0, inputs.Generators.Count)
+            .Where(i => inputs.InnerCells.Count == 0 || inputs.InnerCells.Contains(i))
+            .Select(i => Math.Abs(feret.B[i] - feret.A[i]))
+            .Order()
+            .ToList();
+        int n = lengths.Count;
+        return n % 2 == 1 ? lengths[n / 2] : (lengths[n / 2 - 1] + lengths[n / 2]) / 2;
     }
 
     private static List<IReadOnlyList<double>> Column(IReadOnlyList<double> values) =>
