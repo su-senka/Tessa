@@ -51,6 +51,8 @@ public class LamellaOptionsConfigTests
         Assert.False(Load("""{ "spacing": "regular" }""").Model.IsReferenceModel);
         Assert.True(Load("""{ "count_mean": 5, "count_size_exponent": 2 }""").Model.IsReferenceModel);
         Assert.False(Load("""{ "count_law": "size-power" }""").Model.IsReferenceModel);
+        Assert.True(Load("""{ "band_count": 1, "band_gap_ratio": 3 }""").Model.IsReferenceModel);
+        Assert.False(Load("""{ "band_count": 2 }""", "annealing").Model.IsReferenceModel);
     }
 
     [Fact]
@@ -82,6 +84,8 @@ public class LamellaOptionsConfigTests
     [InlineData("""{ "count_law": "area" }""", "model.lamellae.count_law: expected one of reference, size-power")]
     [InlineData("""{ "count_mean": 0.5 }""", "model.lamellae.count_mean: expected a number >= 1")]
     [InlineData("""{ "count_size_exponent": 5 }""", "model.lamellae.count_size_exponent: expected a number in [-3, 3]")]
+    [InlineData("""{ "band_count": 0 }""", "model.lamellae.band_count: expected a whole number >= 1")]
+    [InlineData("""{ "band_gap_ratio": 0 }""", "model.lamellae.band_gap_ratio: expected a number in (0, 100]")]
     [InlineData("""{ "spacings": "rsa" }""", "model.lamellae: unknown keys: spacings")]
     [InlineData("""[]""", "model.lamellae: expected an object")]
     public void InvalidOptionsFail(string lamellae, string error) => Assert.Contains(error, Errors(lamellae));

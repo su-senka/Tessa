@@ -362,7 +362,9 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
     "cluster_spread": 0.1,
     "count_law": "reference",
     "count_mean": 2,
-    "count_size_exponent": 1
+    "count_size_exponent": 1,
+    "band_count": 1,
+    "band_gap_ratio": 1
   }
 }
 ```
@@ -376,6 +378,8 @@ options apart in EBSD-like sections ([studies.md](studies.md)).
 | `count_law` | `"reference"` | `"size-power"`: the number of lamellae grows with grain size. Deterministic solver only. |
 | `count_mean` | `2` | `"size-power"`: mean count of a grain of median size. |
 | `count_size_exponent` | `1` | `"size-power"`: a in mean count ∝ L^a. |
+| `band_count` | `1` | k > 1: every lamella is a band of k thin parallel twins with the same volume. |
+| `band_gap_ratio` | `1` | k > 1: matrix gap between the twins of a band, in twin thicknesses. |
 
 ### `spacing`
 
@@ -436,3 +440,25 @@ doesn't fit falls back to a single lamella, as in the paper's model.
 equivalent diameter (`count_size_slope`). It is positive even at a = 0 (small sections miss
 lamellae), but ordered in a; separating a = 0 from a = ½ takes of the order of 10³ twinned
 grain sections.
+
+### `band_count`, `band_gap_ratio` (bands)
+
+NiTi {114} twins may form bands of kinked material holding many thin twins rather than single
+crystallographic plates. With `band_count` k > 1 every lamella the solver places (centre c,
+half-width w, volume V) becomes a band of k twins of equal half-thickness t, centred on c,
+with matrix gaps of g × 2t between them (g = `band_gap_ratio`): centres
+c + (i − (k − 1)/2) · 2t(1 + g), i = 0 … k − 1. t is solved by bisection so that the twins hold
+the lamella's volume V, measured like the solver measures it (the grain's volume function).
+The band is wider than the lamella (by (k − 1) · g · 2t); it may spread into half of the free
+space on either side, towards the neighbouring lamellae or the grain's end. A band that doesn't
+fit with the requested ratio gets the largest ratio that does (with ratio 0 the band is the
+lamella itself, so one always fits). The twins are ordinary lamellae from then on: they appear
+in `results.json`, the Neper export, the exact geometry and the mesh like any other, and
+`max_lamellae_per_cell` limits the number of bands, not twins. The split is part of the
+per-grain placement, so it works with both solvers, the min-TSED search and the coupling
+prototypes. To keep the twins resolvable, use it with small `min_lamella_width` only where the
+mesh can afford layers of thickness 2t.
+
+**Statistic.** In sections, a band shows as a packet of thin parallel traces: many traces per
+twinned section, small gaps inside packets and large ones between them, so a large gap CV
+(like `"clustered"` spacing, but with regular gaps inside a packet).

@@ -161,6 +161,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         "count_law" => L.T("Lamellae per grain"),
         "count_mean" => L.T("Mean count of a median grain"),
         "count_size_exponent" => L.T("Count exponent a"),
+        "band_count" => L.T("Twins per band"),
+        "band_gap_ratio" => L.T("Gap in a band"),
         _ => key,
     };
 

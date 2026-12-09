@@ -361,7 +361,7 @@ public sealed class DeterministicSolver : Solver
             countLaw = (cell, rng) => DeterministicHelpers.SizePowerCount(
                 cell, settings.MaxLamellaePerCell, o.CountMean, o.CountSizeExponent, median, rng);
         }
-        return (cell, rng) => !Twins(cell)
+        return Bands.Wrap(o, (cell, rng) => !Twins(cell)
             ? []
             : DeterministicHelpers.Grow(
                 cell,
@@ -373,7 +373,7 @@ public sealed class DeterministicSolver : Solver
                 fixedNumPoints: true,
                 rules: settings.PlacementRules,
                 options: settings.Lamellae,
-                countLaw: countLaw);
+                countLaw: countLaw));
     }
 
     public override SolverResult Solve(SolverRequest request)
