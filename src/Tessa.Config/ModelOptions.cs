@@ -72,11 +72,60 @@ public sealed record ModelOptions
     // (tessa plot tsed-lin): ℓ ≈ 0.039 (docs/model-options.md).
     public double MismatchFluctuationScale { get; init; }
 
+    // How the min-TSED search treats grains cut by the cube's faces. The energy has no terms
+    // on the faces, so with Free (default) the search can lower it by moving the lamellae of
+    // cut grains outside the cube (each grain still keeps its twinned volume fraction).
+    // Periodic pairs opposite faces as boundaries (as the linear-elastic check does); Frozen
+    // leaves cut grains as placed; KeepInCube lets a cut grain move only if its twinned
+    // volume inside the cube stays within MismatchSearch.InCubeTolerance of its volume there.
+    public MismatchCubeFaces MismatchCubeFaces { get; init; } = MismatchCubeFaces.Free;
+
+    // PROTOTYPE, for discussion: neighbour-aware lamellae (the paper's future work iii), two
+    // candidate Gibbs-type models sampled after the solver (NeighbourCoupling): Positions
+    // favours lamellae of neighbouring grains meeting on their shared face; Variants lets a
+    // grain twin on any of its best variants above its threshold and favours variants
+    // compatible with the neighbours'. None (default): the paper's independent model.
+    public NeighbourCouplingKind NeighbourCoupling { get; init; } = NeighbourCouplingKind.None;
+
+    // θ of the coupled model (> 0: favour meeting / compatibility; 0: no coupling).
+    public double NeighbourCouplingStrength { get; init; }
+
+    // Metropolis sweeps of the coupled model: moves per grain with a choice.
+    public int NeighbourCouplingSweeps { get; init; } = 20;
+
     // True when the options give the reference simulation results (results.json); the
     // Neper export options don't affect them, nor does the fluctuation scale without a search
     // (with one, MismatchSearchSweeps > 0 already makes the model differ).
     public bool IsReferenceModel =>
-        this with { ConsistentNeperExport = false, NeperRegularization = false, MismatchFluctuationScale = 0 } == Default;
+        this with
+        {
+            ConsistentNeperExport = false, NeperRegularization = false, MismatchFluctuationScale = 0,
+            MismatchCubeFaces = MismatchCubeFaces.Free,
+            NeighbourCouplingStrength = NeighbourCoupling == NeighbourCouplingKind.None ? 0 : NeighbourCouplingStrength,
+            NeighbourCouplingSweeps = NeighbourCoupling == NeighbourCouplingKind.None ? Default.NeighbourCouplingSweeps : NeighbourCouplingSweeps,
+        } == Default;
+}
+
+public enum NeighbourCouplingKind
+{
+    None,
+    Positions,
+    Variants,
+}
+
+public enum MismatchCubeFaces
+{
+    // No terms on the cube's faces (the reference search).
+    Free,
+
+    // Opposite faces paired: a periodic cell.
+    Periodic,
+
+    // Grains cut by the cube are not moved.
+    Frozen,
+
+    // Cut grains keep their twinned volume inside the cube.
+    KeepInCube,
 }
 
 public enum RandomStreams

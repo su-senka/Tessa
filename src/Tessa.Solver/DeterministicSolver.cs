@@ -76,6 +76,9 @@ internal static class DeterministicHelpers
     internal static int PoissonStrategy(Cell cell, int maxLamellae, double maxFeret, Xoshiro256StarStar rng)
     {
         if (maxFeret <= 0) return 1;
+        // l_max = 1: the count is 1 (the truncated Poisson on {0} is 0). The original code
+        // raised an error here, so no earlier run depends on what happens.
+        if (maxLamellae == 1) return 1;
 
         double rate = cell.VolumeFraction <= 0.5
             ? cell.VolumeFraction / maxFeret

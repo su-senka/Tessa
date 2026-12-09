@@ -93,6 +93,13 @@ public sealed partial class SectionViewModel : ObservableObject
 
     public bool IsRun => _tessFile is null;
     public string? TessFile => _tessFile;
+
+    // A name for a saved image: the run (or file), the view and the plane.
+    public string ImageName => string.Join('-',
+        Path.GetFileNameWithoutExtension(_tessFile ?? _workspace.TrimEnd(Path.DirectorySeparatorChar)),
+        Is3D ? "3d" : "section",
+        Axis == SectionAxis.Oblique ? "oblique" : Axis.ToString().ToLowerInvariant(),
+        Position.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
     public Tessellation? Tessellation => _tess;
     public bool Is2D => _tess?.Dimension == 2;
     public bool Is3DGeometry => !Is2D;
@@ -122,6 +129,9 @@ public sealed partial class SectionViewModel : ObservableObject
 
     [ObservableProperty] private bool _hasGeometry;
     [ObservableProperty] private bool _isBuilding;
+
+    // False for a view driven by another one's controls (Compare Runs).
+    [ObservableProperty] private bool _showsControls = true;
     [ObservableProperty] private string? _message;
 
     [ObservableProperty] private SectionAxis _axis = SectionAxis.Z;

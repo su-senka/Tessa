@@ -174,6 +174,13 @@ public sealed class StudyTests : IDisposable
         Assert.Equal(before.Item1, File.GetLastWriteTimeUtc(keep));
         Assert.Equal(before.Item2, File.ReadAllText(redoResults));
 
+        // A run made before a model option existed (run.json without its key) still belongs.
+        var older = Path.Combine(StudyRunner.RunDirectory(d, plan.Runs[0]), "run.json");
+        var json = JsonNode.Parse(File.ReadAllText(older))!;
+        json["config"]!["model"]!.AsObject().Remove("neighbour_coupling");
+        File.WriteAllText(older, json.ToJsonString());
+        Assert.Equal(8, StudyRunner.Run(StudyRunner.Plan(d), new StudyRunOptions { Jobs = 2 }).Done);
+
         // An edited base config doesn't mix with the finished runs either.
         var baseCopy = Path.Combine(_dir, "base.json");
         File.WriteAllText(baseCopy, File.ReadAllText(TinyConfig())

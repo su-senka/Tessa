@@ -48,7 +48,7 @@ public static class ChartCard
                 Spacing = 2,
                 Children =
                 {
-                    new TextBlock { Classes = { "headline" }, Text = title },
+                    Header(title, avaPlot),
                     new TextBlock { Classes = { "subheadline", "secondary" }, Text = caption, TextWrapping = TextWrapping.Wrap },
                     Legend(content.Legend),
                     readout,
@@ -56,6 +56,30 @@ public static class ChartCard
                 },
             },
         };
+    }
+
+    private static Grid Header(string title, AvaPlot avaPlot)
+    {
+        var save = Tessa.Desktop.Services.ImageExport.Button(() => FileName(title) + ".png", (path, scale) =>
+        {
+            Tessa.Desktop.Services.ImageExport.SavePlot(avaPlot.Plot, avaPlot.Bounds.Size, path, scale);
+            return Task.CompletedTask;
+        });
+        save.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+        Grid.SetColumn(save, 1);
+        return new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Children = { new TextBlock { Classes = { "headline" }, Text = title, TextWrapping = TextWrapping.Wrap }, save },
+        };
+    }
+
+    // A file name from a title: letters, digits and dashes.
+    public static string FileName(string title)
+    {
+        var chars = title.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray();
+        var name = string.Join('-', new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        return name.Length == 0 ? "chart" : name[..Math.Min(name.Length, 60)];
     }
 
     // Text wears text colours; only the swatch carries the series colour.

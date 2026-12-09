@@ -311,6 +311,18 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 placeholder: L.T("Off")),
             F("model.mismatch_fluctuation_scale", L.T("Search energy scale"), FieldKind.Number,
                 L.T("0: the search lowers the mean-square mismatch. ℓ > 0 (cube lengths): the uniform part plus the fluctuating part weighted by lamella thickness / ℓ, fitted to the linear-elastic energy at ℓ = 0.039.")),
+            F("model.mismatch_cube_faces", L.T("Search at the cube's faces"), FieldKind.Choice,
+                L.T("Grains cut by the cube: with no terms on its faces, the search can move their lamellae out of the cube."),
+                [new("free", L.T("No terms (reference)")), new("periodic", L.T("Periodic")),
+                 new("frozen", L.T("Don't move cut grains")), new("keep-in-cube", L.T("Keep their twinned volume in the cube"))]),
+            F("model.neighbour_coupling", L.T("Neighbour-aware lamellae (prototype)"), FieldKind.Choice,
+                L.T("A candidate model for discussion, not a decided one. Positions: lamellae of neighbouring grains tend to meet on their shared face. Variants: a grain can twin on any of its three best variants above its threshold, preferring ones compatible with its neighbours."),
+                [new("none", L.T("Independent grains (reference)")), new("positions", L.T("Couple positions")),
+                 new("variants", L.T("Couple variants"))]),
+            F("model.neighbour_coupling_strength", L.T("Coupling strength θ"), FieldKind.Number,
+                L.T("0: no coupling. Larger values favour meeting lamellae or compatible variants more strongly.")),
+            F("model.neighbour_coupling_sweeps", L.T("Coupling sweeps"), FieldKind.WholeNumber,
+                L.T("Metropolis moves per grain that has a choice.")),
         ]));
         Sections.Add(new ConfigSection(L.T("Output"), null,
         [

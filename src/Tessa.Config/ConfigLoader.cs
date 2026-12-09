@@ -358,6 +358,7 @@ public static class ConfigLoader
             {
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "twin_variant_order", "placement_rules",
                 "random_streams", "consistent_neper_export", "neper_regularization", "mismatch_search_sweeps", "mismatch_fluctuation_scale",
+                "mismatch_cube_faces", "neighbour_coupling", "neighbour_coupling_strength", "neighbour_coupling_sweeps",
             };
             var unknownModelKeys = el.EnumerateObject()
                 .Select(p => p.Name)
@@ -426,9 +427,56 @@ public static class ConfigLoader
                     errors.Add("model.mismatch_fluctuation_scale: expected a number >= 0");
             }
 
+            var cubeFaces = MismatchCubeFaces.Free;
+            if (el.TryGetProperty("mismatch_cube_faces", out var facesEl))
+            {
+                switch (facesEl.ValueKind == JsonValueKind.String ? facesEl.GetString()!.Trim() : null)
+                {
+                    case "free": cubeFaces = MismatchCubeFaces.Free; break;
+                    case "periodic": cubeFaces = MismatchCubeFaces.Periodic; break;
+                    case "frozen": cubeFaces = MismatchCubeFaces.Frozen; break;
+                    case "keep-in-cube": cubeFaces = MismatchCubeFaces.KeepInCube; break;
+                    default: errors.Add("model.mismatch_cube_faces: expected one of free, periodic, frozen, keep-in-cube"); break;
+                }
+            }
+
+            var coupling = NeighbourCouplingKind.None;
+            if (el.TryGetProperty("neighbour_coupling", out var couplingEl))
+            {
+                switch (couplingEl.ValueKind == JsonValueKind.String ? couplingEl.GetString()!.Trim() : null)
+                {
+                    case "none": coupling = NeighbourCouplingKind.None; break;
+                    case "positions": coupling = NeighbourCouplingKind.Positions; break;
+                    case "variants": coupling = NeighbourCouplingKind.Variants; break;
+                    default: errors.Add("model.neighbour_coupling: expected one of none, positions, variants"); break;
+                }
+            }
+            double strength = 0;
+            if (el.TryGetProperty("neighbour_coupling_strength", out var strengthEl))
+            {
+                if (strengthEl.ValueKind == JsonValueKind.Number && strengthEl.TryGetDouble(out var t) && double.IsFinite(t))
+                    strength = t;
+                else
+                    errors.Add("model.neighbour_coupling_strength: expected a number");
+            }
+            int couplingSweeps = ModelOptions.Default.NeighbourCouplingSweeps;
+            if (el.TryGetProperty("neighbour_coupling_sweeps", out var couplingSweepsEl))
+            {
+                if (couplingSweepsEl.ValueKind == JsonValueKind.Number && couplingSweepsEl.TryGetInt32(out var m) && m >= 1)
+                    couplingSweeps = m;
+                else
+                    errors.Add("model.neighbour_coupling_sweeps: expected a whole number >= 1");
+            }
+            if (coupling != NeighbourCouplingKind.None && sweeps > 0)
+                errors.Add("model.neighbour_coupling: can't be combined with mismatch_search_sweeps > 0");
+
             return new ModelOptions
             {
+                NeighbourCoupling = coupling,
+                NeighbourCouplingStrength = strength,
+                NeighbourCouplingSweeps = couplingSweeps,
                 MismatchSearchSweeps = sweeps,
+                MismatchCubeFaces = cubeFaces,
                 MismatchFluctuationScale = fluctuationScale,
                 ExactCellVolume = Flag("exact_cell_volume"),
                 FullPrecisionGeometry = Flag("full_precision_geometry"),
@@ -544,6 +592,23 @@ public static class ConfigLoader
         PlacementRules.Tessa => "tessa",
         PlacementRules.Lamella22 => "lamella-2.2",
         _ => throw new ArgumentOutOfRangeException(nameof(rules))
+    };
+
+    public static string NeighbourCouplingToString(NeighbourCouplingKind kind) => kind switch
+    {
+        NeighbourCouplingKind.None => "none",
+        NeighbourCouplingKind.Positions => "positions",
+        NeighbourCouplingKind.Variants => "variants",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    public static string MismatchCubeFacesToString(MismatchCubeFaces faces) => faces switch
+    {
+        MismatchCubeFaces.Free => "free",
+        MismatchCubeFaces.Periodic => "periodic",
+        MismatchCubeFaces.Frozen => "frozen",
+        MismatchCubeFaces.KeepInCube => "keep-in-cube",
+        _ => throw new ArgumentOutOfRangeException(nameof(faces))
     };
 
     public static string RandomStreamsToString(RandomStreams streams) => streams switch

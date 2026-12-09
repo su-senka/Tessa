@@ -75,6 +75,9 @@ public sealed class SceneView : Control
     // (headless rendering is always at 1×, a Retina display at 2×).
     public static double? RenderScalingOverride { get; set; }
 
+    // Pixel scale for saving an image (ImageExport): renders anew at this scale.
+    public double? ExportScale { get; set; }
+
     public SceneView()
     {
         ClipToBounds = true;
@@ -128,7 +131,7 @@ public sealed class SceneView : Control
 
     public override void Render(DrawingContext context)
     {
-        double scaling = _dragging ? 1 : RenderScalingOverride ?? TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        double scaling = ExportScale ?? (_dragging ? 1 : RenderScalingOverride ?? TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         int w = (int)Math.Ceiling(Bounds.Width * scaling), h = (int)Math.Ceiling(Bounds.Height * scaling);
         if (w <= 0 || h <= 0) return;
         if (_bitmap is null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h || scaling != _renderScale)
