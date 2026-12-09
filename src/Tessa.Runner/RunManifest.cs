@@ -40,6 +40,9 @@ internal sealed class RunManifest
     // MismatchSearch.Result, written as "mismatch_search" when the search ran.
     public JsonObject? MismatchSearch { get; set; }
 
+    // The Neper used and the syntax of its input files, written as "neper".
+    public JsonObject? Neper { get; set; }
+
     // NeighbourCoupling.Result, written as "neighbour_coupling" when the coupled model ran.
     public JsonObject? NeighbourCoupling { get; set; }
 
@@ -87,6 +90,7 @@ internal sealed class RunManifest
             },
             ["fraction_check"] = FractionCheck,
             ["geometry"] = Geometry,
+            ["neper"] = Neper,
             ["stages"] = new JsonArray(_stages
                 .Select(s => (JsonNode)new JsonObject
                 {

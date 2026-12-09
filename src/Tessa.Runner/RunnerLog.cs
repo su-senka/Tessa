@@ -29,6 +29,9 @@ internal static partial class RunnerLog
     [LoggerMessage(Level = LogLevel.Information, Message = "Run finished in {Seconds:0.000} s: {Cells} cells, {Lamellae} lamellae")]
     public static partial void RunFinished(ILogger logger, double seconds, int cells, int lamellae);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Neper's version could not be read (neper --version); writing its inputs for Neper <= 6")]
+    public static partial void NeperVersionUnknown(ILogger logger);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Run cancelled")]
     public static partial void RunCancelled(ILogger logger);
 }
