@@ -18,11 +18,16 @@ public sealed record Tessellation(
 {
     public int Dimension { get; init; } = 3;
 
+    // The file's format version (**format, e.g. "3.5"; Neper 7 writes "3.6"), null when the
+    // file has none.
+    public string? FormatVersion { get; init; }
+
     // The cells' ids (*id; 1..n when the file has none), crystal symmetry (*crysym, e.g.
-    // "cubic", "hexagonal", "triclinic") and seeds (*seed: position and weight).
+    // "cubic", "hexagonal", "triclinic") and seeds (*seed: position and Laguerre weight,
+    // converted from the file's format; see TessSeed).
     public IReadOnlyList<int>? CellIds { get; init; }
     public string? CrystalSymmetry { get; init; }
-    public IReadOnlyList<(Vec3 Position, double Weight)>? Seeds { get; init; }
+    public IReadOnlyList<TessSeed>? Seeds { get; init; }
 
     public int CellCount => Dimension == 2 ? Faces.Count : Polyhedra.Count;
 
@@ -82,11 +87,34 @@ public sealed record Tessellation(
     }
 }
 
+// A cell's seed: its position and its Laguerre weight w, the power distance from it being
+// d² − w (0 for a Voronoi tessellation). Files of format 3.6 and later (Neper 7) store w;
+// older ones store its square root, the radius r with w = r², and the reader converts it.
+public readonly record struct TessSeed(Vec3 Position, double LaguerreWeight)
+{
+    // √w, the weight as files before format 3.6 store it; NaN for a negative weight
+    // (which only format 3.6 can express).
+    public double Radius => LaguerreWeight >= 0 ? Math.Sqrt(LaguerreWeight) : double.NaN;
+}
+
 // Reads Neper tessellation files (format 3.x, as Neper and TessWriter write them): 3D
 // tessellations (with polyhedra) and 2D ones (cells = faces), any domain shape, periodic or
 // multiscale. Sections it doesn't need (edges, domain, periodicity, …) are skipped.
+// Seed weights are read by the file's format version (TessSeed).
 public static class TessReader
 {
+    // Whether files of this format version store seed weights as the Laguerre weight w
+    // (3.6, Neper 7, and later) rather than its square root (3.5 and earlier, or no
+    // version).
+    public static bool StoresLaguerreWeights(string? formatVersion)
+    {
+        if (formatVersion is null) return false;
+        var parts = formatVersion.Trim().Split('.');
+        if (!int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int major)) return false;
+        int minor = parts.Length > 1 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int m) ? m : 0;
+        return major > 3 || (major == 3 && minor >= 6);
+    }
+
     public static Tessellation Read(string path)
     {
         var inv = CultureInfo.InvariantCulture;
@@ -123,6 +151,11 @@ public static class TessReader
         }
         int Int(string s) => int.TryParse(s, NumberStyles.Integer, inv, out var v) ? v : throw Error($"'{s}' is not an integer.");
         double Num(string s) => double.TryParse(s, NumberStyles.Float, inv, out var v) ? v : throw Error($"'{s}' is not a number.");
+
+        string? format = null;
+        if (sections.TryGetValue("format", out int formatAt) && formatAt + 1 < lines.Length)
+            format = Split(lines[formatAt + 1]).FirstOrDefault();
+        bool laguerreWeights = StoresLaguerreWeights(format);
 
         int dimension = 3;
         if (sections.TryGetValue("general", out int generalAt))
@@ -178,7 +211,7 @@ public static class TessReader
         int crysymAt = Sub("cell", "crysym");
         if (crysymAt >= 0) crysym = lines[crysymAt + 1].Trim();
 
-        List<(Vec3, double)>? seeds = null;
+        List<TessSeed>? seeds = null;
         int seedAt = Sub("cell", "seed");
         if (seedAt >= 0)
         {
@@ -186,7 +219,8 @@ public static class TessReader
             for (int c = 0; c < cells; c++)
             {
                 var t = Split(lines[seedAt + 1 + c]);
-                seeds.Add((new Vec3(Num(t[1]), Num(t[2]), Num(t[3])), t.Length > 4 ? Num(t[4]) : 0));
+                double weight = t.Length > 4 ? Num(t[4]) : 0;
+                seeds.Add(new TessSeed(new Vec3(Num(t[1]), Num(t[2]), Num(t[3])), laguerreWeights ? weight : weight * weight));
             }
         }
 
@@ -213,6 +247,7 @@ public static class TessReader
         return new Tessellation(vertices, faces, polyhedra, descriptor, orientations, scale)
         {
             Dimension = dimension,
+            FormatVersion = format,
             CellIds = ids,
             CrystalSymmetry = crysym,
             Seeds = seeds,
