@@ -219,6 +219,11 @@ zero mean stress (`Tessa.Elasticity`).
   (Eq. 3.4).
 - **Elastic constants:** C11 = 162, C12 = 129, C44 = 34 GPa (Mercier et al. 1980); change
   them with `--c11`, `--c12`, `--c44`.
+- **`--laminate-voxels`:** a voxel that a grain's lamella interfaces cut becomes the exact
+  rank-one laminate of matrix and lamella with the voxel's exact lamella volume share (all of
+  a grain's lamellae are parallel, so this is exact inside a grain; `Tessa.Elasticity.Laminate`).
+  Lamellae thinner than a voxel then count with their volume. Grain boundaries are still
+  voxelised by the centre.
 
 `<prefix>-tsed-lin.csv` gives per run, in MJ/m³:
 
@@ -227,15 +232,30 @@ zero mean stress (`Tessa.Elasticity`).
 - the same over the core [1/8, 7/8]³, away from the periodic boundaries;
 - the boundary mismatch of `boundaries` next to it.
 
+With `--grains`, `<prefix>-tsed-lin-grains.csv` has one row per grain with voxels: whether it lies
+inside the cube (`in_cube`; in the paper's setup `inner` means meeting the cube) and inside the
+core [1/8, 7/8]³ (`in_core`, least affected by the periodic faces), its mean energy density,
+that of its matrix and lamella parts, its largest voxel value (this one grows with the grid at
+sharp lamella ends, so compare it only at one grid), and attributes: volume, target and actual
+twin fraction, lamella count, propensity, neighbours, the share of its boundary covered by its
+own lamellae (`termination_share`) and where they meet a neighbour's (`meeting_share`), the
+eigenstrain mismatch on its faces, and the area-weighted mean and the largest disorientation to
+its neighbours (degrees).
+
 It is a validator for the mismatch measure, not the paper's TSED. It has no plasticity, no
 load and periodic instead of the FEM boundary conditions. Its values are therefore much larger
 than an elastoplastic FEM's and only comparable between runs.
 
-- **Grid:** the energy converges roughly linearly with the voxel size (about 11 % above the
-  128³ value at 64³). Differences between runs are stable already at 64³ (2 s per run;
-  10 s at 128³).
+- **Grid:** with voxels by their centre the energy converges from above, roughly linearly with
+  the voxel size (about 11 % above the 128³ value at 64³). Differences between runs are stable
+  already at 64³ (2 s per run; 10 s at 128³). Laminate voxels converge from below to the same
+  limit, several times closer at the same grid (about 1.5× the time).
+- **Nyquist frequency:** the solver leaves it out of the strain field, so a layering whose
+  pattern has a Nyquist component isn't solved exactly even with laminate voxels (0.5 % in the
+  test below).
 - **Solver tests:**
-  - a laminate matches the exact solution to 10⁻⁶;
+  - a laminate matches the exact solution to 10⁻⁶, and so does the `Laminate` phase;
+  - an off-grid layer with laminate voxels is within 1 %, at least 3× closer than centre voxels;
   - a compatible twin lamella stores no energy;
   - a spherical inclusion is within 10 % of Eshelby's energy.
 
