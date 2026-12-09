@@ -111,6 +111,9 @@ public enum NeighbourCouplingKind
     None,
     Positions,
     Variants,
+    // Variants may change, and S rewards lamellae meeting on a shared face beyond what their
+    // coverage gives by chance, weighted down with the grains' disorientation.
+    Continuation,
 }
 
 public enum MismatchCubeFaces

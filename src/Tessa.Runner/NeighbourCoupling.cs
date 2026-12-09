@@ -25,6 +25,10 @@ namespace Tessa.Runner;
 //              exceeds its twinning threshold (Eq. 4.3 applied per variant); S penalizes the
 //              eigenstrain mismatch with the neighbours. θ = 0 picks the admissible
 //              variants uniformly (not the paper's model, which always takes the best).
+//   Continuation: variants as in Variants; S rewards the area where neighbours' lamellae
+//              meet beyond its chance value (coverage A × coverage B), weighted by
+//              w(Δg) = max(0, 1 − Δg / ContinuationCutoff) of the grains' disorientation.
+//              Unlike Positions it gains nothing from piling lamellae onto boundaries.
 //
 // Sampled by Metropolis: a move picks a grain, proposes an admissible variant uniformly and
 // lamellae from f_k (the solver's own placement), and accepts with min(1, exp(θ ΔS)), which
@@ -34,10 +38,18 @@ internal static class NeighbourCoupling
 {
     public const int VariantCount = 3;
 
+    // Disorientation (degrees) at which Continuation's pair weight reaches 0. A prototype
+    // choice: adjoining twins across boundaries are rare above ~50° in Mg (Kumar et al. 2016).
+    public const double ContinuationCutoff = 50;
+
+    public static bool ChoosesVariants(NeighbourCouplingKind kind) =>
+        kind is NeighbourCouplingKind.Variants or NeighbourCouplingKind.Continuation;
+
     public sealed record Result(
         NeighbourCouplingKind Kind, double Strength, int Sweeps, int Moves, int Accepted,
         double InitialScore, double FinalScore, double InitialMeetingShare, double FinalMeetingShare,
-        double InitialMeanSquare, double FinalMeanSquare, int[] Variants)
+        double InitialMeanSquare, double FinalMeanSquare, int[] Variants,
+        double InitialMeetingVsChance = double.NaN, double FinalMeetingVsChance = double.NaN)
     {
         public JsonObject ToJson()
         {
@@ -57,7 +69,10 @@ internal static class NeighbourCoupling
                 ["initial_mean_square"] = InitialMeanSquare,
                 ["final_mean_square"] = FinalMeanSquare,
             };
-            if (Kind == NeighbourCouplingKind.Variants)
+            // Meeting area over its value for independent positions (1 = chance).
+            if (double.IsFinite(InitialMeetingVsChance)) json["initial_meeting_vs_chance"] = InitialMeetingVsChance;
+            if (double.IsFinite(FinalMeetingVsChance)) json["final_meeting_vs_chance"] = FinalMeetingVsChance;
+            if (ChoosesVariants(Kind))
             {
                 var counts = new JsonObject();
                 for (int k = 0; k < VariantCount; k++) counts[$"rank_{k}"] = Variants.Count(v => v == k);
@@ -78,7 +93,7 @@ internal static class NeighbourCoupling
         IProgress<(int Done, int Total)>? progress = null, CancellationToken cancellationToken = default)
     {
         int n = inputs.Radii.Count;
-        int ranks = kind == NeighbourCouplingKind.Variants ? candidates.Cells.Count : 1;
+        int ranks = ChoosesVariants(kind) ? candidates.Cells.Count : 1;
         var energy = Energy(kind, inputs, candidates, polyhedra, ranks);
 
         var rng = new Xoshiro256StarStar(seed);
@@ -98,6 +113,7 @@ internal static class NeighbourCoupling
             energy = Energy(kind, inputs, candidates, polyhedra, ranks, reference);
         double initialScore = energy.Score(variants, slabs);
         double initialShare = energy.MeetingShare(variants, slabs);
+        double initialVsChance = energy.MeetingVsChance(variants, slabs);
         double score = initialScore;
         int moves = sweeps * movable.Length, accepted = 0;
         for (int move = 0; move < moves; move++)
@@ -128,7 +144,8 @@ internal static class NeighbourCoupling
                 candidates.Cells[k][i].Lamellae = k == variants[i] ? lamellae[i] : [];
         return new Result(kind, strength, sweeps, moves, accepted,
             initialScore, energy.Score(variants, slabs), initialShare, energy.MeetingShare(variants, slabs),
-            reference, energy.MeanSquare(variants, slabs), variants);
+            reference, energy.MeanSquare(variants, slabs), variants,
+            initialVsChance, energy.MeetingVsChance(variants, slabs));
     }
 
     private static CouplingEnergy Energy(NeighbourCouplingKind kind, SimulationInputs inputs, Candidates candidates,
@@ -154,8 +171,19 @@ internal static class NeighbourCoupling
                 faces.Add((i, neighbor, polygon));
             }
         }
-        return new CouplingEnergy(kind == NeighbourCouplingKind.Positions ? CouplingEnergy.Kind.Positions : CouplingEnergy.Kind.Variants,
-            grains, faces, reference);
+        var type = kind switch
+        {
+            NeighbourCouplingKind.Positions => CouplingEnergy.Kind.Positions,
+            NeighbourCouplingKind.Continuation => CouplingEnergy.Kind.Continuation,
+            _ => CouplingEnergy.Kind.Variants,
+        };
+        Func<int, int, double>? weight = null;
+        if (kind == NeighbourCouplingKind.Continuation)
+        {
+            var matrices = inputs.Orientations.Select(CubicDisorientation.Matrix).ToArray();
+            weight = (a, b) => Math.Max(0, 1 - CubicDisorientation.Angle(matrices[a], matrices[b]) * 180 / Math.PI / ContinuationCutoff);
+        }
+        return new CouplingEnergy(type, grains, faces, reference, weight);
     }
 
     // The twinning analysis with each grain on its chosen variant rank.

@@ -38,7 +38,8 @@ internal static class ArgParser
 
     // Flags that never take a value.
     private static bool IsSwitch(string flag) =>
-        flag is "--help" or "--all-cells" or "--no-neper" or "--moving-average" or "--build" or "--no-improve";
+        flag is "--help" or "--all-cells" or "--no-neper" or "--moving-average" or "--build" or "--no-improve"
+            or "--laminate-voxels" or "--grains";
 
     // All values of a repeatable flag, e.g. --run a --run b.
     internal static List<string> GetAll(string[] args, string key)

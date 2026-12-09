@@ -448,7 +448,8 @@ public static class ConfigLoader
                     case "none": coupling = NeighbourCouplingKind.None; break;
                     case "positions": coupling = NeighbourCouplingKind.Positions; break;
                     case "variants": coupling = NeighbourCouplingKind.Variants; break;
-                    default: errors.Add("model.neighbour_coupling: expected one of none, positions, variants"); break;
+                    case "continuation": coupling = NeighbourCouplingKind.Continuation; break;
+                    default: errors.Add("model.neighbour_coupling: expected one of none, positions, variants, continuation"); break;
                 }
             }
             double strength = 0;
@@ -599,6 +600,7 @@ public static class ConfigLoader
         NeighbourCouplingKind.None => "none",
         NeighbourCouplingKind.Positions => "positions",
         NeighbourCouplingKind.Variants => "variants",
+        NeighbourCouplingKind.Continuation => "continuation",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 

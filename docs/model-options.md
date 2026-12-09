@@ -286,7 +286,7 @@ option for comparing configurations of the same twinned volume.
 ## `neighbour_coupling` (prototype)
 
 Candidate models for neighbour-aware lamellae (the article's future work), for discussion: not
-validated, not part of the reference model. Both sample, after the solver, from
+validated, not part of the reference model. All sample, after the solver, from
 
   π(k, L) ∝ Π_i 1{k_i admissible} f_{k_i}(L_i) · exp(θ S(k, L)),
 
@@ -301,10 +301,17 @@ places lamellae) for twin variant k and S sums over the grain boundaries:
   mean square). θ = 0 picks among the admissible variants uniformly, which differs from the
   article (always the best variant). The run writes the chosen ranks to `data/variant_ranks`;
   rebuilding the run (`tessa geometry`) reads them.
+- `"continuation"`: variants as in `"variants"`; S is the meeting area beyond its value for
+  independent positions, Σ_F w_F (|F ∩ L_A ∩ L_B| − |F ∩ L_A| |F ∩ L_B| / |F|) / Ā, with
+  w_F = max(0, 1 − Δg_F / 50°) falling with the disorientation Δg_F of the two grains (the 50°
+  is a prototype choice). Unlike `"positions"`, covering more of the boundary with lamellae
+  gains nothing by itself; with the variants free, neighbours can also align their planes.
 
 The sampler proposes a grain's variant uniformly and its lamellae from f_k, and accepts with
-min(1, exp(θΔS)). `run.json` records the acceptance, the meeting share and the mismatch before and
-after (`neighbour_coupling`). It can't be combined with `mismatch_search_sweeps`.
+min(1, exp(θΔS)). `run.json` records the acceptance, the meeting share, the meeting area over
+its chance value (`meeting_vs_chance`, 1 = chance) and the mismatch before and after
+(`neighbour_coupling`). About 300 sweeps reach equilibrium on the paper's tessellation (20 do
+not). It can't be combined with `mismatch_search_sweeps`.
 
 ## Not available as options
 

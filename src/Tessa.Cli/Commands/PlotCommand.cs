@@ -274,7 +274,9 @@ internal static class PlotCommand
     }
 
     // TSED-lin (Tessa.Runner.LinearTsed) of each run next to its boundary mismatch:
-    // <prefix>-tsed-lin.csv, one row per run.
+    // <prefix>-tsed-lin.csv, one row per run. --laminate-voxels: exact laminates in the voxels
+    // that lamella interfaces cut. --grains: also <prefix>-tsed-lin-grains.csv, one row per grain
+    // (its energy and attributes, LinearTsed.Grain).
     private static List<string> TsedLin(string[] args, IReadOnlyDictionary<string, string?> flags, string outPrefix, StudyArgs? study)
     {
         var panels = study is not null
@@ -291,13 +293,25 @@ internal static class PlotCommand
                  })
             if (ArgParser.GetString(flags, flag) is { } value)
                 options = apply(options, double.Parse(value, CultureInfo.InvariantCulture));
+        options = options with { LaminateVoxels = ArgParser.HasFlag(flags, "--laminate-voxels") };
+        bool perGrain = ArgParser.HasFlag(flags, "--grains");
+        var grainCsv = new System.Text.StringBuilder(
+            "panel,run,cell,inner,in_cube,in_core,volume,voxel_volume,target_fraction,lamella_share,lamellae,propensity,energy,matrix_energy,lamella_energy,max_energy,neighbours,boundary_area,termination_share,meeting_share,mismatch_mean_square,mean_disorientation,max_disorientation\n");
 
         var csv = new System.Text.StringBuilder(
             "panel,run,grid,iterations,converged,lamella_fraction,tsed_lin,tsed_lin_lamella,tsed_lin_matrix,core_tsed_lin,core_tsed_lin_lamella,core_tsed_lin_matrix,mismatch_mean_square,mismatch_uniform,mismatch_fluctuation,proxy_uniform,proxy_fluctuation,proxy_uniform_size,proxy_fluctuation_thickness\n");
         foreach (var (label, runs) in panels)
             foreach (var (id, dir) in runs)
             {
-                var r = LinearTsed.Compute(dir, options);
+                LinearTsed.Result r;
+                if (perGrain)
+                {
+                    (r, var grains) = LinearTsed.ComputeGrains(dir, options);
+                    foreach (var g in grains)
+                        grainCsv.Append(CultureInfo.InvariantCulture,
+                            $"\"{label}\",{id},{g.Cell},{g.Inner},{g.InCube},{g.InCore},{g.Volume:R},{g.VoxelVolume:R},{g.TargetFraction:R},{g.LamellaShare:R},{g.Lamellae},{g.Propensity:R},{g.Energy:R},{g.MatrixEnergy:R},{g.LamellaEnergy:R},{g.MaxEnergy:R},{g.Neighbours},{g.BoundaryArea:R},{g.TerminationShare:R},{g.MeetingShare:R},{g.MismatchMeanSquare:R},{g.MeanDisorientation:R},{g.MaxDisorientation:R}\n");
+                }
+                else r = LinearTsed.Compute(dir, options);
                 var (_, mismatches) = Pipeline.BoundaryAnalysis(dir);
                 var (ms, uniform, fluctuation) = Tessa.Geometry.BoundaryMismatch.Pooled(mismatches);
                 var p = Pipeline.MismatchParts(dir);
@@ -306,7 +320,10 @@ internal static class PlotCommand
             }
         var csvPath = outPrefix + "-tsed-lin.csv";
         File.WriteAllText(csvPath, csv.ToString());
-        return [csvPath];
+        if (!perGrain) return [csvPath];
+        var grainPath = outPrefix + "-tsed-lin-grains.csv";
+        File.WriteAllText(grainPath, grainCsv.ToString());
+        return [csvPath, grainPath];
     }
 
     // Tests of independent and conditionally independent marking (Pawlas, Karafiátová & Heller
@@ -413,6 +430,9 @@ internal static class PlotCommand
         Console.WriteLine("                                          random-labelling tests per run (orientation-tests.csv).");
         Console.WriteLine("  boundaries --run <run>...               Lamellae across grain boundaries (exact geometry): trace");
         Console.WriteLine("                                          angles and overlap on shared faces; boundaries.csv per run.");
+        Console.WriteLine("  tsed-lin --run <run>... [--grid <n>] [--laminate-voxels] [--grains] [--c11 --c12 --c44 <GPa>]");
+        Console.WriteLine("                                          Linear-elastic energy (FFT); laminate voxels where lamella");
+        Console.WriteLine("                                          interfaces cut a voxel; --grains: a per-grain table.");
         Console.WriteLine("  grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>]");
         Console.WriteLine("                                          Neighbour counts and volumes of the inner grains.");
         Console.WriteLine();

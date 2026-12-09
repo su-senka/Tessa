@@ -120,4 +120,83 @@ public sealed class ElasticityTests
         double infinite = 2 * shear * (1 + nu) / (1 - nu) * theta * theta * fraction;
         Assert.Equal(1, result.Mean(_ => true) / infinite, 0.1);
     }
+
+    // The Laminate class gives the same exact energy at zero mean stress (its residual energy)
+    // and, for anisotropic rotated layers, the FFT solution of the layered cell.
+    [Fact]
+    public void LaminatePhaseMatchesTheLayeredCell()
+    {
+        double bulk = 100, shear = 40, a = 0.01;
+        var c = Stiffness.Isotropic(bulk, shear);
+        var matrix = new SpectralSolver.Phase(c, new double[6]);
+        var layer = new SpectralSolver.Phase(c, Mandel.FromTensor(a, 0, 0, 0, 0, 0));
+        double young = 9 * bulk * shear / (3 * bulk + shear), poisson = (3 * bulk - 2 * shear) / (2 * (3 * bulk + shear));
+        double exact = 0.5 * young / (1 - poisson * poisson) * 0.25 * 0.75 * a * a;
+        var isotropic = new Laminate(matrix, layer, 0.25, [0, 1, 0]);
+        Assert.Equal(exact, isotropic.Effective.ResidualEnergy, exact * 1e-10);
+        Assert.Equal(exact, isotropic.Energy(isotropic.Effective.Eigenstrain), exact * 1e-10);
+
+        const int n = 16;
+        var ca = Stiffness.Cubic(162, 129, 34, Stiffness.Orientation(0.3, 1.1, 2.0));
+        var cb = Stiffness.Cubic(162, 129, 34, Stiffness.Orientation(1.2, 0.4, 0.7));
+        var a1 = new SpectralSolver.Phase(ca, new double[6]);
+        var b1 = new SpectralSolver.Phase(cb, Mandel.FromTensor(0.01, -0.004, 0.002, 0.003, -0.001, 0.005));
+        var result = SpectralSolver.Solve(n, Slab(n, j => j < 4), [a1, b1], new SpectralSolver.Options { Tolerance = 1e-10, MaxIterations = 5000 });
+        var anisotropic = new Laminate(a1, b1, 0.25, [0, 2, 0]);
+        double fft = result.Mean(_ => true);
+        Assert.Equal(fft, anisotropic.Effective.ResidualEnergy, fft * 1e-6);
+        // The effective eigenstrain is the laminate's free mean strain.
+        for (int k = 0; k < 6; k++) Assert.Equal(result.MeanStrain[k], anisotropic.Effective.Eigenstrain[k], 1e-8);
+    }
+
+    // A layer not on the voxel grid: laminate voxels (exact volume shares) come within 1 % of
+    // the exact energy, at least 3× closer than voxels by their centre. (Not exact: the solver
+    // leaves out the Nyquist frequency; this pattern has amplitude −0.05 there on both grids.)
+    [Fact]
+    public void LaminateVoxelsAreExactForAnOffGridLayer()
+    {
+        double bulk = 100, shear = 40, a = 0.01, lo = 0.3, hi = 0.5; // f = 0.2
+        var c = Stiffness.Isotropic(bulk, shear);
+        var matrix = new SpectralSolver.Phase(c, new double[6]);
+        var layer = new SpectralSolver.Phase(c, Mandel.FromTensor(a, 0, 0, 0, 0, 0));
+        double exact = new Laminate(matrix, layer, hi - lo, [0, 1, 0]).Effective.ResidualEnergy;
+        foreach (int n in new[] { 8, 16 })
+        {
+            var phases = new List<SpectralSolver.Phase> { matrix, layer };
+            var slice = new int[n];
+            for (int j = 0; j < n; j++)
+            {
+                double share = Math.Clamp((Math.Min(hi, (j + 1.0) / n) - Math.Max(lo, (double)j / n)) * n, 0, 1);
+                slice[j] = share <= 0 ? 0 : share >= 1 ? 1 : phases.Count;
+                if (share > 0 && share < 1) phases.Add(new Laminate(matrix, layer, share, [0, 1, 0]).Effective);
+            }
+            var laminate = SpectralSolver.Solve(n, Slab(n, j => true).Select((_, v) => slice[v / n % n]).ToArray(), phases,
+                new SpectralSolver.Options { Tolerance = 1e-10, MaxIterations = 5000 });
+            double laminateError = Math.Abs(laminate.Mean(_ => true) - exact) / exact;
+            var centres = SpectralSolver.Solve(n, Slab(n, j => (j + 0.5) / n > lo && (j + 0.5) / n < hi), [matrix, layer]);
+            double centreError = Math.Abs(centres.Mean(_ => true) - exact) / exact;
+            Assert.True(laminateError < 0.01 && centreError > 3 * laminateError, $"n = {n}: laminate {laminateError}, centres {centreError}");
+        }
+    }
+
+    // Box-spline CDF (the share of a voxel on one side of a plane) against a fine midpoint sum.
+    [Fact]
+    public void VoxelShareOfAHalfSpaceIsExact()
+    {
+        foreach (var (n0, n1, n2) in new[] { (0.3, 0.5, 0.81), (0.0, 0.6, 0.8), (0.0, 0.0, 1.0), (1e-12, 0.7071, 0.7071) })
+        {
+            var box = new Tessa.Runner.LinearTsed.BoxSpline(n0, n1, n2);
+            const int m = 120;
+            foreach (double frac in new[] { 0.1, 0.37, 0.5, 0.9 })
+            {
+                double s = frac * box.Span, count = 0;
+                for (int i = 0; i < m; i++)
+                    for (int j = 0; j < m; j++)
+                        for (int k = 0; k < m; k++)
+                            if (n0 * (i + 0.5) / m + n1 * (j + 0.5) / m + n2 * (k + 0.5) / m < s) count++;
+                Assert.Equal(count / (m * m * m), box.Cdf(s), 0.012);
+                Assert.Equal(1, box.Cdf(s) + box.Cdf(box.Span - s), 1e-9);
+            }
+        }
+    }
 }

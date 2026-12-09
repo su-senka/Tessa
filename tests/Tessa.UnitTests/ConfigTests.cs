@@ -304,6 +304,23 @@ public class ConfigTests
         Assert.Contains("model.mismatch_cube_faces: expected one of free, periodic, frozen, keep-in-cube", ex.Errors);
     }
 
+    [Fact]
+    public void NeighbourCouplingKindsAreParsed()
+    {
+        var cfg = TinyConfigMinimal();
+        foreach (var (text, value) in new[] { ("none", NeighbourCouplingKind.None), ("positions", NeighbourCouplingKind.Positions),
+                     ("variants", NeighbourCouplingKind.Variants), ("continuation", NeighbourCouplingKind.Continuation) })
+        {
+            cfg["model"] = System.Text.Json.JsonElement.Parse($$"""{ "neighbour_coupling": "{{text}}" }""");
+            var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
+            Assert.Equal(value, model.NeighbourCoupling);
+            Assert.Equal(text, ConfigWriter.ModelToJson(model)["neighbour_coupling"]!.GetValue<string>());
+        }
+        cfg["model"] = System.Text.Json.JsonElement.Parse("""{ "neighbour_coupling": "both" }""");
+        var ex = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir()));
+        Assert.Contains("model.neighbour_coupling: expected one of none, positions, variants, continuation", ex.Errors);
+    }
+
     // The Neper export option doesn't change the simulation results.
     [Fact]
     public void ConsistentNeperExportKeepsTheReferenceModel()
