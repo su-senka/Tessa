@@ -1,0 +1,147 @@
+using Tessa.Config;
+using Tessa.RegressionTests.Support;
+using Tessa.Solver;
+
+namespace Tessa.RegressionTests;
+
+// model.lamellae: the lamella model options. With every option at its default the output is
+// the reference output; each option does what docs/model-options.md says.
+public sealed class LamellaOptionsTests
+{
+    // A regime with many thin lamellae per grain, where the spacing processes differ.
+    internal static AppConfig ThinLamellae(LamellaOptions options) => FixtureCase.BaseConfig() with
+    {
+        MaxLamellaePerCell = 8,
+        MinLamellaWidth = 0.005,
+        MaxLamellaWidth = 0.2,
+        MinDistanceAmongLamellae = 0.005,
+        GrowthRates = Enumerable.Repeat(1.0, 8).ToList(),
+        Model = new ModelOptions { Lamellae = options },
+    };
+
+    internal static List<Cell> Run(AppConfig config, int seed = 42)
+    {
+        var cells = FixtureCase.Medium.BuildCells(config);
+        FixtureCase.Solve(config, cells, seed);
+        return cells;
+    }
+
+    [Fact]
+    public void DefaultOptionsGiveTheReferenceOutput()
+    {
+        var reference = FixtureCase.BaseConfig();
+        var explicitDefaults = reference with { Model = new ModelOptions { Lamellae = new LamellaOptions() } };
+        Assert.True(explicitDefaults.Model.IsReferenceModel);
+        Snapshot.Match("medium-base-deterministic-seed42", FixtureCase.ToSnapshot(Run(explicitDefaults)));
+        // Parameters of processes that are off change nothing either.
+        var unused = reference with
+        {
+            Model = new ModelOptions { Lamellae = new LamellaOptions { SpacingJitter = 0.5, ClusterCount = 3, ClusterSpread = 0.2 } },
+        };
+        Assert.Equal(FixtureCase.ToSnapshot(Run(reference)).ToJsonString(), FixtureCase.ToSnapshot(Run(unused)).ToJsonString());
+    }
+
+    // ── spacing ──────────────────────────────────────────────────────────────
+
+    // CV of the gaps between consecutive centres, per grain with three or more lamellae.
+    private static List<double> GapCvs(IEnumerable<Cell> cells) => cells
+        .Where(c => c.Lamellae.Count >= 3)
+        .Select(c =>
+        {
+            var gaps = c.Lamellae.Zip(c.Lamellae.Skip(1), (a, b) => b.Center - a.Center).ToList();
+            double mean = gaps.Average();
+            return Math.Sqrt(gaps.Sum(g => (g - mean) * (g - mean)) / gaps.Count) / mean;
+        })
+        .ToList();
+
+    private static double Median(List<double> values)
+    {
+        var s = values.Order().ToList();
+        return s.Count % 2 == 1 ? s[s.Count / 2] : (s[s.Count / 2 - 1] + s[s.Count / 2]) / 2;
+    }
+
+    [Fact]
+    public void SpacingProcessesOrderTheGapVariability()
+    {
+        var rsa = GapCvs(Run(ThinLamellae(new LamellaOptions())));
+        var regular = GapCvs(Run(ThinLamellae(new LamellaOptions { Spacing = LamellaSpacing.Regular, SpacingJitter = 0.05 })));
+        var clustered = GapCvs(Run(ThinLamellae(new LamellaOptions { Spacing = LamellaSpacing.Clustered, ClusterCount = 2, ClusterSpread = 0.08 })));
+        Assert.True(rsa.Count >= 5 && regular.Count >= 5 && clustered.Count >= 5, $"{rsa.Count} {regular.Count} {clustered.Count}");
+        Assert.True(Median(regular) < Median(rsa), $"regular {Median(regular)} vs rsa {Median(rsa)}");
+        Assert.True(Median(clustered) > Median(rsa), $"clustered {Median(clustered)} vs rsa {Median(rsa)}");
+    }
+
+    [Theory]
+    [InlineData(LamellaSpacing.Regular)]
+    [InlineData(LamellaSpacing.Clustered)]
+    public void SpacingKeepsTheHardCoreTheVolumeAndTheSeed(LamellaSpacing spacing)
+    {
+        var config = ThinLamellae(new LamellaOptions { Spacing = spacing, ClusterSpread = 0.05 });
+        var cells = Run(config);
+        var reference = Run(ThinLamellae(new LamellaOptions()));
+        foreach (var cell in cells.Where(c => c.Lamellae.Count > 0))
+        {
+            for (int k = 1; k < cell.Lamellae.Count; k++)
+            {
+                var (a, b) = (cell.Lamellae[k - 1], cell.Lamellae[k]);
+                Assert.True(b.Center - b.Width - (a.Center + a.Width) >= cell.MinDistanceAmongLamellae - 1e-12);
+            }
+            Assert.True(cell.Lamellae[0].Center - cell.Lamellae[0].Width >= cell.A);
+            Assert.True(cell.Lamellae[^1].Center + cell.Lamellae[^1].Width <= cell.B);
+        }
+        // The twinned volume is matched as well as with the reference spacing.
+        Assert.True(MaxRelativeVolumeError(cells) <= Math.Max(0.05, MaxRelativeVolumeError(reference)) + 1e-12);
+        // Determinism: the seed fixes the realisation.
+        Assert.Equal(FixtureCase.ToSnapshot(cells).ToJsonString(), FixtureCase.ToSnapshot(Run(config)).ToJsonString());
+        Assert.NotEqual(FixtureCase.ToSnapshot(cells).ToJsonString(), FixtureCase.ToSnapshot(Run(config, seed: 7)).ToJsonString());
+    }
+
+    // ── count law ────────────────────────────────────────────────────────────
+
+    // Least-squares slope of ln(count) on ln(Feret length) over twinned grains.
+    private static double CountSlope(IEnumerable<Cell> cells)
+    {
+        var points = cells.Where(c => c.Lamellae.Count > 0)
+            .Select(c => (X: Math.Log(Math.Abs(c.B - c.A)), Y: Math.Log(c.Lamellae.Count))).ToList();
+        double mx = points.Average(p => p.X), my = points.Average(p => p.Y);
+        return points.Sum(p => (p.X - mx) * (p.Y - my)) / points.Sum(p => (p.X - mx) * (p.X - mx));
+    }
+
+    [Fact]
+    public void SizePowerCountGrowsWithGrainSize()
+    {
+        double Slope(double a, int seed) => CountSlope(Run(ThinLamellae(new LamellaOptions
+        {
+            CountLaw = LamellaCountLaw.SizePower, CountMean = 3, CountSizeExponent = a,
+        }), seed));
+        double[] seeds = [1, 2, 3, 4, 5, 6];
+        double flat = seeds.Average(s => Slope(0, (int)s));
+        double steep = seeds.Average(s => Slope(3, (int)s));
+        Assert.True(steep > flat + 0.5, $"slope with a = 3: {steep}, a = 0: {flat}");
+
+        // The count follows the law; the widths still meet the target volume.
+        var cells = Run(ThinLamellae(new LamellaOptions { CountLaw = LamellaCountLaw.SizePower, CountMean = 3, CountSizeExponent = 3 }));
+        var reference = Run(ThinLamellae(new LamellaOptions()));
+        Assert.True(MaxRelativeVolumeError(cells) <= Math.Max(0.05, MaxRelativeVolumeError(reference)) + 1e-12);
+        Assert.All(cells, c => Assert.InRange(c.Lamellae.Count, 0, 8));
+    }
+
+    [Fact]
+    public void SizePowerCountMatchesItsMean()
+    {
+        var cell = new Cell(1, [0.5, 0.5, 0.5], 0.1, 0, 2, 0.1, [0, 0, 1], 0.5, [0.0, 1.0]);
+        var rng = new Tessa.Infra.Xoshiro256StarStar(3);
+        // L / L_med = 2, n̄ = 2, a = 1: mean 4 (1 + Poisson(3)), cap far away.
+        double mean = Enumerable.Range(0, 20000).Average(_ => DeterministicHelpers.SizePowerCount(cell, 100, 2, 1, 1, rng));
+        Assert.Equal(4, mean, 0.05);
+        // A small grain still gets one lamella.
+        Assert.Equal(1, DeterministicHelpers.SizePowerCount(cell, 100, 1, 1, 100, rng));
+        Assert.Equal(1, DeterministicHelpers.SizePowerCount(cell, 1, 5, 1, 1, rng));
+    }
+
+    internal static double MaxRelativeVolumeError(IEnumerable<Cell> cells) => cells
+        .Where(c => c.Lamellae.Count > 0)
+        .Select(c => Math.Abs(c.Lamellae.Sum(l => l.Volume) - c.Volume * c.VolumeFraction) / (c.Volume * c.VolumeFraction))
+        .DefaultIfEmpty(0)
+        .Max();
+}

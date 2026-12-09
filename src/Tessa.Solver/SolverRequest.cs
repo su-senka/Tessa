@@ -6,7 +6,16 @@ namespace Tessa.Solver;
 public sealed record SolverSettings(
     int MaxLamellaePerCell,
     PlacementRules PlacementRules = PlacementRules.Tessa,
-    RandomStreams RandomStreams = RandomStreams.Shared);
+    RandomStreams RandomStreams = RandomStreams.Shared,
+    LamellaOptions? Lamellae = null)
+{
+    // The lamella model options (the reference model when not given).
+    public LamellaOptions LamellaModel => Lamellae ?? LamellaOptions.Default;
+
+    // The settings a run's config asks for.
+    public static SolverSettings For(AppConfig config) =>
+        new(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams, config.Model.Lamellae);
+}
 
 public sealed record SolverRequest
 {

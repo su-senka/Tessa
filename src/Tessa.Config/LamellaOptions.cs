@@ -1,0 +1,68 @@
+namespace Tessa.Config;
+
+// Opt-in variants of the per-grain lamella model (config: "model": { "lamellae": { … } }),
+// one per open physical question (docs/model-options.md, "Lamella model options"). The
+// defaults are the paper's model: every option at its default leaves the output unchanged.
+public sealed record LamellaOptions
+{
+    public static LamellaOptions Default { get; } = new();
+
+    // How the centres of a grain's parallel lamellae are spaced along its twinning normal.
+    // Rsa (reference): random sequential adsorption, uniform with a hard core. Regular: m
+    // equal slots with a Gaussian jitter. Clustered: packets (a Neyman–Scott-type process),
+    // the lamellae of a packet normally distributed around its centre. All keep the hard core.
+    public LamellaSpacing Spacing { get; init; } = LamellaSpacing.Rsa;
+
+    // Regular spacing: standard deviation of each centre's jitter, as a fraction of the slot
+    // width (the usable interval / m).
+    public double SpacingJitter { get; init; } = 0.1;
+
+    // Clustered spacing: packets per grain, and the standard deviation of the centres in a
+    // packet as a fraction of the grain's Feret length.
+    public int ClusterCount { get; init; } = 1;
+    public double ClusterSpread { get; init; } = 0.1;
+
+    // How many lamellae a twinned grain gets. Reference: m = 1 + a Poisson count truncated at
+    // max_lamellae_per_cell − 1 whose mean depends only on the grain's target volume fraction,
+    // not on its size. SizePower: m = 1 + a Poisson count with mean CountMean · (L / L_med)^a − 1,
+    // truncated the same way, with L the grain's Feret length along its twinning normal and
+    // L_med the median over the inner grains: larger grains get more lamellae (a > 0), and
+    // since the common width is solved for the target fraction, thinner ones.
+    public LamellaCountLaw CountLaw { get; init; } = LamellaCountLaw.Reference;
+    public double CountMean { get; init; } = 2;
+    public double CountSizeExponent { get; init; } = 1;
+
+    // The options with the parameters of behaviours that are switched off set to their
+    // defaults, so two option sets that place lamellae the same way compare equal.
+    public LamellaOptions Effective => this with
+    {
+        SpacingJitter = Spacing == LamellaSpacing.Regular ? SpacingJitter : Default.SpacingJitter,
+        ClusterCount = Spacing == LamellaSpacing.Clustered ? ClusterCount : Default.ClusterCount,
+        ClusterSpread = Spacing == LamellaSpacing.Clustered ? ClusterSpread : Default.ClusterSpread,
+        CountMean = CountLaw == LamellaCountLaw.SizePower ? CountMean : Default.CountMean,
+        CountSizeExponent = CountLaw == LamellaCountLaw.SizePower ? CountSizeExponent : Default.CountSizeExponent,
+    };
+
+    public bool IsReference => Effective == Default;
+}
+
+public enum LamellaSpacing
+{
+    // Reference: random sequential adsorption (uniform centres with a hard core).
+    Rsa,
+
+    // Near-equal spacing: equal slots with a Gaussian jitter.
+    Regular,
+
+    // Packets of lamellae around random packet centres.
+    Clustered,
+}
+
+public enum LamellaCountLaw
+{
+    // Reference: the count depends on the target volume fraction only.
+    Reference,
+
+    // Mean count ∝ (Feret length)^a.
+    SizePower,
+}

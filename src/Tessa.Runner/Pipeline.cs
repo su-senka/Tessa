@@ -100,7 +100,7 @@ public static class Pipeline
 
         BeginStage(PipelineStage.PlacingLamellae, "Placing lamellae", cells.Count);
         var solver = SolverFactory.Build(config.SolverBackend);
-        var solverSettings = new SolverSettings(config.MaxLamellaePerCell, config.Model.PlacementRules, config.Model.RandomStreams);
+        var solverSettings = SolverSettings.For(config);
         var solverResult = solver.Solve(new SolverRequest
         {
             Cells = cells,

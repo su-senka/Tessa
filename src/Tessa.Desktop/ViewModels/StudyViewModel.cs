@@ -282,7 +282,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         {
             // No suggestions until the base config can be read.
         }
-        keys.AddRange(ConfigWriter.ModelToJson(new ModelOptions()).Select(kv => "model." + kv.Key));
+        keys.AddRange(ConfigPath.Leaves(ConfigWriter.ModelToJson(new ModelOptions()), "model."));
         KnownKeys = keys;
     }
 

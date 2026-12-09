@@ -14,7 +14,19 @@ public sealed record GrainLayers(
 // A layer of a grain: one polyhedron of the nested tessellation. Ids follow the grains in the
 // order given, then the layers in increasing t (the order Neper numbers 2scale.tess cells
 // and so the poly<N> element sets).
-public sealed record SubCell(int Id, int Grain, int Layer, bool IsLamella, double Lower, double Upper);
+//
+// A layer can be split further into pieces (Piece, in the order of its sub-stack): a twin
+// lamella that ends inside the grain, or the lamellae of a second twin family in a matrix
+// layer. Family is 0 in the matrix, 1 in a lamella of the grain's (first) twin variant and 2
+// in one of its second variant; Normal is the normal of the lamella's plane (the grain's
+// twinning normal for layers and family 1) and Thickness its thickness along that normal.
+public sealed record SubCell(int Id, int Grain, int Layer, bool IsLamella, double Lower, double Upper)
+{
+    public int Piece { get; init; }
+    public int Family { get; init; } = IsLamella ? 1 : 0;
+    public Vec3? Normal { get; init; }
+    public double Thickness { get; init; } = Upper - Lower;
+}
 
 public enum FaceKind
 {
