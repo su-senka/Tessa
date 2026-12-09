@@ -272,7 +272,7 @@ public sealed class ViewModelTests : IDisposable
 
     // The Section tab cuts the run's nested geometry and links its selection to the table.
     [Fact]
-    public void SectionCutsTheGeometryAndSelectsGrains()
+    public async Task SectionCutsTheGeometryAndSelectsGrains()
     {
         var fixture = Path.Combine(Headless.RepoRoot, "tests", "Tessa.RegressionTests", "Fixtures", "medium");
         var config = ConfigLoader.LoadConfig(TinyConfig) with
@@ -319,6 +319,14 @@ public sealed class ViewModelTests : IDisposable
         section.TwinnedOnly = true;
         Assert.Contains(section.Shapes, s => s.Dimmed);
         Assert.Contains(section.Shapes, s => !s.Dimmed);
+
+        // Export EBSD Map…: the plane on screen, as .ctf (from the extension) with its ground truth.
+        Assert.Equal("section-ebsd-z-0.50.ang", section.EbsdName);
+        var written = await section.ExportEbsdAsync(Path.Combine(_dir, "map.ctf"));
+        Assert.Equal([Path.Combine(_dir, "map.ctf"), Path.Combine(_dir, "map-truth.csv")], written);
+        var ctf = File.ReadAllLines(written[0]);
+        Assert.Contains("XCells\t400", ctf);
+        Assert.Equal(400 * 400 + 1, File.ReadLines(written[1]).Count());
     }
 
     private static string NeperFixture(string name) =>
