@@ -199,6 +199,7 @@ internal static class NeighbourCoupling
             Enumerable.Range(0, n).Select(i => Pick(t => t.Strains, i)).ToList())
         {
             LamellaEigenstrains = Enumerable.Range(0, n).Select(i => Pick(t => t.LamellaEigenstrains, i)).ToList(),
+            Variants = byRank.All(t => t.Variants.Count == n) ? Enumerable.Range(0, n).Select(i => Pick(t => t.Variants, i)).ToList() : [],
         };
     }
 }
