@@ -163,6 +163,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         "count_size_exponent" => L.T("Count exponent a"),
         "band_count" => L.T("Twins per band"),
         "band_gap_ratio" => L.T("Gap in a band"),
+        "nucleation" => L.T("Nucleation sites"),
         "termination_share" => L.T("Lamellae ending inside the grain"),
         "termination_min_length" => L.T("Shortest ending lamella"),
         "termination_max_length" => L.T("Longest ending lamella"),

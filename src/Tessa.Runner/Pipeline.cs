@@ -525,6 +525,8 @@ public static class Pipeline
         }
 
         ComputeTwinningThresholds(cells, config.CriticalPropensitySmallestCell, config.CriticalPropensityLargestCell);
+        if (config.Model.Lamellae.Nucleation != LamellaNucleation.Uniform)
+            NucleationSites.Assign(inputs, cells, config.Model.Lamellae.Nucleation);
         return cells;
     }
 

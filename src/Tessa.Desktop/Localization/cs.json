@@ -716,5 +716,10 @@
   "Twinned volume of ending lamellae": "Dvojčatový objem končících lamel",
   "Widen: the ending lamellae widen (and, if that isn't enough, reach further) until the grain holds its twin fraction again.": "Rozšířit: končící lamely se rozšíří (a když to nestačí, prodlouží), dokud zrno opět nemá svůj podíl dvojčat.",
   "Kept by widening": "Zachován rozšířením",
-  "Lost with the cut": "Ztracen řezem"
+  "Lost with the cut": "Ztracen řezem",
+  "Nucleation sites": "Místa nukleace",
+  "Where along the twinning normal lamellae are drawn: anywhere, or where the grain has much boundary area or many triple lines. Needs random or packet spacing.": "Kde podél normály dvojčatění se lamely losují: kdekoli, nebo tam, kde má zrno velkou plochu hranic nebo mnoho trojných čar. Vyžaduje náhodné rozmístění nebo rozmístění v paketech.",
+  "Anywhere (reference)": "Kdekoli (referenční model)",
+  "At grain boundaries": "Na hranicích zrn",
+  "At triple junctions": "Na trojných čarách"
 }
