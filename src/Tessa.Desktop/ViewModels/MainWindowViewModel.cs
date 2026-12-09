@@ -49,6 +49,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         GrainStructureItem = new SidebarItem(L.T("Grain Structure"), null, "IconGrains", () => GrainStructure);
         OrientationsItem = new SidebarItem(L.T("Orientation Sampling"), null, "IconOrientation", () => Orientations);
         RegressionItem = new SidebarItem(L.T("Regression"), null, "IconRegression", () => Regression);
+        CompareItem = new SidebarItem(L.T("Compare Runs"), null, "IconCompare", () => Compare);
 
         RefreshRuns();
         SelectedItem = NewRunItem;
@@ -60,11 +61,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public GrainStructureViewModel GrainStructure { get; } = new();
     public OrientationsViewModel Orientations { get; } = new();
     public RegressionViewModel Regression { get; } = new();
+    public CompareViewModel Compare { get; } = new();
 
     public SidebarItem NewRunItem { get; }
     public SidebarItem GrainStructureItem { get; }
     public SidebarItem OrientationsItem { get; }
     public SidebarItem RegressionItem { get; }
+    public SidebarItem CompareItem { get; }
 
     public ObservableCollection<object> SidebarItems { get; } = [];
 
@@ -164,7 +167,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SidebarItems.Add(new SidebarHeader(L.T("Tools")));
         SidebarItems.Add(GrainStructureItem);
         SidebarItems.Add(OrientationsItem);
+        SidebarItems.Add(CompareItem);
         SidebarItems.Add(RegressionItem);
+        Compare.SetRuns(runs);
         OnPropertyChanged(nameof(HasRuns));
 
         // Keep the selection on the same run after a refresh.

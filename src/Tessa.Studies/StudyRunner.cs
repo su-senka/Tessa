@@ -156,11 +156,20 @@ public static class StudyRunner
             if (key is "orientation_sample_path" or "target_path" or "run_workdir_policy") continue;
             var actual = config[key];
             if (key.EndsWith("_path", StringComparison.Ordinal) && SamePath(actual, value)) continue;
+            // Model options added since the run was made took their default (reference) value.
+            if (key == "model" && actual is JsonObject recorded) actual = WithDefaults(recorded);
             if (actual?.ToJsonString() != value?.ToJsonString())
                 return $"made with {key} = {actual?.ToJsonString() ?? "(none)"}, the base config now gives " +
                        $"{value?.ToJsonString() ?? "(none)"}. Move the runs folder away or restore the base config.";
         }
         return null;
+    }
+
+    private static JsonObject WithDefaults(JsonObject model)
+    {
+        var full = ConfigWriter.ModelToJson(ModelOptions.Default);
+        foreach (var (k, v) in model) full[k] = v?.DeepClone();
+        return full;
     }
 
     // Paths compare as full paths ("D:/a/x" and "D:\a\x" are the same file on Windows).

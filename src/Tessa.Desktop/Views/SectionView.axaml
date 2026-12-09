@@ -7,8 +7,8 @@
              x:DataType="vm:SectionViewModel">
   <!-- An exact planar section (or the 3D block) of a run's nested tessellation or of a
        Neper .tess file: controls on the left, the view and its legend on the right. -->
-<Grid ColumnDefinitions="270,*">
-    <ScrollViewer Grid.Column="0" Margin="0,0,16,0">
+<Grid ColumnDefinitions="Auto,*">
+    <ScrollViewer Grid.Column="0" Margin="0,0,16,0" Width="270" IsVisible="{Binding ShowsControls}">
       <StackPanel Spacing="6" Margin="0,0,14,0">
         <Border Classes="segmentTrack" HorizontalAlignment="Left" Margin="0,0,0,6" IsVisible="{Binding Is3DGeometry}">
           <StackPanel Orientation="Horizontal">
@@ -139,7 +139,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Grid Grid.Column="1" RowDefinitions="*,Auto">
+    <Grid Grid.Column="1" RowDefinitions="*,Auto" Name="ViewArea">
       <Border Classes="group" Padding="8" ClipToBounds="True" IsVisible="{Binding Shows3D}">
         <c:SceneView Triangles="{Binding SceneTriangles}" Highlighted="{Binding SceneHighlight}"
                      FitMin="{Binding FitMin}" FitMax="{Binding FitMax}" ShowCube="{Binding SceneShowsCube}"
@@ -153,6 +153,9 @@
                          SelectedCid="{Binding SelectedCid}" Hovered="{Binding Hovered}"
                          AutomationProperties.Name="{l:T 'Section of the microstructure'}" />
       </Border>
+      <!-- Save Image: the view with its legend, at 1×, 2× or 3× (hidden while it is drawn). -->
+      <ContentControl Name="SaveHost" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,14,0"
+                      IsVisible="{Binding HasGeometry}" />
       <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
                   IsVisible="{Binding !HasGeometry}">
         <TextBlock Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding Message}" />

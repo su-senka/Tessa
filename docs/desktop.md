@@ -101,12 +101,27 @@ dotnet run --project src/Tessa.Desktop
     next to it has *Open summary.md*, *Fit in Regression* (opens study.csv in Regression) and
     *Package for FEM…*, which writes one zip with the meshed runs (`tessa study --package`;
     runs not yet meshed are listed in its README as missing).
+    Below, *Paper Figures* draws the article's Figs 5–8 from the finished runs with the same
+    code as `tessa plot`: propensity and lamella-volume-fraction histograms (one panel per grid
+    point), the share of grains with 1, 2, 3 lamellae against a numeric grid key with 95%
+    intervals, and the positions of two lamellae (one figure per grid point).
 - **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
   neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
   and **Use in New Run** points the configuration at the new files. Replacing existing inputs
   asks first.
 - **Orientation Sampling** — `tessa sample-orientations` with a preview of the sample.
+- **Compare Runs** — two runs side by side: their results (twinned volume fraction and
+  share, lamellae per grain, mean thickness, fraction error, thinnest layer, mismatch) with the
+  difference, the settings that differ (config and model options), and both runs' sections or
+  3D views. The right view follows the left one's controls (plane, mode, colouring).
 - **Regression** — `tessa fit`: R-style formulas, the summary and F-test, and diagnostics.
+
+## Saving images
+
+Charts, the section and 3D views, and the paper figures have a *Save Image* button (the
+share icon): PNG at 1×, 2× or 3× the size on screen, with the same layout. The 3D view
+renders itself again at that scale; figures are redrawn at it. `tessa plot --scale 2` does the
+same for the command-line figures.
 
 ## Keyboard shortcuts
 

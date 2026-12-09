@@ -17,7 +17,11 @@ results so far. Every run records its options in `run.json` (`model`, with
   "consistent_neper_export": false,
   "neper_regularization": false,
   "mismatch_search_sweeps": 0,
-  "mismatch_fluctuation_scale": 0
+  "mismatch_fluctuation_scale": 0,
+  "mismatch_cube_faces": "free",
+  "neighbour_coupling": "none",
+  "neighbour_coupling_strength": 0,
+  "neighbour_coupling_sweeps": 20
 }
 ```
 
@@ -33,6 +37,10 @@ results so far. Every run records its options in `run.json` (`model`, with
 | `neper_regularization` | `false` | Run Neper's lamellar pass with `-regularization 1`, as the original code did. |
 | `mismatch_search_sweeps` | `0` | Min-TSED search: re-place lamellae to lower the eigenstrain mismatch on grain boundaries. |
 | `mismatch_fluctuation_scale` | `0` | The energy of the min-TSED search: 0 for the mean-square mismatch, ℓ > 0 for the calibrated proxy. |
+| `mismatch_cube_faces` | `"free"` | How the min-TSED search treats grains cut by the cube: `"periodic"`, `"frozen"` or `"keep-in-cube"`. |
+| `neighbour_coupling` | `"none"` | **Prototype.** `"positions"` or `"variants"`: neighbour-aware lamellae, sampled after the solver. |
+| `neighbour_coupling_strength` | `0` | θ of the coupled model (0: no coupling). |
+| `neighbour_coupling_sweeps` | `20` | Metropolis moves per grain that has a choice. |
 
 ## `exact_cell_volume` (S1)
 
@@ -255,6 +263,48 @@ of TSED-lin on 280 runs with independent placement (the paper's κ × ε design,
   cube faces still cost twinned volume (8 %).
 - The coefficients depend on the elastic constants and on TSED-lin's periodic boundary
   conditions. Without a search (`mismatch_search_sweeps` 0) the option changes nothing.
+
+## `mismatch_cube_faces`
+
+The boundary terms of the min-TSED search stop at the cube's faces, so for grains cut by the
+cube the search can lower the energy by moving lamellae out of the cube, which lowers the
+twinned volume that a simulation of the cube sees.
+
+- `"free"` (default): no terms on the faces, as before.
+- `"periodic"`: each face patch meets the opposite face's patch, with the grain there shifted
+  by the cube's edge (the cube as a periodic cell). Lamellae can still leave the cube.
+- `"frozen"`: grains cut by the cube keep the solver's lamellae.
+- `"keep-in-cube"`: a move of a cut grain is accepted only if its twinned volume inside the
+  cube stays within 1 % of the grain's volume inside the cube (exact volumes of the clipped
+  slabs). `run.json` records `cut_grains` and `rejected_at_cube`.
+
+On the paper's tessellation (175 cut grains; κ ∈ {0, 30} × ε ∈ {0.1, 0.2}, 5 realizations) the
+free search lost 3–18 % of the twinned volume in the cube, periodic 2–16 %, and frozen and
+keep-in-cube none. TSED-lin fell by 9–31 % (free) but 5–13 % (keep-in-cube); keep-in-cube is the
+option for comparing configurations of the same twinned volume.
+
+## `neighbour_coupling` (prototype)
+
+Candidate models for neighbour-aware lamellae (the article's future work), for discussion: not
+validated, not part of the reference model. Both sample, after the solver, from
+
+  π(k, L) ∝ Π_i 1{k_i admissible} f_{k_i}(L_i) · exp(θ S(k, L)),
+
+where f_k is the article's per-grain model (count, spacing, widths and volume, as the solver
+places lamellae) for twin variant k and S sums over the grain boundaries:
+
+- `"positions"`: each grain keeps the article's variant; S is the boundary area where both
+  neighbours' lamellae meet, in units of the mean face area. θ > 0 makes lamellae continue
+  across boundaries.
+- `"variants"`: a grain may twin on any of its three best variants whose propensity exceeds its
+  threshold; S is minus the eigenstrain mismatch of the boundaries (as the min-TSED search's
+  mean square). θ = 0 picks among the admissible variants uniformly, which differs from the
+  article (always the best variant). The run writes the chosen ranks to `data/variant_ranks`;
+  rebuilding the run (`tessa geometry`) reads them.
+
+The sampler proposes a grain's variant uniformly and its lamellae from f_k, and accepts with
+min(1, exp(θΔS)). `run.json` records the acceptance, the meeting share and the mismatch before and
+after (`neighbour_coupling`). It can't be combined with `mismatch_search_sweeps`.
 
 ## Not available as options
 

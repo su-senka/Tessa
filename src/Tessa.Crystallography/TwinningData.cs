@@ -42,7 +42,8 @@ internal static class TwinningDataCalculator
         IReadOnlyList<(double phi1, double phi, double phi2)> eus,
         double[] ldirCss,                        // loading direction in sample frame
         TwinSystem twinSystem,                   // the chosen twin system (e.g. "114")
-        string phase)
+        string phase,
+        int variantRank = 0)                     // 0: the variant with the largest Schmid factor (reference), 1: the second, …
     {
         var I = Matrix<double>.Build.DenseIdentity(3);
         var V = Vector<double>.Build;
@@ -63,7 +64,7 @@ internal static class TwinningDataCalculator
                 sfGi[twsi] = n1Phase[twsi].DotProduct(ldirCsl) *
                               a1Phase[twsi].DotProduct(ldirCsl);
 
-            int twsimax = ArgMax(sfGi);
+            int twsimax = variantRank == 0 ? ArgMax(sfGi) : Ranked(sfGi, variantRank);
 
             var n1 = n1Phase[twsimax];
             var a1 = a1Phase[twsimax];
@@ -116,6 +117,10 @@ internal static class TwinningDataCalculator
             ? (ts.N1_a, ts.A1_a, ts.C_a, ts.S)
             : (ts.N1_m, ts.A1_m, ts.C_m, ts.S);
     }
+
+    // Index of the variant with the (rank + 1)-th largest value (ties in index order).
+    private static int Ranked(double[] arr, int rank) =>
+        Enumerable.Range(0, arr.Length).OrderByDescending(i => arr[i]).ThenBy(i => i).ElementAt(Math.Min(rank, arr.Length - 1));
 
     private static int ArgMax(double[] arr)
     {

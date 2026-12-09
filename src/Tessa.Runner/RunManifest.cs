@@ -40,6 +40,9 @@ internal sealed class RunManifest
     // MismatchSearch.Result, written as "mismatch_search" when the search ran.
     public JsonObject? MismatchSearch { get; set; }
 
+    // NeighbourCoupling.Result, written as "neighbour_coupling" when the coupled model ran.
+    public JsonObject? NeighbourCoupling { get; set; }
+
     public void RecordStage(PipelineStage stage, TimeSpan elapsed) => _stages.Add((stage, elapsed));
 
     public string Write(
@@ -98,6 +101,8 @@ internal sealed class RunManifest
 
         if (MismatchSearch is not null)
             json["mismatch_search"] = MismatchSearch;
+        if (NeighbourCoupling is not null)
+            json["neighbour_coupling"] = NeighbourCoupling;
 
         return Filesystem.WriteText(
             Path.Combine(Workspace.WorkspaceDir, "run.json"),

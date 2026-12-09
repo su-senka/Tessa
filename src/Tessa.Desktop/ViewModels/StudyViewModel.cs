@@ -86,6 +86,15 @@ public sealed record StudyResultRow(string Label, IReadOnlyList<StudyResultCell>
 
 public sealed record StudyResultCell(string Mean, string Interval, string Tooltip);
 
+// One drawn paper figure (a study can give several for Fig. 8, one per grid point). Drawn at
+// 2× and shown at half its pixel width, so it is sharp on high-density screens.
+public sealed record StudyFigureImage(string? Label, Avalonia.Media.Imaging.Bitmap Image, Tessa.Plotting.StudyFigures.Kind Kind,
+    string? X, int Index, string FileName)
+{
+    public double Width => Image.PixelSize.Width / 2.0;
+    public bool HasLabel => Label is not null;
+}
+
 // A study (study.json): edit its definition, run it, follow its runs and read its summary.
 public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposable
 {
@@ -509,6 +518,7 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         {
             Results = StudySummary.Compute(Plan);
             Layout = SummaryLayout.Of(Plan.Definition);
+            UpdateFigureKeys(Plan.Definition);
         }
         catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException)
         {
@@ -517,6 +527,102 @@ public sealed partial class StudyViewModel : ObservableObject, IPage, IDisposabl
         }
         BuildResultRows();
     }
+
+    // ── Paper figures (the article's Figs 5–8) ─────────────────────────────
+
+    public IReadOnlyList<string> FigureTitles { get; } =
+    [
+        L.T("Fig. 5 · Propensity for twinning"),
+        L.T("Fig. 6 · Lamella volume fraction"),
+        L.T("Fig. 7 · Lamellae per grain"),
+        L.T("Fig. 8 · Positions of two lamellae"),
+    ];
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(FigureNeedsX))] private int _selectedFigure;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(FigureNeedsX))] private IReadOnlyList<string> _figureXLabels = [];
+    [ObservableProperty] private int _selectedFigureX;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFigures))] private IReadOnlyList<StudyFigureImage> _figureImages = [];
+    [ObservableProperty] private string? _figureText;
+    [ObservableProperty] private bool _isDrawingFigure;
+    private IReadOnlyList<string> _figureXKeys = [];
+
+    public bool FigureNeedsX => SelectedFigure == 2 && FigureXLabels.Count > 0;
+    public bool HasFigures => FigureImages.Count > 0;
+
+    private Tessa.Plotting.StudyFigures.Kind FigureKind => (Tessa.Plotting.StudyFigures.Kind)Math.Clamp(SelectedFigure, 0, 3);
+
+    private string? FigureX => FigureKind == Tessa.Plotting.StudyFigures.Kind.LamellaCounts && _figureXKeys.Count > 0
+        ? _figureXKeys[Math.Clamp(SelectedFigureX, 0, _figureXKeys.Count - 1)] : null;
+
+    private void UpdateFigureKeys(StudyDefinition d)
+    {
+        _figureXKeys = Tessa.Plotting.StudyFigures.NumericKeys(d);
+        FigureXLabels = _figureXKeys.Select(k => d.Grid.First(a => a.Key == k).Label).ToList();
+    }
+
+    // Draws the chosen figure from the finished runs into a scratch folder and shows it.
+    [RelayCommand]
+    private async Task DrawFigureAsync()
+    {
+        if (Plan is not { } plan || IsDrawingFigure) return;
+        var (kind, x) = (FigureKind, FigureX);
+        IsDrawingFigure = true;
+        FigureText = L.T("Drawing the figure from the finished runs…");
+        try
+        {
+            var (paths, labels) = await Task.Run(() =>
+            {
+                using var scaled = Tessa.Plotting.Figures.Scaled(2);
+                var paths = Tessa.Plotting.StudyFigures.Draw(plan, kind, FigurePrefix(kind, ScratchFolder()), x);
+                var labels = kind == Tessa.Plotting.StudyFigures.Kind.LamellaPositions
+                    ? Tessa.Plotting.StudyFigures.GroupLabels(plan) : null;
+                return (paths, labels);
+            });
+            string Name(int i) => $"{plan.Definition.Name}-fig{Tessa.Plotting.StudyFigures.Number(kind)}" +
+                                  (paths.Count > 1 ? $"-{i + 1}" : "") + ".png";
+            FigureImages = paths.Select((p, i) => new StudyFigureImage(
+                labels is null ? null : (i < labels.Count ? labels[i] : null),
+                new Avalonia.Media.Imaging.Bitmap(p), kind, x, i, Name(i))).ToList();
+            FigureText = paths.Count == 0
+                ? L.T("No grain has two lamellae in these runs, so there is nothing to draw.")
+                : L.P(Results?.Values.Count ?? 0, "From {0} finished run.|From {0} finished runs; each panel pools its realizations.", Results?.Values.Count ?? 0);
+        }
+        catch (Exception ex) when (ex is StudyException or IOException or InvalidOperationException or ArgumentException or JsonException)
+        {
+            FigureImages = [];
+            FigureText = ex.Message;
+        }
+        finally
+        {
+            IsDrawingFigure = false;
+        }
+    }
+
+    // Draws the figure again at the scale and copies the image to path.
+    public async Task SaveFigureAsync(StudyFigureImage image, string path, double scale)
+    {
+        if (Plan is not { } plan) return;
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var scaled = Tessa.Plotting.Figures.Scaled(scale);
+                var paths = Tessa.Plotting.StudyFigures.Draw(plan, image.Kind, FigurePrefix(image.Kind, ScratchFolder()), image.X);
+                File.Copy(paths[image.Index], path, overwrite: true);
+            });
+            FigureText = L.F("Saved {0}.", Path.GetFileName(path));
+        }
+        catch (Exception ex) when (ex is StudyException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            FigureText = L.F("Could not save the image: {0}", ex.Message);
+        }
+    }
+
+    private static string FigurePrefix(Tessa.Plotting.StudyFigures.Kind kind, string folder) =>
+        Path.Combine(folder, $"fig{Tessa.Plotting.StudyFigures.Number(kind)}");
+
+    private static string ScratchFolder() =>
+        System.IO.Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "tessa-figures", Guid.NewGuid().ToString("N"))).FullName;
 
     private void BuildResultRows()
     {

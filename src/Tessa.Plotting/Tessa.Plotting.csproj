@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tessa.Analysis\Tessa.Analysis.csproj" />
+    <ProjectReference Include="..\Tessa.Studies\Tessa.Studies.csproj" />
   </ItemGroup>
 
 </Project>

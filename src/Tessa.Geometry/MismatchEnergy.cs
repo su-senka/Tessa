@@ -11,6 +11,9 @@ namespace Tessa.Geometry;
 // lower ≤ (p − g)·n ≤ upper (g the grain's generator, n its unit twinning normal); its
 // slabs don't overlap. The total is Σ_F ∫_F |J|² dA; divided by the boundary area it is the
 // pooled mean square of BoundaryMismatch.
+//
+// A face can pair grain A with a translated copy of grain B (offset: B's points are A's plus
+// the offset), for boundaries across a periodic cell: patches of opposite cube walls.
 public sealed class MismatchEnergy
 {
     public readonly record struct Slab(double Lower, double Upper);
@@ -30,7 +33,7 @@ public sealed class MismatchEnergy
     // grain, a fluctuating one over about a lamella thickness.
     public sealed record Parts(double Uniform, double Fluctuation, double UniformTimesSize, double FluctuationTimesThickness);
 
-    private sealed record Face(int A, int B, Vec3[] Polygon, double Area, double SquareA, double SquareB, double Cross);
+    private sealed record Face(int A, int B, Vec3[] Polygon, double Area, double SquareA, double SquareB, double Cross, Grain? ShiftedB);
 
     private readonly IReadOnlyList<Grain?> _grains;
     private readonly List<Face> _faces = [];
@@ -42,21 +45,30 @@ public sealed class MismatchEnergy
     // with U_F and Φ_F the uniform and fluctuating parts of face F (see Parts) and h_F the mean
     // thickness of the lamellae on F.
     public MismatchEnergy(IReadOnlyList<Grain?> grains, IEnumerable<(int A, int B, Vec3[] Polygon)> faces, double fluctuationScale = 0)
+        : this(grains, faces.Select(f => (f.A, f.B, f.Polygon, default(Vec3))), fluctuationScale)
+    {
+    }
+
+    // faces with offsets: polygon in A's position, B translated by −offset to meet it there.
+    // A face of a grain with itself (A = B) is not allowed.
+    public MismatchEnergy(IReadOnlyList<Grain?> grains, IEnumerable<(int A, int B, Vec3[] Polygon, Vec3 OffsetB)> faces, double fluctuationScale = 0)
     {
         if (!(fluctuationScale >= 0)) throw new ArgumentOutOfRangeException(nameof(fluctuationScale));
         FluctuationScale = fluctuationScale;
         _grains = grains;
         _facesOf = new List<int>[grains.Count];
         for (int i = 0; i < grains.Count; i++) _facesOf[i] = [];
-        foreach (var (a, b, polygon) in faces)
+        foreach (var (a, b, polygon, offset) in faces)
         {
+            if (a == b) throw new ArgumentException("A face needs two different grains.", nameof(faces));
             var newell = Vec3.Newell(polygon);
             double area = newell.Length / 2;
             if (area <= 0) continue;
             var (t1, t2) = BoundaryMismatch.PlaneBasis(newell.Normalized());
             var ja = InPlane(grains[a]!.Eigenstrain, t1, t2);
             var jb = InPlane(grains[b]!.Eigenstrain, t1, t2);
-            _faces.Add(new Face(a, b, polygon, area, Dot(ja, ja), Dot(jb, jb), Dot(ja, jb)));
+            var shifted = offset == default ? null : grains[b]! with { Generator = grains[b]!.Generator - offset };
+            _faces.Add(new Face(a, b, polygon, area, Dot(ja, ja), Dot(jb, jb), Dot(ja, jb), shifted));
             _facesOf[a].Add(_faces.Count - 1);
             _facesOf[b].Add(_faces.Count - 1);
         }
@@ -133,7 +145,7 @@ public sealed class MismatchEnergy
     {
         var face = _faces[f];
         var ga = _grains[face.A]!;
-        var gb = _grains[face.B]!;
+        var gb = face.ShiftedB ?? _grains[face.B]!;
         double areaA = 0, areaB = 0, both = 0, thicknessArea = 0;
         foreach (var sa in slabsA)
         {
@@ -169,7 +181,7 @@ public sealed class MismatchEnergy
     }
 
     // Sutherland–Hodgman: keeps the part where side(p) ≥ 0.
-    private static Vec3[] ClipHalf(Vec3[] polygon, Func<Vec3, double> side)
+    internal static Vec3[] ClipHalf(Vec3[] polygon, Func<Vec3, double> side)
     {
         var result = new List<Vec3>(polygon.Length + 2);
         for (int i = 0; i < polygon.Length; i++)
