@@ -223,23 +223,9 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     private static string Humanize(string message) =>
         message.Length == 0 ? message : char.ToUpperInvariant(message[0]) + message[1..] + (message.EndsWith('.') ? "" : ".");
 
-    private JsonNode? Get(string key) => key.StartsWith("model.", StringComparison.Ordinal)
-        ? (_json["model"] as JsonObject)?[key[6..]]
-        : _json[key];
+    private JsonNode? Get(string key) => ConfigPath.Get(_json, key);
 
-    private void Set(string key, JsonNode? value)
-    {
-        if (key.StartsWith("model.", StringComparison.Ordinal))
-        {
-            if (_json["model"] is not JsonObject model)
-                _json["model"] = model = [];
-            if (value is null) model.Remove(key[6..]);
-            else model[key[6..]] = value;
-            return;
-        }
-        if (value is null) _json.Remove(key);
-        else _json[key] = value;
-    }
+    private void Set(string key, JsonNode? value) => ConfigPath.Set(_json, key, value);
 
     private void BuildSections()
     {
@@ -326,6 +312,49 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 L.T("0: no coupling. Larger values favour meeting lamellae or compatible variants more strongly.")),
             F("model.neighbour_coupling_sweeps", L.T("Coupling sweeps"), FieldKind.WholeNumber,
                 L.T("Metropolis moves per grain that has a choice.")),
+        ]));
+        Sections.Add(new ConfigSection(L.T("Lamella model"),
+            L.T("Variants of the per-grain lamella model for the open physical questions. The defaults are the paper's model; changes are recorded in run.json."),
+        [
+            F("model.lamellae.spacing", L.T("Spacing of parallel lamellae"), FieldKind.Choice,
+                L.T("Where a grain's lamellae lie along its twinning normal. All keep the minimum distance between lamellae."),
+                [new("rsa", L.T("Random with a hard core (reference)")), new("regular", L.T("Near-equal spacing")),
+                 new("clustered", L.T("In packets"))]),
+            F("model.lamellae.spacing_jitter", L.T("Spacing jitter"), FieldKind.Number,
+                L.T("Near-equal spacing: standard deviation of each lamella's shift, as a fraction of the spacing."), placeholder: "0.1"),
+            F("model.lamellae.cluster_count", L.T("Packets per grain"), FieldKind.WholeNumber, placeholder: "1"),
+            F("model.lamellae.cluster_spread", L.T("Packet spread"), FieldKind.Number,
+                L.T("Standard deviation of the lamellae around their packet's centre, as a fraction of the grain's Feret length."), placeholder: "0.1"),
+            F("model.lamellae.count_law", L.T("Lamellae per grain"), FieldKind.Choice,
+                L.T("Whether larger grains get more lamellae. The widths are solved for the twin fraction, so more lamellae are thinner."),
+                [new("reference", L.T("From the twin fraction only (reference)")), new("size-power", L.T("Grows with grain size"))]),
+            F("model.lamellae.count_mean", L.T("Mean count of a median grain"), FieldKind.Number, placeholder: "2"),
+            F("model.lamellae.count_size_exponent", L.T("Count exponent a"), FieldKind.Number,
+                L.T("Mean count ∝ L^a, L the grain's Feret length. 2: ∝ grain area. Raise the maximum per grain to let it act."), placeholder: "1"),
+            F("model.lamellae.band_count", L.T("Twins per band"), FieldKind.WholeNumber,
+                L.T("Each lamella becomes a band of this many thin parallel twins with the same twinned volume. 1: single lamellae (reference)."), placeholder: "1"),
+            F("model.lamellae.band_gap_ratio", L.T("Gap in a band"), FieldKind.Number,
+                L.T("Matrix gap between the twins of a band, in twin thicknesses."), placeholder: "1"),
+            F("model.lamellae.nucleation", L.T("Nucleation sites"), FieldKind.Choice,
+                L.T("Where along the twinning normal lamellae are drawn: anywhere, or where the grain has much boundary area or many triple lines. Needs random or packet spacing."),
+                [new("uniform", L.T("Anywhere (reference)")), new("boundary", L.T("At grain boundaries")),
+                 new("triple-junction", L.T("At triple junctions"))]),
+            F("model.lamellae.termination_share", L.T("Lamellae ending inside the grain"), FieldKind.Number,
+                L.T("Share of lamellae cut by a plane across them, so that they end inside their grain. 0: every lamella crosses its grain (reference). Not exported to Neper: mesh the exact geometry."), placeholder: "0"),
+            F("model.lamellae.termination_min_length", L.T("Shortest ending lamella"), FieldKind.Number,
+                L.T("Length kept before the end, as a fraction of the lamella's extent in the grain (drawn uniformly between the shortest and the longest)."), placeholder: "0.2"),
+            F("model.lamellae.termination_max_length", L.T("Longest ending lamella"), FieldKind.Number, placeholder: "0.8"),
+            F("model.lamellae.termination_compensation", L.T("Twinned volume of ending lamellae"), FieldKind.Choice,
+                L.T("Widen: the ending lamellae widen (and, if that isn't enough, reach further) until the grain holds its twin fraction again."),
+                [new("widen", L.T("Kept by widening")), new("none", L.T("Lost with the cut"))]),
+            F("model.lamellae.second_family_probability", L.T("Grains with a second twin family"), FieldKind.Number,
+                L.T("Probability that a twinned grain also twins on its second-best variant, in the matrix between its first lamellae. 0: one family (reference). Not exported to Neper: mesh the exact geometry."), placeholder: "0"),
+            F("model.lamellae.continuation_probability", L.T("Lamellae continuing into neighbours"), FieldKind.Number,
+                L.T("Probability that a lamella continues across a grain boundary into the neighbour (whose nearest lamella moves to meet it). 0: grains place lamellae independently (reference)."), placeholder: "0"),
+            F("model.lamellae.continuation_max_disorientation", L.T("Largest disorientation for continuing (°)"), FieldKind.Number,
+                L.T("Lamellae continue only across boundaries with a smaller disorientation."), placeholder: "50"),
+            F("model.lamellae.second_family_share", L.T("Second family's share"), FieldKind.Number,
+                L.T("Share of the grain's twinned volume in the second family; the first family thins to keep the total."), placeholder: "0.3"),
         ]));
         Sections.Add(new ConfigSection(L.T("Output"), null,
         [

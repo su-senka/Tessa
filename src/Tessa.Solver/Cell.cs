@@ -26,6 +26,30 @@ public sealed class Cell
     public IReadOnlyList<double> LamellaOrientation { get; set; } = [];
     public List<Lamella> Lamellae { get; set; } = [];
 
+    // LamellaOptions.SecondFamilyProbability: the grain's second twin family, or null.
+    public SecondTwinFamily? SecondFamily { get; set; }
+
+    // LamellaOptions.Nucleation: the cumulative distribution of nucleation sites over equal
+    // bins of [A, B] (last entry 1), or null for uniform positions.
+    public IReadOnlyList<double>? NucleationCdf { get; set; }
+
+    // A position t in [A, B] drawn from NucleationCdf with one uniform number.
+    public double SampleNucleationSite(double u)
+    {
+        var cdf = NucleationCdf!;
+        int lo = 0, hi = cdf.Count - 1;
+        while (lo < hi)
+        {
+            int mid = (lo + hi) / 2;
+            if (cdf[mid] > u) hi = mid;
+            else lo = mid + 1;
+        }
+        double below = lo == 0 ? 0 : cdf[lo - 1];
+        double width = cdf[lo] - below;
+        double fraction = width > 0 ? (u - below) / width : 0.5;
+        return A + (lo + fraction) * (B - A) / cdf.Count;
+    }
+
     public Cell(
         int cid,
         IReadOnlyList<double> generator,
@@ -54,4 +78,10 @@ public sealed class Cell
     }
 
     public int NumberOfLamellae() => Lamellae.Count;
+
+    // The volume of the slab centre ± halfWidth as the solver measures it (the interpolated
+    // volume function).
+    public double SlabVolume(double centre, double halfWidth) =>
+        DeterministicHelpers.FeretLinearInterpolation(this, centre + halfWidth) -
+        DeterministicHelpers.FeretLinearInterpolation(this, centre - halfWidth);
 }

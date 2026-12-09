@@ -9,12 +9,40 @@ public sealed record GrainLayers(
     IReadOnlyList<double> Lower, IReadOnlyList<double> Upper, IReadOnlyList<bool> IsLamella)
 {
     public int Count => IsLamella.Count;
+
+    // Layers split further into pieces (null, or null for a layer, when they aren't): see
+    // LayerSplit. Every piece is the layer ∩ a slab of the stack, so it stays convex.
+    public IReadOnlyList<LayerSplit?>? Splits { get; init; }
+
+    public LayerSplit? SplitOf(int layer) => Splits?[layer];
+}
+
+// A layer split by parallel planes with unit normal Normal, at positions Planes (increasing,
+// t = (p − g) · Normal from the grain's generator g) into Planes.Count + 1 pieces, in order of t.
+// Families gives each piece's phase: 0 matrix, 1 a lamella of the grain's twin variant (e.g.
+// the part of a terminating lamella before its end), 2 a lamella of its second variant.
+// Thicknesses (optional) gives each piece's lamella thickness for the sub-cell.
+public sealed record LayerSplit(Vec3 Normal, IReadOnlyList<double> Planes, IReadOnlyList<int> Families)
+{
+    public IReadOnlyList<double>? Thicknesses { get; init; }
 }
 
 // A layer of a grain: one polyhedron of the nested tessellation. Ids follow the grains in the
 // order given, then the layers in increasing t (the order Neper numbers 2scale.tess cells
 // and so the poly<N> element sets).
-public sealed record SubCell(int Id, int Grain, int Layer, bool IsLamella, double Lower, double Upper);
+//
+// A layer can be split further into pieces (Piece, in the order of its layer split): a twin
+// lamella that ends inside the grain, or the lamellae of a second twin family in a matrix
+// layer. Family is 0 in the matrix, 1 in a lamella of the grain's (first) twin variant and 2
+// in one of its second variant; Normal is the normal of the lamella's plane (the grain's
+// twinning normal for layers and family 1) and Thickness its thickness along that normal.
+public sealed record SubCell(int Id, int Grain, int Layer, bool IsLamella, double Lower, double Upper)
+{
+    public int Piece { get; init; }
+    public int Family { get; init; } = IsLamella ? 1 : 0;
+    public Vec3? Normal { get; init; }
+    public double Thickness { get; init; } = Upper - Lower;
+}
 
 public enum FaceKind
 {

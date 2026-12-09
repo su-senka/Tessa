@@ -81,9 +81,10 @@ public static class VirtualEbsd
             if (s.Grain != grain) (grain, lamella) = (s.Grain, 0);
             if (s.IsLamella) lamella++;
             var cell = cells[s.Grain];
-            int variant = s.IsLamella && twinning.Variants.Count > cell.Cid - 1 ? twinning.Variants[cell.Cid - 1] + 1 : 0;
+            // The variant is known for the first family only (0 for a second family's twins).
+            int variant = s.Family == 1 && twinning.Variants.Count > cell.Cid - 1 ? twinning.Variants[cell.Cid - 1] + 1 : 0;
             regions.Add(new Region(s.Grain + 1, cell.Cid, s.Id + 1, s.IsLamella ? lamella : 0, variant,
-                BungeEuler.Matrix(s.IsLamella ? cell.LamellaOrientation : cell.Orientation)));
+                BungeEuler.Matrix(GeometryStage.OrientationOf(s, cell))));
         }
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(runDirectory)));
         return Sample(built.Geometry, regions, plane, options with { Name = name });

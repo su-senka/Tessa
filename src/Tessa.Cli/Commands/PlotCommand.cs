@@ -65,7 +65,7 @@ internal static class PlotCommand
                 Console.WriteLine($"Wrote {path}");
             return 0;
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or FormatException
+        catch (Exception ex) when (ex is ArgumentException or IOException or FormatException or NotSupportedException
                                        or System.Text.Json.JsonException or GeometryException or StudyException)
         {
             Console.Error.WriteLine($"ERROR: {ex.Message}");
@@ -284,9 +284,10 @@ internal static class PlotCommand
     }
 
     // What random planar sections (EBSD-like maps) of each run show (Tessa.Runner.SectionStatistics):
-    // <prefix>-sections-grains.csv (one row per grain section) and -sections-lamellae.csv (one row
-    // per lamella section). The same planes for every run (--planes n, --seed s). Section
-    // adjacency: -sections-boundaries.csv (one row per pair of touching section polygons),
+    // <prefix>-sections-grains.csv (one row per grain section), -sections-lamellae.csv (one row
+    // per lamella section) and -sections-summary.csv (one row per run: the trace statistics that
+    // tell the lamella model options apart). The same planes for every run (--planes n, --seed s).
+    // Section adjacency: -sections-boundaries.csv (one row per pair of touching section polygons),
     // -sections-traces.csv (per plane: twin traces meeting across grain boundaries, aligned within
     // --align-cutoff degrees, on segments at least --min-segment long) and -sections-chains.csv
     // (chains of twin traces connected across grain boundaries).
@@ -309,8 +310,10 @@ internal static class PlotCommand
         var traceCsv = new System.Text.StringBuilder(
             "panel,run,plane,align_cutoff_deg,min_segment,lamella_sections,meeting,meeting_aligned,contacts,aligned_contacts,chains,mean_chain_length,max_chain_length\n");
         var chainCsv = new System.Text.StringBuilder("panel,run,plane,aligned,length,grains,area,on_edge\n");
-        var grainCsv = new System.Text.StringBuilder("panel,run,plane,cell,area,equivalent_diameter,twinned_fraction,lamellae,on_edge\n");
-        var lamellaCsv = new System.Text.StringBuilder("panel,run,plane,cell,area,apparent_thickness,true_thickness,inclination_deg,on_edge\n");
+        var grainCsv = new System.Text.StringBuilder("panel,run,plane,cell,area,equivalent_diameter,twinned_fraction,lamellae,on_edge,ends_inside,ends_at_twin,traces_ending_inside,gap_cv,families\n");
+        var lamellaCsv = new System.Text.StringBuilder("panel,run,plane,cell,area,apparent_thickness,true_thickness,inclination_deg,on_edge,family,ends_inside\n");
+        var summaryCsv = new System.Text.StringBuilder("panel,run,grain_sections,twinned_sections,twinned_share,traces_per_twinned_section," +
+            "traces_ending_inside,sections_with_internal_end,median_gap_cv,sections_with_gap_cv,count_size_slope,two_family_share\n");
         foreach (var (label, runs) in panels)
             foreach (var (id, dir) in runs)
             {
@@ -326,22 +329,30 @@ internal static class PlotCommand
                         $"\"{label}\",{id},{c.Plane},{c.Aligned},{c.Length},{c.Grains},{c.Area:R},{c.OnEdge}\n");
                 foreach (var g in r.Grains)
                     grainCsv.Append(CultureInfo.InvariantCulture,
-                        $"\"{label}\",{id},{g.Plane},{g.Cell},{g.Area:R},{g.EquivalentDiameter:R},{g.TwinnedFraction:R},{g.Lamellae},{g.OnEdge}\n");
+                        $"\"{label}\",{id},{g.Plane},{g.Cell},{g.Area:R},{g.EquivalentDiameter:R},{g.TwinnedFraction:R},{g.Lamellae},{g.OnEdge},")
+                        .Append(CultureInfo.InvariantCulture, $"{g.EndsInside},{g.EndsAtTwin},{g.TracesEndingInside},{g.GapCv:R},{g.Families}\n");
                 foreach (var l in r.Lamellae)
                     lamellaCsv.Append(CultureInfo.InvariantCulture,
-                        $"\"{label}\",{id},{l.Plane},{l.Cell},{l.Area:R},{l.ApparentThickness:R},{l.TrueThickness:R},{l.Inclination:R},{l.OnEdge}\n");
+                        $"\"{label}\",{id},{l.Plane},{l.Cell},{l.Area:R},{l.ApparentThickness:R},{l.TrueThickness:R},{l.Inclination:R},{l.OnEdge},{l.Family},{l.EndsInside}\n");
+                var s = SectionStatistics.Summarize(r);
+                summaryCsv.Append(CultureInfo.InvariantCulture,
+                    $"\"{label}\",{id},{s.GrainSections},{s.TwinnedSections},{s.TwinnedShare:R},{s.TracesPerTwinnedSection:R},")
+                    .Append(CultureInfo.InvariantCulture,
+                        $"{s.TracesEndingInside:R},{s.SectionsWithInternalEnd:R},{s.MedianGapCv:R},{s.SectionsWithGapCv},{s.CountSizeSlope:R},{s.TwoFamilyShare:R}\n");
             }
         var grainPath = outPrefix + "-sections-grains.csv";
         var lamellaPath = outPrefix + "-sections-lamellae.csv";
+        var summaryPath = outPrefix + "-sections-summary.csv";
         File.WriteAllText(grainPath, grainCsv.ToString());
         File.WriteAllText(lamellaPath, lamellaCsv.ToString());
+        File.WriteAllText(summaryPath, summaryCsv.ToString());
         var boundaryPath = outPrefix + "-sections-boundaries.csv";
         var tracePath = outPrefix + "-sections-traces.csv";
         var chainPath = outPrefix + "-sections-chains.csv";
         File.WriteAllText(boundaryPath, boundaryCsv.ToString());
         File.WriteAllText(tracePath, traceCsv.ToString());
         File.WriteAllText(chainPath, chainCsv.ToString());
-        return [grainPath, lamellaPath, boundaryPath, tracePath, chainPath];
+        return [grainPath, lamellaPath, summaryPath, boundaryPath, tracePath, chainPath];
     }
 
     // TSED-lin (Tessa.Runner.LinearTsed) of each run next to its boundary mismatch:
@@ -523,10 +534,11 @@ internal static class PlotCommand
         Console.WriteLine("                                          --rotated: Willot's rotated-scheme Green operator.");
         Console.WriteLine("  sections --run <run>... [--planes <n>] [--seed <s>] [--align-cutoff <deg>] [--min-segment <l>]");
         Console.WriteLine("                                          What random planar sections (EBSD-like maps) show: grain");
-        Console.WriteLine("                                          sections, apparent lamella thicknesses, touching sections");
-        Console.WriteLine("                                          (boundaries), twin traces meeting across grain boundaries and");
-        Console.WriteLine("                                          their chains (aligned: angle < cutoff, default 10°; segments");
-        Console.WriteLine("                                          shorter than --min-segment, default 0.001, don't count).");
+        Console.WriteLine("                                          sections, apparent lamella thicknesses, trace statistics");
+        Console.WriteLine("                                          per run, touching sections (boundaries), twin traces");
+        Console.WriteLine("                                          meeting across grain boundaries and their chains (aligned:");
+        Console.WriteLine("                                          angle < cutoff, default 10°; segments shorter than");
+        Console.WriteLine("                                          --min-segment, default 0.001, don't count).");
         Console.WriteLine("  grains --tessellation <t> --inner-cells <f> [--neighbors <M>] [--volumes <stcell>]");
         Console.WriteLine("                                          Neighbour counts and volumes of the inner grains.");
         Console.WriteLine();

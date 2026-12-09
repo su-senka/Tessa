@@ -16,7 +16,8 @@ namespace Tessa.Runner;
 //                     and propensity above its threshold), else 0.
 //   solver_fraction   Σ lamella volume / cell volume as the solver measured it (the sampled,
 //                     linearly interpolated volume function).
-//   exact_fraction    the same lamellae measured exactly by voro++ in the whole cell.
+//   exact_fraction    the same lamellae measured exactly by voro++ in the whole cell (for
+//                     lamellae that end inside the grain, by clipping the cell's polyhedron).
 //   cube_fraction     the lamellae measured exactly in the part of the cell inside the unit
 //                     cube, which is what an exact two-scale mesh of the cube holds.
 //   neper_id          the grain's number in the Neper export (its cell in small.tess, the
@@ -46,7 +47,8 @@ internal static class FractionCheck
 
     public static List<Row> Compute(
         SimulationInputs inputs, TwinningParameters twinning, IReadOnlyList<Cell> cells,
-        TwoScaleLayout layout, bool consistentSegments)
+        TwoScaleLayout layout, bool consistentSegments,
+        IReadOnlyDictionary<int, (double Whole, double Cube)>? pieceVolumes = null)
     {
         // Lamellae span [centre − width, centre + width] along the normal, measured from the
         // generator like the Feret interval. Overlaps (which the solver doesn't produce) are
@@ -64,7 +66,8 @@ internal static class FractionCheck
         {
             var cell = cells[i];
             bool twins = cell.IsInner && cell.TwinningPropensity > cell.TwinningThreshold;
-            double solverVolume = cell.Lamellae.Sum(l => l.Volume);
+            double solverVolume = cell.Lamellae.Sum(l => l.Volume) + (cell.SecondFamily?.Lamellae.Sum(l => l.Volume) ?? 0);
+            (double Whole, double Cube)? pieces = pieceVolumes is not null && pieceVolumes.TryGetValue(i, out var v) ? v : null;
 
             int segments = 0, widths = 0, orientations = 0;
             double skippedLamella = 0, skippedGap = 0;
@@ -84,9 +87,9 @@ internal static class FractionCheck
                 cell.Cid, neperId, cell.IsInner, twins, cell.Lamellae.Count,
                 TargetFraction: twins ? cell.VolumeFraction : 0.0,
                 SolverFraction: Ratio(solverVolume, cell.Volume),
-                ExactFraction: Ratio(whole.Slabs[i].Sum(), whole.CellVolumes[i]),
+                ExactFraction: Ratio(pieces?.Whole ?? whole.Slabs[i].Sum(), whole.CellVolumes[i]),
                 CubeVolume: cube.CellVolumes[i],
-                CubeFraction: Ratio(cube.Slabs[i].Sum(), cube.CellVolumes[i]),
+                CubeFraction: Ratio(pieces?.Cube ?? cube.Slabs[i].Sum(), cube.CellVolumes[i]),
                 segments, widths, orientations, skippedLamella, skippedGap));
         }
         return rows;

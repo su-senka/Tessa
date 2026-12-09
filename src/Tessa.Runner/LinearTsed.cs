@@ -60,7 +60,7 @@ public static class LinearTsed
 
     public static Result Compute(string runDirectory, Options? options = null, CancellationToken cancellationToken = default)
     {
-        var (_, inputs, twinning, cells) = Pipeline.LoadRun(runDirectory);
+        var (_, inputs, twinning, cells) = Pipeline.LoadSlabRun(runDirectory);
         return Compute(inputs, twinning, cells, options ?? new Options(), cancellationToken);
     }
 
@@ -298,7 +298,7 @@ public static class LinearTsed
     public static (Result Result, IReadOnlyList<Grain> Grains) ComputeGrains(string runDirectory, Options? options = null,
         CancellationToken cancellationToken = default)
     {
-        var (_, inputs, twinning, cells) = Pipeline.LoadRun(runDirectory);
+        var (_, inputs, twinning, cells) = Pipeline.LoadSlabRun(runDirectory);
         var result = Compute(inputs, twinning, cells, (options ?? new Options()) with { KeepFields = true }, cancellationToken);
         var (contacts, mismatches) = Pipeline.BoundaryAnalysis(runDirectory);
         var fields = result.Fields!;

@@ -16,8 +16,14 @@ namespace Tessa.Geometry;
 //   * an original vertex of the voro++ cells (copies from neighbouring cells merged within
 //     the weld tolerance, the only tolerance-based identification);
 //   * the point where an original edge crosses a layer plane;
-//   * the point where two layer planes (of the two grains) cross on a grain face.
-// Each is computed once from canonical inputs. Finally every vertex lying on another
+//   * the point where two layer planes (of the two grains) cross on a grain face;
+//   * the point where three planes cross inside a grain (with layer splits, below).
+// Each is computed once from canonical inputs.
+//
+// A layer can carry a layer split (GrainLayers.Splits): more parallel planes that split it into
+// pieces (a terminating lamella, a second twin family). Their planes split the layer's part of
+// every face exactly like layer planes, and the faces between two pieces are the grain's
+// cross-sections by the stack planes, clipped to the layer. Finally every vertex lying on another
 // face's edge is inserted into that edge, so faces meet edge to edge (no T-junctions).
 public static class NestedGeometryBuilder
 {
@@ -32,9 +38,19 @@ public static class NestedGeometryBuilder
 
     private readonly record struct VertexKey(int Kind, int A, int B, int C);
 
-    // An edge of a polygon being clipped lies either on an original edge of the cell
-    // (between original vertices A < B) or on a layer plane (A).
-    private readonly record struct Support(bool OnPlane, int A, int B);
+    // An edge of a polygon being clipped lies on an original edge of the cell (between
+    // original vertices A < B), on a plane (A), or on the grain face with key A (the edges of
+    // cross-sections).
+    private enum SupportKind { Edge, Plane, Face }
+
+    private readonly record struct Support(SupportKind Kind, int A, int B)
+    {
+        public bool OnPlane => Kind == SupportKind.Plane;
+    }
+
+    // Where the polygon being clipped lies: on a grain face (FaceKey ≥ 0) or on a plane
+    // (Plane ≥ 0, an internal face).
+    private readonly record struct Context(int FaceKey, int Plane);
 
     private sealed class Polygon(List<int> vertices, List<Support> supports)
     {
@@ -71,7 +87,8 @@ public static class NestedGeometryBuilder
         public double Side(int vertex, int plane)
         {
             var key = KeyOf[vertex];
-            if ((key.Kind == 1 && key.C == plane) || (key.Kind == 2 && (key.B == plane || key.C == plane)))
+            if ((key.Kind == 1 && key.C == plane) || (key.Kind == 2 && (key.B == plane || key.C == plane))
+                || (key.Kind == 3 && (key.A == plane || key.B == plane || key.C == plane)))
                 return 0;
             var p = Planes[plane];
             double s = Vec3.Dot(Positions[vertex] - p.Generator, p.Normal) - p.T;
@@ -94,22 +111,64 @@ public static class NestedGeometryBuilder
         var subCellBase = new int[grains.Count];
         var planeBase = new int[grains.Count];
         var subCells = new List<SubCell>();
+        var pieceOf = new int[grains.Count][][];
+        var splitPlanes = new int[grains.Count][][];
         for (int g = 0; g < grains.Count; g++)
         {
             var grain = grains[g];
-            if (grain.Lower.Count != grain.Count || grain.Upper.Count != grain.Count || grain.Count == 0)
+            if (grain.Lower.Count != grain.Count || grain.Upper.Count != grain.Count || grain.Count == 0
+                || (grain.Splits is not null && grain.Splits.Count != grain.Count))
                 throw new ArgumentException($"Grain {g}: inconsistent layers.", nameof(grains));
             if (!grainOfCell.TryAdd(grain.Cell, g))
                 throw new ArgumentException($"Cell {grain.Cell} is listed twice.", nameof(grains));
             subCellBase[g] = subCells.Count;
             planeBase[g] = state.Planes.Count;
+            pieceOf[g] = new int[grain.Count][];
             for (int k = 0; k < grain.Count; k++)
             {
-                subCells.Add(new SubCell(subCells.Count, g, k, grain.IsLamella[k], grain.Lower[k], grain.Upper[k]));
+                if (grain.SplitOf(k) is { } stack)
+                {
+                    if (stack.Families.Count != stack.Planes.Count + 1)
+                        throw new ArgumentException($"Grain {g}, layer {k}: inconsistent layer split.", nameof(grains));
+                    pieceOf[g][k] = new int[stack.Families.Count];
+                    for (int piece = 0; piece < stack.Families.Count; piece++)
+                    {
+                        int family = stack.Families[piece];
+                        pieceOf[g][k][piece] = subCells.Count;
+                        subCells.Add(new SubCell(subCells.Count, g, k, family > 0, grain.Lower[k], grain.Upper[k])
+                        {
+                            Piece = piece,
+                            Family = family,
+                            Normal = family == 2 ? stack.Normal : null,
+                            Thickness = stack.Thicknesses?[piece] ?? grain.Upper[k] - grain.Lower[k],
+                        });
+                    }
+                }
+                else
+                {
+                    pieceOf[g][k] = [subCells.Count];
+                    subCells.Add(new SubCell(subCells.Count, g, k, grain.IsLamella[k], grain.Lower[k], grain.Upper[k]));
+                }
                 if (k + 1 < grain.Count)
                     state.Planes.Add(new LayerPlane(grain.Normal, grain.Generator, grain.Upper[k]));
             }
+            // One plane per distinct (normal, position) in the grain: a plane that splits several
+            // layers (a second family's slab crossing a first-family lamella) must give the
+            // same vertices in all of them.
+            splitPlanes[g] = new int[grain.Count][];
+            var known = new Dictionary<(Vec3, double), int>();
+            for (int k = 0; k < grain.Count; k++)
+            {
+                var stack = grain.SplitOf(k);
+                splitPlanes[g][k] = stack is null ? [] : stack.Planes.Select(t =>
+                {
+                    if (known.TryGetValue((stack.Normal, t), out int id)) return id;
+                    state.Planes.Add(new LayerPlane(stack.Normal, grain.Generator, t));
+                    return known[(stack.Normal, t)] = state.Planes.Count - 1;
+                }).ToArray();
+            }
         }
+        var splitter = new Splitter(state, grains, planeBase, splitPlanes, pieceOf);
 
         // ── original vertices, merged across cells ──────────────────────────────────────
         var (globalOf, maxWeld) = WeldCellVertices(cells, state, weldTolerance);
@@ -143,40 +202,86 @@ public static class NestedGeometryBuilder
         for (int g = 0; g < grains.Count; g++)
             grainFaces[g] ??= [];
 
-        // ── faces of the nested tessellation ────────────────────────────────────────────
-        var raw = new List<RawFace>();
-        int faceKey = 0, unpaired = 0;
+        // The key of every grain face: one per boundary between two cells (shared by both
+        // grains) or per wall face.
+        var faceKeys = new int[grains.Count][];
+        var boundaryKeys = new Dictionary<(int, int), int>();
+        int nextKey = 0;
         for (int g = 0; g < grains.Count; g++)
         {
             int cell = grains[g].Cell;
-            foreach (var (neighbor, vertices) in grainFaces[g])
+            faceKeys[g] = grainFaces[g]
+                .Select(f => f.Neighbor >= 0
+                    ? (boundaryKeys.TryGetValue((Math.Min(cell, f.Neighbor), Math.Max(cell, f.Neighbor)), out int k) ? k
+                        : boundaryKeys[(Math.Min(cell, f.Neighbor), Math.Max(cell, f.Neighbor))] = nextKey++)
+                    : nextKey++)
+                .ToArray();
+        }
+
+        // ── faces of the nested tessellation ────────────────────────────────────────────
+        var raw = new List<RawFace>();
+        int unpaired = 0;
+        for (int g = 0; g < grains.Count; g++)
+        {
+            int cell = grains[g].Cell;
+            for (int f = 0; f < grainFaces[g].Count; f++)
             {
+                var (neighbor, vertices) = grainFaces[g][f];
+                var face = new Context(faceKeys[g][f], -1);
                 if (neighbor >= 0)
                 {
                     if (!grainOfCell.TryGetValue(neighbor, out int h))
                         throw new InvalidOperationException($"Cell {neighbor} borders grain cell {cell} but has no layers.");
-                    if (!grainFaces[h].Any(f => f.Neighbor == cell)) unpaired++;
+                    if (!grainFaces[h].Any(x => x.Neighbor == cell)) unpaired++;
                     if (neighbor < cell) continue; // built from the lower-numbered cell
-                    int key = faceKey++;
-                    foreach (var (pieceG, layerG) in SplitByLayers(state, Initial(vertices), g, planeBase, grains, key))
-                        foreach (var (piece, layerH) in SplitByLayers(state, pieceG, h, planeBase, grains, key))
-                            raw.Add(new RawFace(piece.Vertices, subCellBase[g] + layerG, subCellBase[h] + layerH,
-                                FaceKind.GrainBoundary, 0));
+                    foreach (var (pieceG, subG) in splitter.Split(Initial(vertices), g, face))
+                        foreach (var (piece, subH) in splitter.Split(pieceG, h, face))
+                            raw.Add(new RawFace(piece.Vertices, subG, subH, FaceKind.GrainBoundary, 0));
                 }
                 else
                 {
-                    int key = faceKey++;
-                    foreach (var (piece, layer) in SplitByLayers(state, Initial(vertices), g, planeBase, grains, key))
-                        raw.Add(new RawFace(piece.Vertices, subCellBase[g] + layer, -1, FaceKind.Wall, neighbor));
+                    foreach (var (piece, sub) in splitter.Split(Initial(vertices), g, face))
+                        raw.Add(new RawFace(piece.Vertices, sub, -1, FaceKind.Wall, neighbor));
                 }
             }
 
             // Cross-sections between consecutive layers.
-            for (int k = 0; k + 1 < grains[g].Count; k++)
+            var grain = grains[g];
+            for (int k = 0; k + 1 < grain.Count; k++)
             {
-                var section = CrossSection(state, grainFaces[g], planeBase[g] + k);
-                if (section is not null)
-                    raw.Add(new RawFace(section, subCellBase[g] + k, subCellBase[g] + k + 1, FaceKind.Layer, 0));
+                int plane = planeBase[g] + k;
+                var section = CrossSection(state, grainFaces[g], plane);
+                if (section is null) continue;
+                if (grain.SplitOf(k) is null && grain.SplitOf(k + 1) is null)
+                {
+                    raw.Add(new RawFace(section, pieceOf[g][k][0], pieceOf[g][k + 1][0], FaceKind.Layer, 0));
+                    continue;
+                }
+                var inPlane = new Context(-1, plane);
+                var polygon = SectionPolygon(state, section, grainFaces[g], faceKeys[g]);
+                foreach (var (below, subBelow) in splitter.SplitLayer(polygon, g, k, inPlane))
+                    foreach (var (piece, subAbove) in splitter.SplitLayer(below, g, k + 1, inPlane))
+                        raw.Add(new RawFace(piece.Vertices, subBelow, subAbove, FaceKind.Layer, 0));
+            }
+
+            // Faces between the pieces of a layer: the grain's sections by the stack's planes,
+            // clipped to the layer.
+            for (int k = 0; k < grain.Count; k++)
+            {
+                if (grain.SplitOf(k) is not { } stack) continue;
+                for (int j = 0; j < stack.Planes.Count; j++)
+                {
+                    int plane = splitPlanes[g][k][j];
+                    var section = CrossSection(state, grainFaces[g], plane);
+                    if (section is null) continue;
+                    var inPlane = new Context(-1, plane);
+                    Polygon? polygon = SectionPolygon(state, section, grainFaces[g], faceKeys[g]);
+                    if (k > 0) polygon = Clip(state, polygon, planeBase[g] + k - 1, keepBelow: false, inPlane);
+                    if (polygon is not null && k + 1 < grain.Count)
+                        polygon = Clip(state, polygon, planeBase[g] + k, keepBelow: true, inPlane);
+                    if (polygon is not null)
+                        raw.Add(new RawFace(polygon.Vertices, pieceOf[g][k][j], pieceOf[g][k][j + 1], FaceKind.Layer, 0));
+                }
             }
         }
 
@@ -278,32 +383,86 @@ public static class NestedGeometryBuilder
         for (int i = 0; i < vertices.Count; i++)
         {
             int a = vertices[i], b = vertices[(i + 1) % vertices.Count];
-            supports.Add(new Support(false, Math.Min(a, b), Math.Max(a, b)));
+            supports.Add(new Support(SupportKind.Edge, Math.Min(a, b), Math.Max(a, b)));
         }
         return new Polygon([.. vertices], supports);
     }
 
-    // Splits a polygon along the layer planes of grain g: (piece, layer) for every non-empty
-    // piece, in layer order.
-    private static IEnumerable<(Polygon Piece, int Layer)> SplitByLayers(
-        State state, Polygon polygon, int g, int[] planeBase, IReadOnlyList<GrainLayers> grains, int faceKey)
+    // Splits polygons along the planes of grains: their layers, then the layer splits.
+    private sealed class Splitter(State state, IReadOnlyList<GrainLayers> grains, int[] planeBase, int[][][] splitPlanes, int[][][] pieceOf)
+    {
+        // (piece, sub-cell) for every non-empty piece of the polygon in grain g.
+        public IEnumerable<(Polygon Piece, int SubCell)> Split(Polygon polygon, int g, Context where)
+        {
+            foreach (var (piece, layer) in SplitByPlanes(state, polygon, Enumerable.Range(planeBase[g], grains[g].Count - 1).ToArray(), where))
+                foreach (var result in SplitLayer(piece, g, layer, where))
+                    yield return result;
+        }
+
+        // (piece, sub-cell) for a polygon inside layer k of grain g.
+        public IEnumerable<(Polygon Piece, int SubCell)> SplitLayer(Polygon polygon, int g, int k, Context where)
+        {
+            if (grains[g].SplitOf(k) is not { } stack)
+            {
+                yield return (polygon, pieceOf[g][k][0]);
+                yield break;
+            }
+            foreach (var (piece, index) in SplitByPlanes(state, polygon, splitPlanes[g][k], where))
+                yield return (piece, pieceOf[g][k][index]);
+        }
+    }
+
+    // Splits a polygon along parallel planes (ids in increasing t): (piece, index) for every
+    // non-empty piece, index 0 … planes.Count in order.
+    private static IEnumerable<(Polygon Piece, int Index)> SplitByPlanes(
+        State state, Polygon polygon, IReadOnlyList<int> planes, Context where)
     {
         var rest = polygon;
-        int layers = grains[g].Count;
-        for (int k = 0; k + 1 < layers && rest is not null; k++)
+        int count = planes.Count;
+        for (int k = 0; k < count && rest is not null; k++)
         {
-            int plane = planeBase[g] + k;
-            var below = Clip(state, rest, plane, keepBelow: true, faceKey);
-            var above = Clip(state, rest, plane, keepBelow: false, faceKey);
+            int plane = planes[k];
+            var below = Clip(state, rest, plane, keepBelow: true, where);
+            var above = Clip(state, rest, plane, keepBelow: false, where);
             if (below is not null) yield return (below, k);
             rest = above!;
         }
-        if (rest is not null) yield return (rest, layers - 1);
+        if (rest is not null) yield return (rest, count);
+    }
+
+    // A cross-section (vertex ids from CrossSection) as a polygon whose edges lie on the
+    // grain's faces, so that clipping it gives the same vertices as clipping those faces.
+    private static Polygon SectionPolygon(State state, List<int> section, List<(int Neighbor, List<int> Vertices)> faces, int[] faceKeys)
+    {
+        bool OnFace(int v, List<int> face)
+        {
+            var key = state.KeyOf[v];
+            if (key.Kind == 1)
+            {
+                for (int i = 0; i < face.Count; i++)
+                {
+                    int a = face[i], b = face[(i + 1) % face.Count];
+                    if (Math.Min(a, b) == key.A && Math.Max(a, b) == key.B) return true;
+                }
+                return false;
+            }
+            return face.Contains(v);
+        }
+        var supports = new List<Support>(section.Count);
+        for (int i = 0; i < section.Count; i++)
+        {
+            int u = section[i], w = section[(i + 1) % section.Count];
+            int key = -1;
+            for (int f = 0; f < faces.Count && key < 0; f++)
+                if (OnFace(u, faces[f].Vertices) && OnFace(w, faces[f].Vertices)) key = faceKeys[f];
+            supports.Add(new Support(SupportKind.Face, key, 0));
+        }
+        return new Polygon([.. section], supports);
     }
 
     // The part of the polygon on one side of a plane (below: t <= plane's t), or null when
     // nothing of positive area is left.
-    private static Polygon? Clip(State state, Polygon polygon, int plane, bool keepBelow, int faceKey)
+    private static Polygon? Clip(State state, Polygon polygon, int plane, bool keepBelow, Context where)
     {
         var v = polygon.Vertices;
         int n = v.Count;
@@ -322,7 +481,7 @@ public static class NestedGeometryBuilder
 
         var outV = new List<int>();
         var outS = new List<Support>();
-        var cut = new Support(true, plane, 0);
+        var cut = new Support(SupportKind.Plane, plane, 0);
         for (int i = 0; i < n; i++)
         {
             int j = (i + 1) % n;
@@ -336,13 +495,13 @@ public static class NestedGeometryBuilder
                 else
                 {
                     outS.Add(support);
-                    outV.Add(Crossing(state, support, v[i], v[j], sc, sn, plane, faceKey));
+                    outV.Add(Crossing(state, support, v[i], v[j], sc, sn, plane, where));
                     outS.Add(cut);
                 }
             }
             else if (StrictlyInside(sn))
             {
-                outV.Add(Crossing(state, support, v[i], v[j], sc, sn, plane, faceKey));
+                outV.Add(Crossing(state, support, v[i], v[j], sc, sn, plane, where));
                 outS.Add(support);
             }
         }
@@ -364,9 +523,24 @@ public static class NestedGeometryBuilder
     }
 
     // The point where the edge (a, b) of a polygon crosses a plane.
-    private static int Crossing(State state, Support support, int a, int b, double sa, double sb, int plane, int faceKey)
+    private static int Crossing(State state, Support support, int a, int b, double sa, double sb, int plane, Context where)
     {
-        if (!support.OnPlane)
+        Vec3 Along()
+        {
+            var pa = state.Positions[a];
+            return pa + sa / (sa - sb) * (state.Positions[b] - pa);
+        }
+        if (support.Kind == SupportKind.Face)
+            // On a grain face, in the polygon's plane: the face's point of the two planes.
+            return state.Vertex(new VertexKey(2, support.A, Math.Min(where.Plane, plane), Math.Max(where.Plane, plane)), Along);
+        if (support.Kind == SupportKind.Plane && where.Plane >= 0)
+        {
+            // Inside the grain: the point of three planes.
+            int[] t = [where.Plane, support.A, plane];
+            Array.Sort(t);
+            return state.Vertex(new VertexKey(3, t[0], t[1], t[2]), Along);
+        }
+        if (support.Kind == SupportKind.Edge)
         {
             // On an original edge: computed from the edge's own endpoints in canonical order
             // (the polygon's edge may be only part of it, after earlier cuts).
@@ -385,11 +559,7 @@ public static class NestedGeometryBuilder
             });
         }
         int p = Math.Min(support.A, plane), q = Math.Max(support.A, plane);
-        return state.Vertex(new VertexKey(2, faceKey, p, q), () =>
-        {
-            var pa = state.Positions[a];
-            return pa + sa / (sa - sb) * (state.Positions[b] - pa);
-        });
+        return state.Vertex(new VertexKey(2, where.FaceKey, p, q), Along);
     }
 
     // The cross-section of a grain by a plane, ordered counter-clockwise around the plane's
@@ -406,7 +576,7 @@ public static class NestedGeometryBuilder
                 double sb = state.Side(b, plane);
                 if (sa == 0) points.Add(a);
                 else if (sa * sb < 0)
-                    points.Add(Crossing(state, new Support(false, Math.Min(a, b), Math.Max(a, b)), a, b, sa, sb, plane, -1));
+                    points.Add(Crossing(state, new Support(SupportKind.Edge, Math.Min(a, b), Math.Max(a, b)), a, b, sa, sb, plane, new Context(-1, -1)));
             }
         }
         if (points.Count < 3) return null;

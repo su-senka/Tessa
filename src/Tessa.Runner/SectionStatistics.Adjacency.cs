@@ -58,12 +58,12 @@ public static partial class SectionStatistics
         return Compute(built.Geometry, RandomPlanes(planes, seed), SubCellOrientations(built), options);
     }
 
-    // Each sub-cell's orientation matrix: its grain's, or the twin's for a lamella.
+    // Each sub-cell's orientation matrix: its grain's, or its twin family's for a lamella.
     internal static Func<int, double[,]> SubCellOrientations(GeometryStage.Result built)
     {
         var cells = built.Layout.Cells;
         var matrices = built.Geometry.SubCells
-            .Select(s => BungeEuler.Matrix(s.IsLamella ? cells[s.Grain].LamellaOrientation : cells[s.Grain].Orientation))
+            .Select(s => BungeEuler.Matrix(GeometryStage.OrientationOf(s, cells[s.Grain])))
             .ToArray();
         return i => matrices[i];
     }
