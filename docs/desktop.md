@@ -59,6 +59,14 @@ dotnet run --project src/Tessa.Desktop
   Tessa wrote the geometry offer *Build Geometry*, which derives it from the run's
   configuration and results.
 
+  The share menu (top right of the section) also has **Export EBSD Map…**: the plane on screen
+  as a virtual EBSD map, EDAX `.ang` or Oxford `.ctf` (from the file name's extension), on a
+  square grid with step 0.0025 of the cube's edge, with the ground truth of every point
+  (grain, lamella, phase, variant, exact orientation) in `<name>-truth.csv` beside it. The
+  geometry is rebuilt from the run's configuration, so the run's inputs must still be in place.
+  `tessa ebsd` has the other options (step, hexagonal grid, noise, non-indexed points); see
+  [ebsd.md](ebsd.md) for the formats and the Euler conventions.
+
   **3D** shows the block instead: the plane cuts it (the part with n · p ≤ offset stays,
   capped by the exact section; *Cut at the plane* off shows the whole cube), with the same
   colours. Drag to rotate, scroll to zoom, double-click to reset the view; clicking selects a
