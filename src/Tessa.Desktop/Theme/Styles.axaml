@@ -63,6 +63,47 @@
   </Style>
 
   <!-- Grouped boxes (System Settings style): white on the grey canvas, a hairline, no shadow. -->
+  <Style Selector="Border.panel">
+    <Setter Property="CornerRadius" Value="{StaticResource PanelRadius}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource PanelShadow}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <!-- Inspector: disclosure headers over grouped cards of label/value rows. -->
+  <Style Selector="ToggleButton.disclosure">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent" Padding="2,0" />
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure PathIcon.chevron">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure:checked PathIcon.chevron">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.inspectorCard">
+    <Setter Property="Background" Value="{DynamicResource GroupBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GroupBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource GroupRadius}" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.inspectorRow">
+    <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,6" />
+  </Style>
   <Style Selector="Border.group">
     <Setter Property="Background" Value="{DynamicResource GroupBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource GroupBorderBrush}" />
@@ -164,9 +205,10 @@
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
+  <!-- Monochrome: a pressed-in look, no accent (the accent is for content and the primary action). -->
   <Style Selector="ToggleButton.toolbar:checked /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
   <Style Selector="ToggleButton.toolbar:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
@@ -218,7 +260,7 @@
   <Style Selector="RadioButton.segment">
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="PART_Chrome" CornerRadius="5" Padding="12,3" Background="Transparent">
+        <Border Name="PART_Chrome" CornerRadius="5" Padding="10,3" Background="Transparent">
           <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
         </Border>
       </ControlTemplate>

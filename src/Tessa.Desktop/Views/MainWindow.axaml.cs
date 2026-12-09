@@ -16,14 +16,23 @@ public partial class MainWindow : Window, IDialogs
     public static readonly IValueConverter ToolbarInset =
         new FuncValueConverter<bool, Thickness>(sidebar => new Thickness(sidebar || !PlatformUi.IsMac ? 0 : 72, 0, 0, 0));
 
+    // The current page when it puts items in the toolbar (RunToolbar), otherwise nothing. (A
+    // catch-all DataTemplate would also be inherited by the controls inside the toolbar items.)
+    public static readonly IValueConverter ToolbarItems =
+        new FuncValueConverter<object?, object?>(page => page is ViewModels.RunDetailViewModel or ViewModels.StudyViewModel ? page : null);
+
     public MainWindow()
     {
         InitializeComponent();
+        // The colour under the sidebar where the window isn't translucent (Linux, Reduce
+        // Transparency, no compositor), following the light/dark appearance.
+        Bind(TransparencyBackgroundFallbackProperty, this.GetResourceObservable("SidebarFallbackBrush"));
+        if (OperatingSystem.IsLinux()) TransparencyLevelHint = [WindowTransparencyLevel.None];
         if (!PlatformUi.IsMac)
         {
             // A normal title bar, the menu in the window, Ctrl shortcuts.
             ExtendClientAreaToDecorationsHint = false;
-            SidebarList.Margin = new Thickness(10);
+            SidebarList.Margin = new Thickness(8);
             MenuBar.IsVisible = true;
             if (NativeMenu.GetMenu(this) is { } menu) PlatformUi.Adapt(menu);
             PlatformUi.Adapt(this);
@@ -38,6 +47,15 @@ public partial class MainWindow : Window, IDialogs
         {
             if (e.Source == Toolbar) OnZoom(this, e);
         };
+    }
+
+    // Below this width the inspector closes (it comes back when the window is widened).
+    private const double NarrowWidth = 1120;
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (DataContext is MainWindowViewModel vm && e.WidthChanged) vm.FitWidth(e.NewSize.Width < NarrowWidth);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

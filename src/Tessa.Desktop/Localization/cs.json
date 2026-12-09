@@ -629,6 +629,8 @@
   "Continue across boundaries": "Pokračování přes hranice",
   "Coupling strength θ": "Síla vazby θ",
   "Width exponent α": "Exponent šířky α",
+  "All model options": "Všechny volby modelu",
+  "Open in Section": "Otevřít v řezu",
   "Lamella widths grow with grain size L as L^α. 1: proportional (reference). 0.5: with √L, so larger grains get relatively thinner lamellae; a median grain keeps its widths.": "Šířky lamel rostou s velikostí zrna L jako L^α. 1: úměrně (referenční). 0.5: s √L, takže větší zrna mají relativně tenčí lamely; zrno mediánové velikosti si šířky ponechá.",
   "Coupling sweeps": "Průchody vazby",
   "Draw": "Vykreslit",
