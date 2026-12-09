@@ -89,7 +89,7 @@
     <Setter Property="RenderTransform" Value="rotate(90deg)" />
   </Style>
   <Style Selector="ToggleButton.disclosure:focus-visible">
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
   </Style>
   <Style Selector="Border.inspectorCard">
     <Setter Property="Background" Value="{DynamicResource GroupBrush}" />
@@ -109,6 +109,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource GroupBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource GroupRadius}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
     <Setter Property="Padding" Value="14,4" />
   </Style>
   <Style Selector="Border.row">
@@ -164,19 +165,27 @@
     <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
   </Style>
   <Style Selector="Button.primary">
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
     <Setter Property="Opacity" Value="0.9" />
   </Style>
   <Style Selector="Button.primary:pressed /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}" />
     <Setter Property="Opacity" Value="0.8" />
+  </Style>
+
+  <!-- A destructive push button (Move to Trash): red label, also when hovered. -->
+  <Style Selector="Button.destructive">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.destructive:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
 
   <!-- Toolbar buttons: icon (+ optional label), borderless, 28 pt tall. -->
@@ -226,6 +235,7 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter">
@@ -253,14 +263,14 @@
   <!-- Segmented control: a RadioButton group in a track. -->
   <Style Selector="Border.segmentTrack">
     <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
-    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="CornerRadius" Value="9" />
     <Setter Property="Padding" Value="2" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="RadioButton.segment">
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="PART_Chrome" CornerRadius="5" Padding="10,3" Background="Transparent">
+        <Border Name="PART_Chrome" CornerRadius="7" Padding="8,3" Background="Transparent">
           <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
         </Border>
       </ControlTemplate>
@@ -276,7 +286,7 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="RadioButton.segment:focus-visible /template/ Border#PART_Chrome">
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
     <Setter Property="BorderThickness" Value="2" />
   </Style>
 
@@ -303,6 +313,34 @@
   </Style>
   <Style Selector="ListBox.sidebar ListBoxItem:selected PathIcon">
     <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+  </Style>
+  <!-- The × that removes a row from the sidebar: shown while the pointer is over the row. -->
+  <Style Selector="ListBox.sidebar ListBoxItem Button.sidebarRemove">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="ListBox.sidebar ListBoxItem:pointerover Button.sidebarRemove">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+  <Style Selector="ListBox.sidebar ListBoxItem Button.sidebarRemove /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <Style Selector="ListBox.sidebar ListBoxItem Button.sidebarRemove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="ListBox.sidebar ListBoxItem Button.sidebarRemove:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PressedBrush}" />
   </Style>
   <Style Selector="ListBox.sidebar ListBoxItem PathIcon">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />

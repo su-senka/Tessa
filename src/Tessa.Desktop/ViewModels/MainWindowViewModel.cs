@@ -16,6 +16,9 @@ public interface IDialogs
     Task<string?> OpenFileAsync(string title, IReadOnlyList<string>? patterns = null);
     Task<string?> SaveFileAsync(string title, string suggestedName, IReadOnlyList<string>? patterns = null);
     Task<string?> PickFolderAsync(string title);
+
+    // A destructive action's confirmation (Cancel is the default).
+    Task<bool> ConfirmAsync(string title, string message, string confirmLabel);
 }
 
 public sealed record SidebarHeader(string Title);
@@ -26,6 +29,10 @@ public sealed record SidebarItem(string Title, string? Subtitle, string IconKey,
     public bool HasSubtitle => Subtitle is not null;
     public bool IsModified => Run?.IsReferenceModel == false;
     public string? Tooltip => Run?.WorkspaceDir ?? StudyFile ?? TessFile;
+    public bool IsRun => Run is not null;
+
+    // Runs, studies and tessellations can be taken off the sidebar; New Run and the tools can't.
+    public bool CanRemove => Run is not null || StudyFile is not null || TessFile is not null;
 }
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
@@ -72,7 +79,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ObservableCollection<object> SidebarItems { get; } = [];
 
     [ObservableProperty] private object? _selectedItem;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton))] private IPage? _currentPage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton))]
+    [NotifyCanExecuteChangedFor(nameof(HideCurrentRunCommand), nameof(TrashCurrentRunCommand))]
+    private IPage? _currentPage;
     [ObservableProperty] private bool _sidebarVisible;
     [ObservableProperty] private bool _inspectorVisible;
 
@@ -174,9 +184,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         var folders = _settings.Current.ResultFolders.ToList();
         if (NewRun.Editor.Config is { } config) folders.Add(config.TargetPath);
-        // Runs of a study are shown on its page, not here.
+        // Runs of a study are shown on its page, not here; hidden runs not at all.
+        var hidden = _settings.Current.HiddenRuns.ToHashSet(StringComparer.Ordinal);
         var runs = RunLibrary.Discover(folders.Distinct(StringComparer.Ordinal))
-            .Where(r => !IsStudyRun(r.WorkspaceDir))
+            .Where(r => !IsStudyRun(r.WorkspaceDir) && !hidden.Contains(Path.GetFullPath(r.WorkspaceDir)))
             .Take(50).ToList();
 
         var selected = SelectedItem;
@@ -208,6 +219,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SidebarItems.Add(RegressionItem);
         Compare.SetRuns(runs);
         OnPropertyChanged(nameof(HasRuns));
+        ShowHiddenRunsCommand.NotifyCanExecuteChanged();
 
         // Keep the selection on the same run after a refresh.
         if (selected is SidebarItem { Run: { } r })
@@ -251,11 +263,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void CloseTessellation()
     {
-        if (CurrentPage is not TessellationViewModel page) return;
-        _settings.RemoveTessellation(page.FilePath);
-        _tessellations.Remove(page.FilePath);
-        SelectedItem = NewRunItem;
-        RefreshRuns();
+        if (CurrentPage is TessellationViewModel page) RemoveTessellation(page.FilePath);
+    }
+
+    private void RemoveTessellation(string file)
+    {
+        _settings.RemoveTessellation(file);
+        _tessellations.Remove(Path.GetFullPath(file));
+        Removed(i => i.TessFile == file);
     }
 
     // ── Studies ─────────────────────────────────────────────────────────────
@@ -386,12 +401,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void CloseStudy()
     {
-        if (CurrentPage is not StudyViewModel { IsRunning: false } study) return;
-        _settings.RemoveStudy(study.FilePath);
-        _studies.Remove(study.FilePath);
-        study.Dispose();
-        SelectedItem = NewRunItem;
-        RefreshRuns();
+        if (CurrentPage is StudyViewModel study) RemoveStudy(study.FilePath);
+    }
+
+    // The study's files stay; a running study has to be stopped first.
+    private void RemoveStudy(string file)
+    {
+        if (_studies.TryGetValue(Path.GetFullPath(file), out var study))
+        {
+            if (study.IsRunning)
+            {
+                RunError = L.T("Stop the study before removing it from the sidebar.");
+                return;
+            }
+            _studies.Remove(study.FilePath);
+            study.Dispose();
+        }
+        _settings.RemoveStudy(file);
+        Removed(i => i.StudyFile == file);
     }
 
     [RelayCommand]
@@ -481,6 +508,95 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var folder = await Dialogs.PickFolderAsync(L.T("Add Results Folder"));
         if (folder is null) return;
         _settings.AddResultFolder(folder);
+        RefreshRuns();
+    }
+
+    // ── Removing from the sidebar ───────────────────────────────────────────
+
+    // Right-click ▸ Remove from Sidebar, or the row's ×: a run is hidden (its files stay; View
+    // ▸ Show Hidden Runs brings it back), a study or tessellation is taken off the list.
+    public void RemoveFromSidebar(SidebarItem item)
+    {
+        if (item.Run is { } run) HideRun(run);
+        else if (item.StudyFile is { } study) RemoveStudy(study);
+        else if (item.TessFile is { } tess) RemoveTessellation(tess);
+    }
+
+    private void HideRun(RunSummary run)
+    {
+        _settings.HideRun(run.WorkspaceDir);
+        Removed(i => i.Run?.WorkspaceDir == run.WorkspaceDir);
+    }
+
+    // Moves the run's folder to the Trash after asking; it can be put back from there.
+    public async Task MoveRunToTrashAsync(RunSummary run)
+    {
+        if (Dialogs is null) return;
+        var confirmed = await Dialogs.ConfirmAsync(
+            L.F("Move “{0}” to the Trash?", run.Name),
+            L.F("The run's folder and all its files ({0}) go to the Trash. You can put them back from there.",
+                RunDetailViewModel.FormatSize(FolderSize(run.WorkspaceDir))),
+            L.T("Move to Trash"));
+        if (!confirmed) return;
+        // Leave the run's page first, so nothing of it is open.
+        bool showing = CurrentPage is RunDetailViewModel page && page.Summary.WorkspaceDir == run.WorkspaceDir;
+        if (showing) SelectedItem = NewRunItem;
+        try
+        {
+            Trash.Move(run.WorkspaceDir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            RunError = L.F("Could not move {0} to the Trash: {1}", run.Name, ex.Message);
+            return;
+        }
+        _settings.ForgetHiddenRun(run.WorkspaceDir);
+        Removed(i => i.Run?.WorkspaceDir == run.WorkspaceDir);
+    }
+
+    // After removing an item: refresh, and leave its page if it was showing.
+    private void Removed(Func<SidebarItem, bool> wasItem)
+    {
+        if (SelectedItem is SidebarItem item && wasItem(item)) SelectedItem = NewRunItem;
+        RefreshRuns();
+    }
+
+    private static long FolderSize(string dir)
+    {
+        try
+        {
+            return new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    // The menu bar's versions act on the run shown (one listed in the sidebar, not a study's).
+    private RunSummary? CurrentSidebarRun =>
+        CurrentPage is RunDetailViewModel page && !IsStudyRun(page.Summary.WorkspaceDir) ? page.Summary : null;
+
+    private bool HasCurrentSidebarRun() => CurrentSidebarRun is not null;
+
+    [RelayCommand(CanExecute = nameof(HasCurrentSidebarRun))]
+    private void HideCurrentRun()
+    {
+        if (CurrentSidebarRun is { } run) HideRun(run);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasCurrentSidebarRun))]
+    private async Task TrashCurrentRunAsync()
+    {
+        if (CurrentSidebarRun is { } run) await MoveRunToTrashAsync(run);
+    }
+
+    private bool HasHiddenRuns() => _settings.Current.HiddenRuns.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(HasHiddenRuns))]
+    private void ShowHiddenRuns()
+    {
+        _settings.ShowHiddenRuns();
         RefreshRuns();
     }
 

@@ -2,95 +2,129 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
-    Colour roles, one meaning each. Text colours were checked for WCAG contrast on every
-    surface they sit on (window, grouped box, sidebar) in both appearances:
-      text primary ≥ 13:1, text secondary ≥ 4.8:1, accent text ≥ 4.7:1, danger ≥ 5:1.
-    The accent fill follows the system accent colour (SystemAccentColor).
-    "HighContrast" brushes replace these when Increase Contrast is on (see App.axaml.cs).
+    Ink, as in TaskTracker: the 60/30/10 split held in the tokens.
+      60 - canvas and surfaces: true greys (no blue cast), white cards on a light grey canvas
+           (near-black in dark mode, stepped separately);
+      30 - structure: type, hairlines, quiet tinted controls;
+      10 - ink is the accent: the selected segment and sidebar row, links, checks and sliders.
+           Primary buttons carry the logo's navy gradient (PrimaryFillBrush) in either accent.
+    Hue means a state and nothing else: running (Info), done (Success), failed (Danger), a
+    caution (Warning). The keyboard focus ring is the one blue (FocusBrush), drawn as an
+    outline only. Colour otherwise comes from the content: orientation maps, sections, 3D.
+    Contrast (WCAG), each text colour on every surface it sits on, both modes:
+      text primary >= 15:1, text secondary >= 5.9:1, status hues >= 4.7:1 as text, focus >= 3:1.
+    "HighContrast" brushes replace some of these when Increase Contrast is on (App.axaml.cs).
   -->
   <ResourceDictionary.ThemeDictionaries>
 
     <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="WindowBrush" Color="#F5F5F7" />
-      <!-- 60 % canvas: the content area is a step darker than the white grouped surfaces on it. -->
-      <SolidColorBrush x:Key="ContentBrush" Color="#F3F3F6" />
-      <SolidColorBrush x:Key="InspectorBrush" Color="#FAFAFC" />
-      <SolidColorBrush x:Key="SidebarBrush" Color="#D9EBEBEF" />
-      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="WindowBrush" Color="#F1F1F1" />
+      <SolidColorBrush x:Key="ContentBrush" Color="#F1F1F1" />
+      <SolidColorBrush x:Key="InspectorBrush" Color="#F8F8F8" />
+      <SolidColorBrush x:Key="SidebarBrush" Color="#C7EDEDED" />
+      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#14000000" />
       <SolidColorBrush x:Key="GroupBrush" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="GroupBorderBrush" Color="#1A000000" />
-      <SolidColorBrush x:Key="SeparatorBrush" Color="#E2E2E6" />
-      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1D1D1F" />
-      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#646469" />
-      <SolidColorBrush x:Key="AccentTextBrush" Color="#0064D1" />
-      <SolidColorBrush x:Key="DangerBrush" Color="#C4171C" />
-      <SolidColorBrush x:Key="DangerSoftBrush" Color="#14C4171C" />
-      <SolidColorBrush x:Key="SuccessBrush" Color="#1A7F37" />
-      <SolidColorBrush x:Key="WarningBrush" Color="#9A5B00" />
-      <SolidColorBrush x:Key="WarningSoftBrush" Color="#18E5A000" />
+      <SolidColorBrush x:Key="GroupBorderBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="SeparatorBrush" Color="#E9E9E9" />
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1C1C1C" />
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5E5E5E" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#1C1C1C" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <!-- Primary buttons (Run, Generate, Fit, …): the logo's navy gradient (assets/logo, scheme
+           "midnight") in either accent, with a white label (9.9:1 at the lighter end). -->
+      <LinearGradientBrush x:Key="PrimaryFillBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#1A3A9C" />
+        <GradientStop Offset="1" Color="#071645" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#1C1C1C" />
+      <SolidColorBrush x:Key="FocusBrush" Color="#4181FF" />
+      <!-- The selected grain in a section or the 3D view: ink with a halo, visible on any
+           orientation colour. -->
+      <SolidColorBrush x:Key="SelectionBrush" Color="#1C1C1C" />
+      <SolidColorBrush x:Key="SelectionHaloBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="InfoBrush" Color="#1D6AAE" />
+      <SolidColorBrush x:Key="DangerBrush" Color="#B5302C" />
+      <SolidColorBrush x:Key="DangerSoftBrush" Color="#14B5302C" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="#1B7B3C" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#985402" />
+      <SolidColorBrush x:Key="WarningSoftBrush" Color="#1AE08A1E" />
       <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="FieldBorderBrush" Color="#33000000" />
-      <SolidColorBrush x:Key="HoverBrush" Color="#0F000000" />
-      <SolidColorBrush x:Key="PressedBrush" Color="#1F000000" />
-      <SolidColorBrush x:Key="TrackBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="FieldBorderBrush" Color="#29000000" />
+      <SolidColorBrush x:Key="HoverBrush" Color="#0A000000" />
+      <SolidColorBrush x:Key="PressedBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="TrackBrush" Color="#0F000000" />
       <SolidColorBrush x:Key="ThumbBrush" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CodeBrush" Color="#F3F3F6" />
-      <BoxShadows x:Key="ThumbShadow">0 1 2 0 #33000000</BoxShadows>
-      <!-- macOS push button: surface, hairline, a half-point shadow. -->
-      <SolidColorBrush x:Key="ButtonBrush" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ButtonPressedBrush" Color="#EDEDF0" />
-      <SolidColorBrush x:Key="ButtonBorderBrush" Color="#2E000000" />
-      <BoxShadows x:Key="ButtonShadow">0 0.5 1 0 #1F000000</BoxShadows>
-      <!-- Neutral data ink (bars that measure, not act): 30 % budget, not accent. -->
-      <SolidColorBrush x:Key="DataBrush" Color="#8A8A93" />
-      <!-- Floating panels (sidebar, inspector): a hairline and a wide, nearly colourless shadow. -->
+      <SolidColorBrush x:Key="CodeBrush" Color="#F1F1F1" />
+      <BoxShadows x:Key="ThumbShadow">0 1 3 0 #24000000</BoxShadows>
+      <!-- Secondary buttons: a quiet tint, no border or drop shadow. -->
+      <SolidColorBrush x:Key="ButtonBrush" Color="#0F000000" />
+      <SolidColorBrush x:Key="ButtonPressedBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="ButtonBorderBrush" Color="#00000000" />
+      <BoxShadows x:Key="ButtonShadow">0 0 0 0 #00000000</BoxShadows>
+      <!-- Neutral data ink (bars that measure, not act). -->
+      <SolidColorBrush x:Key="DataBrush" Color="#777777" />
+      <!-- Floating panels and cards: a hairline and a wide, nearly colourless shadow. -->
       <SolidColorBrush x:Key="PanelBorderBrush" Color="#14000000" />
-      <SolidColorBrush x:Key="SidebarFallbackBrush" Color="#F3F3F6" />
-      <BoxShadows x:Key="PanelShadow">0 1 2 0 #0D000000, 0 6 20 0 #12000000</BoxShadows>
+      <SolidColorBrush x:Key="SidebarFallbackBrush" Color="#F1F1F1" />
+      <BoxShadows x:Key="PanelShadow">0 2 6 0 #0D121212, 0 12 32 0 #12121212</BoxShadows>
+      <BoxShadows x:Key="CardShadow">0 1 2 0 #0A121212, 0 1 3 0 #08121212</BoxShadows>
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="WindowBrush" Color="#1E1E20" />
-      <SolidColorBrush x:Key="ContentBrush" Color="#1E1E20" />
-      <SolidColorBrush x:Key="InspectorBrush" Color="#232326" />
-      <SolidColorBrush x:Key="SidebarBrush" Color="#D9252528" />
-      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="GroupBrush" Color="#2A2A2D" />
-      <SolidColorBrush x:Key="GroupBorderBrush" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="SeparatorBrush" Color="#3A3A3D" />
-      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F5F7" />
-      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A8A8AD" />
-      <SolidColorBrush x:Key="AccentTextBrush" Color="#4DA3FF" />
-      <SolidColorBrush x:Key="DangerBrush" Color="#FF6B60" />
-      <SolidColorBrush x:Key="DangerSoftBrush" Color="#1FFF6B60" />
-      <SolidColorBrush x:Key="SuccessBrush" Color="#4ED17A" />
-      <SolidColorBrush x:Key="WarningBrush" Color="#F2B54A" />
-      <SolidColorBrush x:Key="WarningSoftBrush" Color="#1FF2B54A" />
-      <SolidColorBrush x:Key="FieldBrush" Color="#1AFFFFFF" />
-      <SolidColorBrush x:Key="FieldBorderBrush" Color="#33FFFFFF" />
-      <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="PressedBrush" Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="TrackBrush" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="ThumbBrush" Color="#5C5C61" />
-      <SolidColorBrush x:Key="CodeBrush" Color="#232326" />
-      <BoxShadows x:Key="ThumbShadow">0 1 2 0 #66000000</BoxShadows>
-      <SolidColorBrush x:Key="ButtonBrush" Color="#3A3A3E" />
-      <SolidColorBrush x:Key="ButtonPressedBrush" Color="#4A4A4F" />
-      <SolidColorBrush x:Key="ButtonBorderBrush" Color="#1FFFFFFF" />
-      <BoxShadows x:Key="ButtonShadow">0 0.5 1 0 #59000000</BoxShadows>
-      <SolidColorBrush x:Key="DataBrush" Color="#8E8E96" />
-      <SolidColorBrush x:Key="PanelBorderBrush" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="SidebarFallbackBrush" Color="#1E1E20" />
-      <BoxShadows x:Key="PanelShadow">0 1 2 0 #4D000000, 0 6 20 0 #40000000</BoxShadows>
+      <SolidColorBrush x:Key="WindowBrush" Color="#0F0F0F" />
+      <SolidColorBrush x:Key="ContentBrush" Color="#0F0F0F" />
+      <SolidColorBrush x:Key="InspectorBrush" Color="#161616" />
+      <SolidColorBrush x:Key="SidebarBrush" Color="#C7161616" />
+      <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="GroupBrush" Color="#1C1C1C" />
+      <SolidColorBrush x:Key="GroupBorderBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="SeparatorBrush" Color="#2F2F2F" />
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8F8F8" />
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A8A8A8" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#F8F8F8" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#0F0F0F" />
+      <!-- The same blues, lifted so the button stands off dark surfaces (3.1:1 at the top);
+           white label 5.5:1 at the lighter end. -->
+      <LinearGradientBrush x:Key="PrimaryFillBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#2F5BEA" />
+        <GradientStop Offset="1" Color="#13297A" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#F8F8F8" />
+      <SolidColorBrush x:Key="FocusBrush" Color="#6096FE" />
+      <SolidColorBrush x:Key="SelectionBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="SelectionHaloBrush" Color="#000000" />
+      <SolidColorBrush x:Key="InfoBrush" Color="#80BEFE" />
+      <SolidColorBrush x:Key="DangerBrush" Color="#FF998E" />
+      <SolidColorBrush x:Key="DangerSoftBrush" Color="#24FF998E" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="#77D08C" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#FAA254" />
+      <SolidColorBrush x:Key="WarningSoftBrush" Color="#24FAA254" />
+      <SolidColorBrush x:Key="FieldBrush" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="FieldBorderBrush" Color="#29FFFFFF" />
+      <SolidColorBrush x:Key="HoverBrush" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="PressedBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="TrackBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="ThumbBrush" Color="#3A3A3A" />
+      <SolidColorBrush x:Key="CodeBrush" Color="#161616" />
+      <BoxShadows x:Key="ThumbShadow">0 1 3 0 #66000000</BoxShadows>
+      <SolidColorBrush x:Key="ButtonBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="ButtonPressedBrush" Color="#29FFFFFF" />
+      <SolidColorBrush x:Key="ButtonBorderBrush" Color="#00000000" />
+      <BoxShadows x:Key="ButtonShadow">0 0 0 0 #00000000</BoxShadows>
+      <SolidColorBrush x:Key="DataBrush" Color="#9F9F9F" />
+      <SolidColorBrush x:Key="PanelBorderBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="SidebarFallbackBrush" Color="#0F0F0F" />
+      <BoxShadows x:Key="PanelShadow">0 2 6 0 #70000000, 0 12 32 0 #61000000</BoxShadows>
+      <BoxShadows x:Key="CardShadow">0 1 2 0 #66000000</BoxShadows>
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>
 
-  <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemAccentColor}" />
-
-  <!-- Radius by role (macOS): controls 6, grouped surfaces 10. -->
-  <CornerRadius x:Key="ControlRadius">6</CornerRadius>
-  <CornerRadius x:Key="GroupRadius">10</CornerRadius>
+  <!-- Radius by role: controls 8, cards 14, floating panels 14. -->
+  <CornerRadius x:Key="ControlRadius">8</CornerRadius>
+  <CornerRadius x:Key="GroupRadius">14</CornerRadius>
   <CornerRadius x:Key="PanelRadius">14</CornerRadius>
 
   <FontFamily x:Key="MonoFont">Menlo, SF Mono, Consolas, monospace</FontFamily>
@@ -114,6 +148,7 @@
   <StreamGeometry x:Key="IconCompare">F1 M1.5,3 H7 V13 H1.5 Z M3,4.5 V11.5 H5.5 V4.5 Z M9,3 H14.5 V13 H9 Z M10.5,4.5 V11.5 H13 V4.5 Z</StreamGeometry>
   <StreamGeometry x:Key="IconChevron">M5.2,2.6 L10.6,8 L5.2,13.4 L4,12.2 L8.2,8 L4,3.8 Z</StreamGeometry>
   <StreamGeometry x:Key="IconMore">M3.5,6.75 A1.25,1.25 0 1 1 3.49,6.75 Z M8,6.75 A1.25,1.25 0 1 1 7.99,6.75 Z M12.5,6.75 A1.25,1.25 0 1 1 12.49,6.75 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconClose">M4.4,3.3 L8,6.9 L11.6,3.3 L12.7,4.4 L9.1,8 L12.7,11.6 L11.6,12.7 L8,9.1 L4.4,12.7 L3.3,11.6 L6.9,8 L3.3,4.4 Z</StreamGeometry>
   <StreamGeometry x:Key="IconError">F1 M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M5.3,4.3 L4.3,5.3 L7,8 L4.3,10.7 L5.3,11.7 L8,9 L10.7,11.7 L11.7,10.7 L9,8 L11.7,5.3 L10.7,4.3 L8,7 Z</StreamGeometry>
 
 </ResourceDictionary>

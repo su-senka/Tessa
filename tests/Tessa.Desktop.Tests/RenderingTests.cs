@@ -14,12 +14,42 @@ namespace Tessa.Desktop.Tests;
 
 // Renders every page in both appearances (catches binding and layout errors). Set
 // TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review; TESSA_SCREENSHOT_LANGUAGE=cs
-// renders them in Czech.
+// renders them in Czech, TESSA_SCREENSHOT_ACCENT=blue with the blue accent.
 public sealed class RenderingTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("tessa-render-").FullName;
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    // Settings ▸ Accent colour: Blue replaces the ink accent (app tokens and Fluent's controls)
+    // in both appearances, and Ink brings it back.
+    [Fact]
+    public async Task TheBlueAccentReplacesInkAndGoesBack()
+    {
+        await Headless.Run(() =>
+        {
+            var app = Application.Current!;
+            string Accent(ThemeVariant variant) =>
+                app.TryGetResource("AccentBrush", variant, out var brush) ? ((Avalonia.Media.ISolidColorBrush)brush!).Color.ToString() : "";
+            var fluent = app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().Single();
+            try
+            {
+                AccentColors.Apply(app, AppAccent.Blue);
+                Assert.Equal("#ff002fa7", Accent(ThemeVariant.Light));
+                Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Dark));
+                Assert.Equal(Avalonia.Media.Color.Parse("#002FA7"), fluent.Palettes[ThemeVariant.Light].Accent);
+                AccentColors.Apply(app, AppAccent.Blue); // twice: still one override
+                AccentColors.Apply(app, AppAccent.Ink);
+                Assert.Equal("#ff1c1c1c", Accent(ThemeVariant.Light));
+                Assert.Equal("#fff8f8f8", Accent(ThemeVariant.Dark));
+                Assert.Equal(Avalonia.Media.Color.Parse("#1C1C1C"), fluent.Palettes[ThemeVariant.Light].Accent);
+            }
+            finally
+            {
+                AccentColors.Apply(app, AppAccent.Ink);
+            }
+        });
+    }
 
     // The article's Figs 5–8 from a study, as the app draws them; 2× doubles the pixels.
     [Fact]
@@ -97,6 +127,8 @@ public sealed class RenderingTests : IDisposable
 
         await Headless.Run(() =>
         {
+            if (Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_ACCENT") == "blue")
+                AccentColors.Apply(Application.Current!, AppAccent.Blue);
             var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
             settings.AddResultFolder(_dir);
             settings.AddStudy(studyFile);

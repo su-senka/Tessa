@@ -2,9 +2,10 @@
 //
 //   dotnet run packaging/macos/icon/render-icon.cs -- <out.iconset>
 //
-// The icon is a full-bleed square (macOS applies the rounded mask): a small Laguerre-like
-// tessellation of grains in blues, with the central grain in the accent orange crossed by
-// twin lamellae — the thing Tessa simulates. Drawn as vectors at every size.
+// The icon is Tessa's logo, the "Mirror" mark of assets/logo (make-logos.py, mirror.svg, in the
+// "midnight" scheme): lattice lines reflected across a twin boundary, white on a navy gradient,
+// the twin plane in light blue. A full-bleed square (macOS applies the rounded mask and its own
+// light), drawn as vectors at every size.
 #:package SkiaSharp@3.119.0
 #:property ManagePackageVersionsCentrally=false
 #:property TreatWarningsAsErrors=false
@@ -23,60 +24,50 @@ var sizes = new (string Name, int Size)[]
     ("icon_512x512", 512), ("icon_512x512@2x", 1024),
 };
 
-// Generators of the tessellation on a 1024 canvas; index 0 is the twinned grain.
-var seeds = new SKPoint[]
-{
-    new(500, 530), new(170, 180), new(560, 120), new(930, 260), new(150, 600),
-    new(890, 700), new(300, 960), new(700, 950), new(980, 1000), new(40, 1000), new(1000, -20),
-};
-var blues = new[]
-{
-    SKColor.Parse("#3A86E8"), SKColor.Parse("#2A6FCF"), SKColor.Parse("#4B95EE"), SKColor.Parse("#2563BF"),
-    SKColor.Parse("#3479DA"), SKColor.Parse("#1F58B0"), SKColor.Parse("#4590EB"), SKColor.Parse("#2B6BC8"),
-    SKColor.Parse("#3C82E2"), SKColor.Parse("#2766C4"),
-};
-var boundary = SKColor.Parse("#0F2E66");
-var grain = SKColor.Parse("#EB6834");
-var lamella = SKColor.Parse("#FFC9A6");
+// The mark on a 100-unit square, as in assets/logo/make-logos.py.
+var top = SKColor.Parse("#1A3A9C");
+var bottom = SKColor.Parse("#071645");
+var lattice = SKColor.Parse("#FFFFFF");
+var plane = SKColor.Parse("#6F92FF");
 
 foreach (var (name, size) in sizes)
 {
     using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
     var canvas = surface.Canvas;
-    canvas.Scale(size / 1024f);
+    canvas.Scale(size / 100f);
 
-    using (var fill = new SKPaint { Color = boundary, IsAntialias = true })
-        canvas.DrawRect(0, 0, 1024, 1024, fill);
-
-    for (int i = 0; i < seeds.Length; i++)
+    using (var fill = new SKPaint
     {
-        using var cell = VoronoiCell(seeds, i);
-        using var paint = new SKPaint
-        {
-            Color = i == 0 ? grain : blues[(i - 1) % blues.Length],
-            IsAntialias = true,
-        };
-        canvas.Save();
-        canvas.ClipPath(cell, antialias: true);
-        canvas.DrawRect(0, 0, 1024, 1024, paint);
-        if (i == 0)
-        {
-            // Twin lamellae: three parallel bands across the grain.
-            using var band = new SKPaint { Color = lamella, IsAntialias = true };
-            canvas.RotateDegrees(-32, seeds[0].X, seeds[0].Y);
-            foreach (var (offset, width) in new[] { (-120f, 46f), (10f, 66f), (130f, 40f) })
-                canvas.DrawRect(seeds[0].X - 600, seeds[0].Y + offset - width / 2, 1200, width, band);
-        }
-        canvas.Restore();
+        IsAntialias = true,
+        Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 100), [top, bottom], SKShaderTileMode.Clamp),
+    })
+        canvas.DrawRect(0, 0, 100, 100, fill);
 
-        // Grain boundaries: stroke every cell (a shared edge is drawn twice).
-        using var stroke = new SKPaint
-        {
-            Color = boundary, IsAntialias = true, Style = SKPaintStyle.Stroke,
-            StrokeWidth = 22, StrokeJoin = SKStrokeJoin.Round,
-        };
-        canvas.DrawPath(cell, stroke);
+    // Lattice lines: chevrons meeting at the twin plane (x = 50), inside a circle.
+    canvas.Save();
+    using (var circle = new SKPath())
+    {
+        circle.AddCircle(50, 50, 36);
+        canvas.ClipPath(circle, antialias: true);
     }
+    using (var line = new SKPaint
+    {
+        Color = lattice, IsAntialias = true, Style = SKPaintStyle.Stroke,
+        StrokeWidth = 7, StrokeJoin = SKStrokeJoin.Miter, StrokeCap = SKStrokeCap.Butt,
+    })
+        for (int y = -40; y < 100; y += 14)
+        {
+            using var chevron = new SKPath();
+            chevron.MoveTo(0, y);
+            chevron.LineTo(50, y + 24);
+            chevron.LineTo(100, y);
+            canvas.DrawPath(chevron, line);
+        }
+    canvas.Restore();
+
+    // The twin plane.
+    using (var paint = new SKPaint { Color = plane, IsAntialias = true })
+        canvas.DrawRoundRect(46, 12, 8, 76, 4, 4, paint);
 
     using var image = surface.Snapshot();
     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
@@ -84,36 +75,3 @@ foreach (var (name, size) in sizes)
     data.SaveTo(file);
 }
 Console.WriteLine($"Wrote {sizes.Length} images to {outDir}");
-
-// The Voronoi cell of seeds[i] in the canvas: the square clipped by every bisector.
-static SKPath VoronoiCell(SKPoint[] seeds, int i)
-{
-    var polygon = new List<SKPoint> { new(-50, -50), new(1074, -50), new(1074, 1074), new(-50, 1074) };
-    for (int j = 0; j < seeds.Length; j++)
-    {
-        if (j == i) continue;
-        var p = seeds[i];
-        var q = seeds[j];
-        // Keep points x with (x − m)·(q − p) ≤ 0, m the midpoint.
-        var m = new SKPoint((p.X + q.X) / 2, (p.Y + q.Y) / 2);
-        var n = new SKPoint(q.X - p.X, q.Y - p.Y);
-        float Side(SKPoint x) => (x.X - m.X) * n.X + (x.Y - m.Y) * n.Y;
-        var clipped = new List<SKPoint>();
-        for (int k = 0; k < polygon.Count; k++)
-        {
-            var a = polygon[k];
-            var b = polygon[(k + 1) % polygon.Count];
-            float sa = Side(a), sb = Side(b);
-            if (sa <= 0) clipped.Add(a);
-            if ((sa < 0 && sb > 0) || (sa > 0 && sb < 0))
-            {
-                float t = sa / (sa - sb);
-                clipped.Add(new SKPoint(a.X + t * (b.X - a.X), a.Y + t * (b.Y - a.Y)));
-            }
-        }
-        polygon = clipped;
-    }
-    var path = new SKPath();
-    path.AddPoly(polygon.ToArray(), close: true);
-    return path;
-}

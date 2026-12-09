@@ -60,6 +60,10 @@
           <NativeMenuItem Header="{l:T 'Sample Orientations from Configuration'}" Command="{Binding UseConfigForSamplingCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="{l:T 'Refresh Runs'}" Gesture="Cmd+Shift+L" Command="{Binding RefreshRunsCommand}" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="{l:T 'Remove Run from Sidebar'}" Command="{Binding HideCurrentRunCommand}" />
+          <NativeMenuItem Header="{l:T 'Move Run to Trash…'}" Command="{Binding TrashCurrentRunCommand}" />
+          <NativeMenuItem Header="{l:T 'Show Hidden Runs'}" Command="{Binding ShowHiddenRunsCommand}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="{l:T 'View'}">
@@ -113,16 +117,34 @@
             <TextBlock Classes="sectionHeader" Text="{Binding Title}" Margin="0,10,0,2" />
           </DataTemplate>
           <DataTemplate DataType="vm:SidebarItem">
-            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Tooltip}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Tooltip}" Background="Transparent">
+              <!-- Runs, studies and tessellations: Remove from Sidebar (and Move to Trash for a
+                   run) on right-click; the fixed items have no menu. -->
+              <Grid.ContextMenu>
+                <ContextMenu Opening="OnSidebarMenuOpening">
+                  <MenuItem Header="{l:T 'Remove from Sidebar'}" Click="OnRemoveFromSidebar" />
+                  <MenuItem Header="{l:T 'Move to Trash…'}" Click="OnMoveToTrash" IsVisible="{Binding IsRun}" />
+                  <Separator />
+                  <MenuItem Header="{l:T 'Show in Finder'}" Click="OnRevealSidebarItem" />
+                </ContextMenu>
+              </Grid.ContextMenu>
               <PathIcon Grid.Column="0" Data="{Binding IconKey, Converter={StaticResource Icon}}"
                         VerticalAlignment="Top" Margin="0,2,8,0" />
+              <Button Grid.Column="2" Classes="sidebarRemove" Margin="4,0,-4,0" IsVisible="{Binding CanRemove}"
+                      Click="OnRemoveFromSidebar"
+                      ToolTip.Tip="{l:T 'Remove from Sidebar'}"
+                      AutomationProperties.Name="{l:T 'Remove from Sidebar'}">
+                <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"
+                          Foreground="{Binding $parent[Button].Foreground}" />
+              </Button>
               <StackPanel Grid.Column="1" Spacing="1">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <!-- Left-aligned, so the badge follows the title and a long title trims. -->
+                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                  <Border Classes="badge warning" IsVisible="{Binding IsModified}">
+                  <Border Grid.Column="1" Classes="badge warning" IsVisible="{Binding IsModified}" Margin="6,0,0,0">
                     <TextBlock Text="{l:T 'Modified'}" />
                   </Border>
-                </StackPanel>
+                </Grid>
                 <TextBlock Classes="subheadline secondary" Text="{Binding Subtitle}"
                            IsVisible="{Binding HasSubtitle}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
@@ -145,7 +167,7 @@
           <PathIcon Data="{StaticResource IconSidebar}" Width="16" Height="16" />
         </ToggleButton>
         <Grid Grid.Column="1" ColumnDefinitions="Auto,*">
-          <StackPanel VerticalAlignment="Center" Margin="6,0,12,0" Spacing="0" MaxWidth="240">
+          <StackPanel VerticalAlignment="Center" Margin="6,0,12,0" Spacing="0" MaxWidth="200">
             <TextBlock Classes="headline" Text="{Binding CurrentPage.Title}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="subheadline secondary" Text="{Binding CurrentPage.Subtitle}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
@@ -166,8 +188,8 @@
           <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding ShowRunButton}"
                   ToolTip.Tip="{l:T 'Run the simulation (⌘R)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="White" />
-              <TextBlock Text="{l:T 'Run', Context=verb}" Foreground="White" FontWeight="SemiBold" />
+              <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="{DynamicResource OnPrimaryBrush}" />
+              <TextBlock Text="{l:T 'Run', Context=verb}" Foreground="{DynamicResource OnPrimaryBrush}" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
           <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="{l:T 'Stop the run (⌘.)'}">
