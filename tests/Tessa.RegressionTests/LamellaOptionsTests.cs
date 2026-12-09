@@ -344,4 +344,71 @@ public sealed class LamellaOptionsTests
         var clustered = Run(ThinLamellae(new LamellaOptions { Nucleation = nucleation, Spacing = LamellaSpacing.Clustered, ClusterSpread = 0.05 }));
         Assert.True(MaxRelativeVolumeError(clustered) <= tolerance);
     }
+
+    // ── two twin families ────────────────────────────────────────────────────
+
+    private static AppConfig TwoFamilies(double probability, double share = 0.3) => FixtureCase.BaseConfig() with
+    {
+        Model = new ModelOptions { Lamellae = new LamellaOptions { SecondFamilyProbability = probability, SecondFamilyShare = share } },
+    };
+
+    [Fact]
+    public void ASecondFamilyTakesItsShareOfTheTwinnedVolume()
+    {
+        var (reference, inputs, _) = RunModel(FixtureCase.BaseConfig());
+        var (cells, _, summary) = RunModel(TwoFamilies(1));
+        var f = summary!["second_family"]!;
+        Assert.True(f["grains_with_second_family"]!.GetValue<int>() > 0, f.ToJsonString());
+        var indices = Enumerable.Range(0, cells.Count).Where(i => cells[i].Lamellae.Count > 0).ToList();
+        var full = Tessa.Runner.Terminations.FullCells(inputs, indices);
+        int withShare = 0;
+        foreach (int i in indices)
+        {
+            var family = cells[i].SecondFamily;
+            if (family is null) continue;
+            Assert.Equal(reference[i].Lamellae.Count, family.Lamellae.Count);
+            Assert.True(Math.Abs(Tessa.Geometry.Vec3.Dot(Tessa.Geometry.Vec3.From(family.Normal).Normalized(),
+                Tessa.Geometry.Vec3.From(cells[i].TwinningNormal).Normalized())) < 0.999);
+            double before = Tessa.Runner.Terminations.TwinnedVolume(full[i], reference[i]);
+            double first = Tessa.Runner.Terminations.TwinnedVolume(full[i], cells[i]);
+            double second = Tessa.Runner.SecondFamilies.Volume(full[i], cells[i]);
+            Assert.Equal(before, first + second, before * 1e-6);
+            Assert.Equal(second, family.Lamellae.Sum(l => l.Volume), before * 1e-9);
+            if (Math.Abs(second / before - 0.3) < 1e-6) withShare++;
+            // The first family thinned in place; the second family's slabs are disjoint.
+            Assert.All(cells[i].Lamellae.Zip(reference[i].Lamellae), p =>
+            {
+                Assert.Equal(p.Second.Center, p.First.Center);
+                Assert.True(p.First.Width <= p.Second.Width);
+            });
+            var sorted = family.Lamellae.OrderBy(l => l.Center).ToList();
+            for (int k = 1; k < sorted.Count; k++)
+                Assert.True(sorted[k].Center - sorted[k].Width > sorted[k - 1].Center + sorted[k - 1].Width);
+        }
+        Assert.True(withShare > 0);
+        // Reproducible from the seed; probability 0 is the reference.
+        var (again, _, _) = RunModel(TwoFamilies(1));
+        Assert.Equal(cells.SelectMany(c => c.SecondFamily?.Lamellae ?? []), again.SelectMany(c => c.SecondFamily?.Lamellae ?? []));
+        Assert.Null(RunModel(TwoFamilies(0)).Summary);
+    }
+
+    [Fact]
+    public void TwoFamilyGeometryIsWatertightAndSectionsShowBothFamilies()
+    {
+        var geometry = BuildGeometry(TwoFamilies(1)).Geometry;
+        var r = geometry.Report;
+        Assert.True(r.IsWatertight, $"open {r.OpenSubCells}, unpaired {r.UnpairedGrainFaces}");
+        Assert.Equal(0, r.EmptySubCells);
+        Assert.True(r.MaxSubCellVolumeError < 1e-12, $"{r.MaxSubCellVolumeError}");
+        Assert.True(r.MaxGrainVolumeError < 1e-12, $"{r.MaxGrainVolumeError}");
+        Assert.Equal(1.0, Enumerable.Range(0, geometry.SubCells.Count).Sum(geometry.Volume), 12);
+        Assert.Contains(geometry.SubCells, s => s.Family == 2 && s.IsLamella && s.Normal is not null);
+
+        var planes = Tessa.Runner.SectionStatistics.RandomPlanes(8, seed: 5);
+        var summary = Tessa.Runner.SectionStatistics.Summarize(Tessa.Runner.SectionStatistics.Compute(geometry, planes));
+        Assert.True(summary.TwoFamilyShare > 0, $"{summary.TwoFamilyShare}");
+        var reference = Tessa.Runner.SectionStatistics.Summarize(
+            Tessa.Runner.SectionStatistics.Compute(BuildGeometry(FixtureCase.BaseConfig()).Geometry, planes));
+        Assert.Equal(0, reference.TwoFamilyShare);
+    }
 }

@@ -57,8 +57,15 @@ public sealed record LamellaOptions
     // the packet centres.
     public LamellaNucleation Nucleation { get; init; } = LamellaNucleation.Uniform;
 
+    // A second twin family: with probability SecondFamilyProbability a twinned grain also gets
+    // lamellae of its second-best variant (variant rank 1), in its matrix between the first
+    // family's lamellae, holding the share SecondFamilyShare of the grain's twinned volume
+    // (the first family shrinks to keep the total).
+    public double SecondFamilyProbability { get; init; }
+    public double SecondFamilyShare { get; init; } = 0.3;
+
     // Lamellae that aren't slabs through the grain, which the layered Neper export can't describe.
-    public bool HasPieces => TerminationShare > 0;
+    public bool HasPieces => TerminationShare > 0 || SecondFamilyProbability > 0;
 
     // The options with the parameters of behaviours that are switched off set to their
     // defaults, so two option sets that place lamellae the same way compare equal.
@@ -73,6 +80,7 @@ public sealed record LamellaOptions
         TerminationMinLength = TerminationShare > 0 ? TerminationMinLength : Default.TerminationMinLength,
         TerminationMaxLength = TerminationShare > 0 ? TerminationMaxLength : Default.TerminationMaxLength,
         TerminationCompensation = TerminationShare > 0 ? TerminationCompensation : Default.TerminationCompensation,
+        SecondFamilyShare = SecondFamilyProbability > 0 ? SecondFamilyShare : Default.SecondFamilyShare,
     };
 
     public bool IsReference => Effective == Default;

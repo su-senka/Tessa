@@ -176,9 +176,9 @@ public static class Pipeline
             : TwoScaleLayoutOf(config, inputs, twinning, cells).Layout;
         if (!layered)
         {
-            RunnerLog.Stage(logger, "Lamellae end inside grains: no Neper two-scale export; mesh the exact geometry (tessa mesh).");
+            RunnerLog.Stage(logger, "Lamellae aren't all slabs through their grains: no Neper two-scale export; mesh the exact geometry (tessa mesh).");
             if (manifest.LamellaModel is not null)
-                manifest.LamellaModel["neper_export"] = "skipped: lamellae end inside grains; mesh the exact geometry";
+                manifest.LamellaModel["neper_export"] = "skipped: lamellae aren't all slabs through their grains; mesh the exact geometry";
         }
         var fractionRows = FractionCheck.Compute(inputs, twinning, cells, layout, config.Model.ConsistentNeperExport,
             layered ? null : PieceVolumes(inputs, cells));
@@ -232,18 +232,24 @@ public static class Pipeline
 
     // ── Stages (internal so tests can run the model without the I/O around it) ─────
 
-    // The lamella model steps after the solver (LamellaOptions): terminations. Returns their
+    // The lamella model steps after the solver (LamellaOptions): terminations and a second twin
+    // family. Returns their
     // summary for run.json, or null when the options don't ask for any.
     internal static JsonObject? ApplyLamellaModel(AppConfig config, SimulationInputs inputs, List<Cell> cells, int seed)
     {
         var o = config.Model.Lamellae;
-        if (o.TerminationShare <= 0) return null;
-        return new JsonObject { ["terminations"] = Terminations.Apply(inputs, cells, o, seed).ToJson() };
+        if (!o.HasPieces) return null;
+        var summary = new JsonObject();
+        if (o.TerminationShare > 0)
+            summary["terminations"] = Terminations.Apply(inputs, cells, o, seed).ToJson();
+        if (o.SecondFamilyProbability > 0)
+            summary["second_family"] = SecondFamilies.Apply(inputs, cells, o, AnalyzeTwinning(config, inputs, variantRank: 1), seed).ToJson();
+        return summary;
     }
 
     // Every lamella is a slab through its grain (what the Neper export describes).
     internal static bool IsLayered(IReadOnlyList<Cell> cells) =>
-        cells.All(c => c.Lamellae.All(l => l.Termination is null));
+        cells.All(c => c.SecondFamily is null && c.Lamellae.All(l => l.Termination is null));
 
     // Exact twinned volumes of the grains whose lamellae aren't all slabs: in the whole grain and
     // in its part inside the cube (FractionCheck).
@@ -255,7 +261,8 @@ public static class Pipeline
         {
             var cube = full[i];
             foreach (var (normal, offset) in CubeHalfSpaces) cube = cube.Clip(normal, offset);
-            return (Terminations.TwinnedVolume(full[i], cells[i]), Terminations.TwinnedVolume(cube, cells[i]));
+            return (Terminations.TwinnedVolume(full[i], cells[i]) + SecondFamilies.Volume(full[i], cells[i]),
+                Terminations.TwinnedVolume(cube, cells[i]) + SecondFamilies.Volume(cube, cells[i]));
         });
     }
 
@@ -339,6 +346,7 @@ public static class Pipeline
     public static (IReadOnlyList<BoundaryLamellae.Contact> Contacts, IReadOnlyList<BoundaryMismatch.Contact> Mismatches)
         BoundaryAnalysis(string runDirectory)
     {
+        LoadSlabRun(runDirectory); // the eigenstrain jumps assume one twin family per grain
         var (result, twinning) = LoadGeometryAndTwinning(runDirectory);
         return (BoundaryLamellae.Compute(result.Geometry), Mismatches(result.Geometry, twinning));
     }
@@ -346,7 +354,7 @@ public static class Pipeline
     // The lamella contacts of a finished run with each pair's cubic disorientation (degrees).
     public static IReadOnlyList<(BoundaryLamellae.Contact Contact, double Disorientation)> ContactsWithDisorientation(string runDirectory)
     {
-        var (config, inputs, twinning, cells) = LoadRun(runDirectory);
+        var (config, inputs, twinning, cells) = LoadSlabRun(runDirectory);
         var (layout, _) = TwoScaleLayoutOf(config, inputs, twinning, cells);
         var geometry = GeometryStage.Build(inputs, twinning, layout).Geometry;
         var matrices = inputs.Orientations.Select(CubicDisorientation.Matrix).ToArray();
@@ -405,6 +413,16 @@ public static class Pipeline
                         : null,
                 })
                 .ToList();
+            if (entry["second_family"] is JsonObject family)
+                cell.SecondFamily = new SecondTwinFamily(
+                    family["normal"]!.AsArray().Select(x => x!.GetValue<double>()).ToArray(),
+                    family["orientation"]!.AsArray().Select(x => x!.GetValue<double>()).ToArray(),
+                    family["twinning_strain"]!.AsObject().ToDictionary(kv => kv.Key, kv => kv.Value!.GetValue<double>()))
+                {
+                    Lamellae = family["lamellae"]!.AsArray()
+                        .Select(l => new Lamella(l!["center"]!.GetValue<double>(), l["width"]!.GetValue<double>(), l["volume"]!.GetValue<double>()))
+                        .ToList(),
+                };
         }
 
         return (config, inputs, twinning, cells);
@@ -417,7 +435,7 @@ public static class Pipeline
         var run = LoadRun(runDirectory);
         if (!IsLayered(run.Cells))
             throw new NotSupportedException(
-                $"{runDirectory}: its lamellae aren't all slabs through their grains (model.lamellae terminations); " +
+                $"{runDirectory}: its lamellae aren't all slabs through their grains (model.lamellae terminations or a second family); " +
                 "this analysis supports slab lamellae only.");
         return run;
     }
@@ -664,7 +682,7 @@ public static class Pipeline
     // Mirrors _cells_to_serializable(): builds list of plain-dict representations for JSON output.
     // Field names match the Python source for results.json compatibility.
     internal static List<Dictionary<string, object?>> CellsToSerializable(IReadOnlyList<Cell> cells) =>
-        cells.Select(cell => new Dictionary<string, object?>
+        cells.Select(cell => WithLamellaModel(cell, new Dictionary<string, object?>
         {
             ["cid"] = cell.Cid,
             ["generator"] = cell.Generator,
@@ -687,7 +705,21 @@ public static class Pipeline
             ["orientation"] = cell.Orientation,
             ["lamella_orientation"] = cell.LamellaOrientation,
             ["lamellae"] = cell.Lamellae.Select(LamellaToSerializable).ToList(),
-        }).ToList();
+        })).ToList();
+
+    // The lamella model's additions to a cell's entry, only when present.
+    private static Dictionary<string, object?> WithLamellaModel(Cell cell, Dictionary<string, object?> entry)
+    {
+        if (cell.SecondFamily is { } f)
+            entry["second_family"] = new Dictionary<string, object>
+            {
+                ["normal"] = f.Normal,
+                ["orientation"] = f.Orientation,
+                ["twinning_strain"] = f.Strain,
+                ["lamellae"] = f.Lamellae.Select(LamellaToSerializable).ToList(),
+            };
+        return entry;
+    }
 
     // A lamella's entry in results.json: centre, width and volume, and the lamella model's
     // additions only when present (so the reference model's file is unchanged).

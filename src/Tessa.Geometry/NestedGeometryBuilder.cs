@@ -112,7 +112,7 @@ public static class NestedGeometryBuilder
         var planeBase = new int[grains.Count];
         var subCells = new List<SubCell>();
         var pieceOf = new int[grains.Count][][];
-        var splitBase = new int[grains.Count][];
+        var splitPlanes = new int[grains.Count][][];
         for (int g = 0; g < grains.Count; g++)
         {
             var grain = grains[g];
@@ -152,16 +152,23 @@ public static class NestedGeometryBuilder
                 if (k + 1 < grain.Count)
                     state.Planes.Add(new LayerPlane(grain.Normal, grain.Generator, grain.Upper[k]));
             }
-            splitBase[g] = new int[grain.Count];
+            // One plane per distinct (normal, position) in the grain: a plane that splits several
+            // layers (a second family's slab crossing a first-family lamella) must give the
+            // same vertices in all of them.
+            splitPlanes[g] = new int[grain.Count][];
+            var known = new Dictionary<(Vec3, double), int>();
             for (int k = 0; k < grain.Count; k++)
             {
-                splitBase[g][k] = state.Planes.Count;
-                if (grain.SplitOf(k) is { } stack)
-                    foreach (double t in stack.Planes)
-                        state.Planes.Add(new LayerPlane(stack.Normal, grain.Generator, t));
+                var stack = grain.SplitOf(k);
+                splitPlanes[g][k] = stack is null ? [] : stack.Planes.Select(t =>
+                {
+                    if (known.TryGetValue((stack.Normal, t), out int id)) return id;
+                    state.Planes.Add(new LayerPlane(stack.Normal, grain.Generator, t));
+                    return known[(stack.Normal, t)] = state.Planes.Count - 1;
+                }).ToArray();
             }
         }
-        var splitter = new Splitter(state, grains, planeBase, splitBase, pieceOf);
+        var splitter = new Splitter(state, grains, planeBase, splitPlanes, pieceOf);
 
         // ── original vertices, merged across cells ──────────────────────────────────────
         var (globalOf, maxWeld) = WeldCellVertices(cells, state, weldTolerance);
@@ -264,7 +271,7 @@ public static class NestedGeometryBuilder
                 if (grain.SplitOf(k) is not { } stack) continue;
                 for (int j = 0; j < stack.Planes.Count; j++)
                 {
-                    int plane = splitBase[g][k] + j;
+                    int plane = splitPlanes[g][k][j];
                     var section = CrossSection(state, grainFaces[g], plane);
                     if (section is null) continue;
                     var inPlane = new Context(-1, plane);
@@ -382,12 +389,12 @@ public static class NestedGeometryBuilder
     }
 
     // Splits polygons along the planes of grains: their layers, then the layer splits.
-    private sealed class Splitter(State state, IReadOnlyList<GrainLayers> grains, int[] planeBase, int[][] splitBase, int[][][] pieceOf)
+    private sealed class Splitter(State state, IReadOnlyList<GrainLayers> grains, int[] planeBase, int[][][] splitPlanes, int[][][] pieceOf)
     {
         // (piece, sub-cell) for every non-empty piece of the polygon in grain g.
         public IEnumerable<(Polygon Piece, int SubCell)> Split(Polygon polygon, int g, Context where)
         {
-            foreach (var (piece, layer) in SplitByPlanes(state, polygon, planeBase[g], grains[g].Count - 1, where))
+            foreach (var (piece, layer) in SplitByPlanes(state, polygon, Enumerable.Range(planeBase[g], grains[g].Count - 1).ToArray(), where))
                 foreach (var result in SplitLayer(piece, g, layer, where))
                     yield return result;
         }
@@ -400,20 +407,21 @@ public static class NestedGeometryBuilder
                 yield return (polygon, pieceOf[g][k][0]);
                 yield break;
             }
-            foreach (var (piece, index) in SplitByPlanes(state, polygon, splitBase[g][k], stack.Planes.Count, where))
+            foreach (var (piece, index) in SplitByPlanes(state, polygon, splitPlanes[g][k], where))
                 yield return (piece, pieceOf[g][k][index]);
         }
     }
 
-    // Splits a polygon along `count` parallel planes first, first + 1, … (in increasing t):
-    // (piece, index) for every non-empty piece, index 0 … count in order.
+    // Splits a polygon along parallel planes (ids in increasing t): (piece, index) for every
+    // non-empty piece, index 0 … planes.Count in order.
     private static IEnumerable<(Polygon Piece, int Index)> SplitByPlanes(
-        State state, Polygon polygon, int first, int count, Context where)
+        State state, Polygon polygon, IReadOnlyList<int> planes, Context where)
     {
         var rest = polygon;
+        int count = planes.Count;
         for (int k = 0; k < count && rest is not null; k++)
         {
-            int plane = first + k;
+            int plane = planes[k];
             var below = Clip(state, rest, plane, keepBelow: true, where);
             var above = Clip(state, rest, plane, keepBelow: false, where);
             if (below is not null) yield return (below, k);

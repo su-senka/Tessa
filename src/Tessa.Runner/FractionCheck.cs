@@ -66,7 +66,7 @@ internal static class FractionCheck
         {
             var cell = cells[i];
             bool twins = cell.IsInner && cell.TwinningPropensity > cell.TwinningThreshold;
-            double solverVolume = cell.Lamellae.Sum(l => l.Volume);
+            double solverVolume = cell.Lamellae.Sum(l => l.Volume) + (cell.SecondFamily?.Lamellae.Sum(l => l.Volume) ?? 0);
             (double Whole, double Cube)? pieces = pieceVolumes is not null && pieceVolumes.TryGetValue(i, out var v) ? v : null;
 
             int segments = 0, widths = 0, orientations = 0;

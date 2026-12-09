@@ -90,7 +90,7 @@ internal static class GeometryStage
     private static (GrainLayers Grain, List<double> Volumes)? SplitLayers(
         CellPolyhedra polyhedra, GrainLayers grain, Cell cell, IReadOnlyList<SegmentBounds> bounds)
     {
-        if (!bounds.Any(b => b.IsLamella && cell.Lamellae[b.Lamella].Termination is not null)) return null;
+        if (cell.SecondFamily is null && !bounds.Any(b => b.IsLamella && cell.Lamellae[b.Lamella].Termination is not null)) return null;
         var shape = ConvexPolyhedron.FromCell(polyhedra, grain.Cell);
         var splits = new LayerSplit?[grain.Count];
         var isLamella = grain.IsLamella.ToArray();
@@ -100,6 +100,13 @@ internal static class GeometryStage
             double lower = k == 0 ? -Unbounded : grain.Lower[k], upper = k == grain.Count - 1 ? Unbounded : grain.Upper[k];
             var layer = shape.Slab(grain.Normal, grain.Generator, lower, upper);
             var cut = bounds[k].IsLamella ? cell.Lamellae[bounds[k].Lamella].Termination : null;
+            if (!bounds[k].IsLamella && cell.SecondFamily is { } family)
+            {
+                var (split, pieces) = SecondFamilySplit(layer, grain.Generator, family, grain.Upper[k] - grain.Lower[k]);
+                splits[k] = split;
+                volumes.AddRange(pieces);
+                continue;
+            }
             if (cut is null)
             {
                 volumes.Add(layer.Volume());
@@ -126,9 +133,65 @@ internal static class GeometryStage
         return (grain with { IsLamella = isLamella, Splits = splits }, volumes);
     }
 
-    // The orientation of a sub-cell: the grain's, or its twin's in a lamella.
-    internal static IReadOnlyList<double> OrientationOf(SubCell s, Cell cell) =>
-        s.Family == 0 ? cell.Orientation : cell.LamellaOrientation;
+    // A matrix layer split by a second twin family's slabs along its normal: the planes where
+    // they cut the layer's part of the cube, the pieces' families (0 matrix, 2 twin) and exact
+    // volumes. Slabs that only touch the layer (within MinPiece) are dropped.
+    private static (LayerSplit? Split, List<double> Volumes) SecondFamilySplit(
+        ConvexPolyhedron layer, Vec3 generator, SecondTwinFamily family, double layerThickness)
+    {
+        var n2 = Vec3.From(family.Normal).Normalized();
+        var (lo, hi) = layer.Extent(n2, generator);
+        var planes = new List<double>();
+        var families = new List<int> { 0 };
+        var thickness = new List<double> { layerThickness };
+        foreach (var l in family.Lamellae.OrderBy(l => l.Center))
+        {
+            double a = l.Center - l.Width, b = l.Center + l.Width;
+            if (double.IsNaN(lo) || b <= lo + MinPiece || a >= hi - MinPiece) continue;
+            if (a > lo + MinPiece)
+            {
+                planes.Add(a);
+                families.Add(2);
+                thickness.Add(2 * l.Width);
+            }
+            else
+            {
+                families[^1] = 2;
+                thickness[^1] = 2 * l.Width;
+            }
+            if (b >= hi - MinPiece) break;
+            planes.Add(b);
+            families.Add(0);
+            thickness.Add(layerThickness);
+        }
+        if (families.Count == 1 && families[0] == 0) return (null, [layer.Volume()]);
+        var volumes = new List<double>(families.Count);
+        for (int i = 0; i < families.Count; i++)
+        {
+            var piece = layer;
+            if (i > 0) piece = piece.Below(-n2, generator, -planes[i - 1]);
+            if (i < planes.Count) piece = piece.Below(n2, generator, planes[i]);
+            volumes.Add(piece.Volume());
+        }
+        return (new LayerSplit(n2, planes, families) { Thicknesses = thickness }, volumes);
+    }
+
+    // The orientation of a sub-cell: the grain's, its twin's in a lamella, or its second
+    // variant's twin in a second-family lamella.
+    internal static IReadOnlyList<double> OrientationOf(SubCell s, Cell cell) => s.Family switch
+    {
+        0 => cell.Orientation,
+        2 => cell.SecondFamily!.Orientation,
+        _ => cell.LamellaOrientation,
+    };
+
+    // The twinning eigenstrain of a sub-cell (none in the matrix).
+    internal static IReadOnlyDictionary<string, double>? StrainOf(SubCell s, Cell cell) => s.Family switch
+    {
+        0 => null,
+        2 => cell.SecondFamily!.Strain,
+        _ => cell.TwinningStrain,
+    };
 
     // Writes the files and returns the summary for run.json.
     public static JsonObject Write(Result result, string artifactsDir)
@@ -219,7 +282,8 @@ internal static class GeometryStage
         var cells = result.Layout.Cells;
         string[] strainKeys = ["xx", "yy", "zz", "xy", "yz", "zx"];
 
-        // Grains with layers split into pieces add each sub-cell's piece and twin family.
+        // Grains with layers split into pieces add each sub-cell's piece and twin family (1 the
+        // grain's twin variant, 2 its second variant).
         bool pieces = geometry.Grains.Any(g => g.Splits is not null);
         var sb = new StringBuilder();
         sb.Append("subcell,grain,cid,layer,phase,t_lower,t_upper,volume,volume_faces,phi1,Phi,phi2,")
@@ -233,7 +297,7 @@ internal static class GeometryStage
             sb.Append(inv, $"{s.Id + 1},{s.Grain + 1},{cell.Cid},{s.Layer + 1},{(s.IsLamella ? "lamella" : "matrix")},")
               .Append(inv, $"{R(s.Lower)},{R(s.Upper)},{R(result.ExactSubCellVolumes[s.Id])},{R(geometry.Volume(s.Id))},")
               .Append(inv, $"{R(o[0])},{R(o[1])},{R(o[2])},")
-              .AppendJoin(',', strainKeys.Select(k => s.IsLamella ? R(cell.TwinningStrain.GetValueOrDefault(k)) : "0"));
+              .AppendJoin(',', strainKeys.Select(k => StrainOf(s, cell) is { } e ? R(e.GetValueOrDefault(k)) : "0"));
             if (mesh is not null)
                 sb.Append(inv, $",{mesh[s.Id].Elements},{R(mesh[s.Id].Volume)},{R(mesh[s.Id].MinDihedralDegrees)}");
             if (pieces)

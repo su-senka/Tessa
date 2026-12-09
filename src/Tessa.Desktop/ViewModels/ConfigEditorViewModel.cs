@@ -347,6 +347,10 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             F("model.lamellae.termination_compensation", L.T("Twinned volume of ending lamellae"), FieldKind.Choice,
                 L.T("Widen: the ending lamellae widen (and, if that isn't enough, reach further) until the grain holds its twin fraction again."),
                 [new("widen", L.T("Kept by widening")), new("none", L.T("Lost with the cut"))]),
+            F("model.lamellae.second_family_probability", L.T("Grains with a second twin family"), FieldKind.Number,
+                L.T("Probability that a twinned grain also twins on its second-best variant, in the matrix between its first lamellae. 0: one family (reference). Not exported to Neper: mesh the exact geometry."), placeholder: "0"),
+            F("model.lamellae.second_family_share", L.T("Second family's share"), FieldKind.Number,
+                L.T("Share of the grain's twinned volume in the second family; the first family thins to keep the total."), placeholder: "0.3"),
         ]));
         Sections.Add(new ConfigSection(L.T("Output"), null,
         [

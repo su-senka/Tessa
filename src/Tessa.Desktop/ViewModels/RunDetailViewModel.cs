@@ -168,6 +168,8 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         "termination_min_length" => L.T("Shortest ending lamella"),
         "termination_max_length" => L.T("Longest ending lamella"),
         "termination_compensation" => L.T("Twinned volume of ending lamellae"),
+        "second_family_probability" => L.T("Grains with a second twin family"),
+        "second_family_share" => L.T("Second family's share"),
         _ => key,
     };
 

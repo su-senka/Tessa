@@ -92,6 +92,9 @@ public class LamellaOptionsConfigTests
     [InlineData("""{ "termination_compensation": "shift" }""", "model.lamellae.termination_compensation: expected one of widen, none")]
     [InlineData("""{ "nucleation": "edges" }""", "model.lamellae.nucleation: expected one of uniform, boundary, triple-junction")]
     [InlineData("""{ "nucleation": "boundary", "spacing": "regular" }""", "model.lamellae.nucleation: needs spacing")]
+    [InlineData("""{ "second_family_probability": -1 }""", "model.lamellae.second_family_probability: expected a number in [0, 1]")]
+    [InlineData("""{ "second_family_share": 1 }""", "model.lamellae.second_family_share: expected a number in (0, 0.95]")]
+    [InlineData("""{ "second_family_probability": 0.5, "termination_share": 0.5 }""", "model.lamellae: termination_share and second_family_probability can't be combined")]
     [InlineData("""{ "spacings": "rsa" }""", "model.lamellae: unknown keys: spacings")]
     [InlineData("""[]""", "model.lamellae: expected an object")]
     public void InvalidOptionsFail(string lamellae, string error) => Assert.Contains(Errors(lamellae), e => e.StartsWith(error, StringComparison.Ordinal));
@@ -121,5 +124,15 @@ public class LamellaOptionsConfigTests
         cfg["model"] = JsonElement.Parse("""{ "lamellae": { "termination_share": 0.3 }, "mismatch_search_sweeps": 2 }""");
         var errors = Assert.Throws<ConfigValidationException>(() => ConfigLoader.FromMapping(cfg, TinyDir())).Errors;
         Assert.Contains(errors, e => e.Contains("mismatch_search_sweeps", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SecondFamilyIsParsed()
+    {
+        var o = Load("""{ "second_family_probability": 0.4, "second_family_share": 0.2 }""", "annealing").Model.Lamellae;
+        Assert.Equal(0.4, o.SecondFamilyProbability);
+        Assert.Equal(0.2, o.SecondFamilyShare);
+        Assert.True(o.HasPieces);
+        Assert.True(Load("""{ "second_family_share": 0.2 }""").Model.IsReferenceModel);
     }
 }
