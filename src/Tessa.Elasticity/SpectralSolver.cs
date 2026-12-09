@@ -15,7 +15,9 @@ namespace Tessa.Elasticity;
 // the extreme shear eigenvalues of all phases and their largest bulk modulus.
 public static class SpectralSolver
 {
-    public sealed record Phase(double[] Stiffness, double[] Eigenstrain);
+    // ResidualEnergy: energy density at zero stress (Laminate's effective phases; 0 otherwise),
+    // added to the voxel's energy.
+    public sealed record Phase(double[] Stiffness, double[] Eigenstrain, double ResidualEnergy = 0);
 
     public sealed record Options
     {
@@ -25,8 +27,9 @@ public static class SpectralSolver
 
     public sealed record Result(
         int Size, int Iterations, bool Converged, double Error,
-        double[] EnergyDensity, // per voxel, ½ (ε − ε*) : C : (ε − ε*), in the stiffness unit
-        double[] MeanStrain)
+        double[] EnergyDensity, // per voxel, ½ (ε − ε*) : C : (ε − ε*) + residual, in the stiffness unit
+        double[] MeanStrain,
+        double[][] Strain) // [Mandel component][voxel]
     {
         // Mean energy density over the voxels where include(voxel) holds.
         public double Mean(Func<int, bool> include)
@@ -110,10 +113,10 @@ public static class SpectralSolver
                     for (int b = 0; b < 6; b++) row += p.Stiffness[6 * a + b] * e[b];
                     w += e[a] * row;
                 }
-                energy[v] = w / 2;
+                energy[v] = w / 2 + p.ResidualEnergy;
             }
         });
-        return new Result(n, iteration, error < options.Tolerance, error, energy, mean);
+        return new Result(n, iteration, error < options.Tolerance, error, energy, mean, strain);
     }
 
     // σ = C (ε − ε*) per voxel into the real parts of `spectrum`; returns ⟨σ⟩.
