@@ -145,7 +145,8 @@ default reproduces the original files byte for byte (`TwoScaleExportTests`).
 
 ## `neper_regularization`
 
-The original code built `2scale.tess` with `-regularization 1`. Neper's regularization
+The original code built `2scale.tess` with `-regularization 1` (`-reg 1` with Neper 7, which
+renamed the option; 7.0.1 restored the Neper 5 regularization). Neper's regularization
 removes small edges by merging vertices. In a lamellar tessellation that distorts or removes
 thin lamellar cells, so the lamella volume fraction of `2scale.tess` differs from the one the
 solver placed, unpredictably from grain to grain. The default leaves it out. Set `true` only

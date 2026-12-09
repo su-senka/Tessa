@@ -300,7 +300,11 @@ public sealed partial class SectionViewModel : ObservableObject
         {
             var (p, w) = seeds[c];
             rows.Add(new InfoRow(L.T("Seed"), Is2D ? Invariant($"({p.X:0.####}, {p.Y:0.####})") : Invariant($"({p.X:0.####}, {p.Y:0.####}, {p.Z:0.####})")));
-            if (w != 0) rows.Add(new InfoRow(L.T("Weight"), Invariant($"{w:0.######}")));
+            // The Laguerre weight w whatever the file's format stores (TessSeed), with the
+            // radius √w that files before Neper 7 hold.
+            if (w != 0)
+                rows.Add(new InfoRow(L.T("Laguerre weight"), Invariant($"{w:0.######}"),
+                    w > 0 ? L.F("radius √w = {0}", Invariant($"{seeds[c].Radius:0.######}")) : null));
         }
         if (HasOrientations)
         {

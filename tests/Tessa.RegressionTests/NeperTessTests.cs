@@ -27,6 +27,9 @@ public sealed class NeperTessTests
         Assert.Equal(Vec3.Zero, min);
         Assert.Equal(new Vec3(1, 1, 1), max);
         Assert.Equal(12, t.Seeds!.Count);
+        // Neper 4.10 writes format 3.5: seed weights are radii (all 0 here, a Voronoi tessellation).
+        Assert.Equal("3.5", t.FormatVersion);
+        Assert.All(t.Seeds, s => Assert.Equal(0, s.LaguerreWeight));
         Assert.All(t.Orientations!, o => Assert.Equal(3, NeperOrientation.EulerBunge(NeperOrientation.Matrix(t.OrientationDescriptor!, o)).Length));
     }
 
