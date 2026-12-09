@@ -71,6 +71,10 @@ public sealed class SceneView : Control
         AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty, BoxMinProperty, BoxMaxProperty, MarkersProperty);
     }
 
+    // Tests: render at this many pixels per device-independent pixel when not dragging
+    // (headless rendering is always at 1×, a Retina display at 2×).
+    public static double? RenderScalingOverride { get; set; }
+
     public SceneView()
     {
         ClipToBounds = true;
@@ -124,7 +128,7 @@ public sealed class SceneView : Control
 
     public override void Render(DrawingContext context)
     {
-        double scaling = _dragging ? 1 : TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        double scaling = _dragging ? 1 : RenderScalingOverride ?? TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         int w = (int)Math.Ceiling(Bounds.Width * scaling), h = (int)Math.Ceiling(Bounds.Height * scaling);
         if (w <= 0 || h <= 0) return;
         if (_bitmap is null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h || scaling != _renderScale)
@@ -145,7 +149,9 @@ public sealed class SceneView : Control
                 Marshal.Copy(_renderer.Pixels, y * w, buffer.Address + y * buffer.RowBytes, w);
             _dirty = false;
         }
-        context.DrawImage(_bitmap, new Rect(_bitmap.Size), new Rect(Bounds.Size));
+        // The source rectangle is in pixels (not the bitmap's DPI-scaled Size): at 2× the latter
+        // drew only the top-left quarter, magnified, under a correctly sized cube outline.
+        context.DrawImage(_bitmap, new Rect(0, 0, w, h), new Rect(Bounds.Size));
 
         var (d, r, u) = _camera.Basis;
         Point Screen(Vector3 p)
