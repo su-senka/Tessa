@@ -96,17 +96,17 @@ public sealed class LinearModel
     public string Summary()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Call:").AppendLine($"lm(formula = {Formula.Text})").AppendLine();
+        sb.AppendLine("Call:").AppendLine(CultureInfo.InvariantCulture, $"lm(formula = {Formula.Text})").AppendLine();
         sb.AppendLine("Coefficients:");
         int width = Math.Max(12, Coefficients.Max(c => c.Name.Length) + 1);
-        sb.Append("".PadRight(width)).AppendLine($"{"Estimate",14}{"Std. Error",14}{"t value",10}{"Pr(>|t|)",12}");
+        sb.Append("".PadRight(width)).AppendLine(CultureInfo.InvariantCulture, $"{"Estimate",14}{"Std. Error",14}{"t value",10}{"Pr(>|t|)",12}");
         foreach (var c in Coefficients)
             sb.Append(c.Name.PadRight(width))
-              .AppendLine($"{G(c.Estimate),14}{G(c.StdError),14}{c.TValue.ToString("F3", CultureInfo.InvariantCulture),10}{P(c.PValue),12} {Stars(c.PValue)}");
+              .AppendLine(CultureInfo.InvariantCulture, $"{G(c.Estimate),14}{G(c.StdError),14}{c.TValue.ToString("F3", CultureInfo.InvariantCulture),10}{P(c.PValue),12} {Stars(c.PValue)}");
         sb.AppendLine("---").AppendLine("Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1").AppendLine();
-        sb.AppendLine($"Residual standard error: {G(ResidualStdError)} on {ResidualDf} degrees of freedom");
-        sb.AppendLine($"Multiple R-squared:  {G(RSquared)},\tAdjusted R-squared:  {G(AdjustedRSquared)} ");
-        sb.AppendLine($"F-statistic: {G(FStatistic)} on {FNumeratorDf} and {ResidualDf} DF,  p-value: {P(FPValue)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Residual standard error: {G(ResidualStdError)} on {ResidualDf} degrees of freedom");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Multiple R-squared:  {G(RSquared)},\tAdjusted R-squared:  {G(AdjustedRSquared)} ");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"F-statistic: {G(FStatistic)} on {FNumeratorDf} and {ResidualDf} DF,  p-value: {P(FPValue)}");
         return sb.ToString();
     }
 
@@ -140,11 +140,11 @@ public sealed record AnovaComparison(
     {
         var sb = new StringBuilder();
         sb.AppendLine("Analysis of Variance Table").AppendLine();
-        sb.AppendLine($"Model 1: {Reduced.Formula.Text}");
-        sb.AppendLine($"Model 2: {Full.Formula.Text}");
-        sb.AppendLine($"  {"Res.Df",7}{"RSS",14}{"Df",4}{"Sum of Sq",14}{"F",10}{"Pr(>F)",12}");
-        sb.AppendLine($"1 {Reduced.ResidualDf,7}{LinearModel.G(Reduced.Rss),14}");
-        sb.AppendLine($"2 {Full.ResidualDf,7}{LinearModel.G(Full.Rss),14}{Df,4}{LinearModel.G(SumOfSquares),14}{F.ToString("F4", CultureInfo.InvariantCulture),10}{LinearModel.P(PValue),12}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Model 1: {Reduced.Formula.Text}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Model 2: {Full.Formula.Text}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"  {"Res.Df",7}{"RSS",14}{"Df",4}{"Sum of Sq",14}{"F",10}{"Pr(>F)",12}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"1 {Reduced.ResidualDf,7}{LinearModel.G(Reduced.Rss),14}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"2 {Full.ResidualDf,7}{LinearModel.G(Full.Rss),14}{Df,4}{LinearModel.G(SumOfSquares),14}{F.ToString("F4", CultureInfo.InvariantCulture),10}{LinearModel.P(PValue),12}");
         return sb.ToString();
     }
 }

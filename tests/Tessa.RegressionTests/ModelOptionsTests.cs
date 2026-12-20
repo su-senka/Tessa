@@ -11,7 +11,7 @@ namespace Tessa.RegressionTests;
 // reference output (SimulationSnapshotTests).
 public class ModelOptionsTests
 {
-    public static TheoryData<string> Options() => ["exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-variant-order", "lamella-2.2-placement", "per-grain-streams"];
+    public static TheoryData<string> Options() => new() { "exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-variant-order", "lamella-2.2-placement", "per-grain-streams" };
 
     private static ModelOptions Model(string option) => option switch
     {

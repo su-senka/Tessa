@@ -49,7 +49,7 @@ public class LinearModelTests
         return models;
     }
 
-    public static TheoryData<int> ModelIndices() => [0, 1, 2, 3];
+    public static TheoryData<int> ModelIndices() => new() { 0, 1, 2, 3 };
 
     [Theory]
     [MemberData(nameof(ModelIndices))]
