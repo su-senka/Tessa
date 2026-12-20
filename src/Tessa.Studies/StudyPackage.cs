@@ -115,7 +115,7 @@ public static class StudyPackage
 
             study.csv has one row per run (grid values, realization, seed, twinned volume
             fraction, …); summary.md gives the means, SDs and 95% confidence intervals per grid
-            point. See docs/studies.md and docs/meshing.md in the Tessa repository.
+            point. See docs/06-studies.md and docs/05-meshing.md in the Tessa repository.
 
             """);
         return sb.ToString();

@@ -65,7 +65,7 @@ dotnet run --project src/Tessa.Desktop
   (grain, lamella, phase, variant, exact orientation) in `<name>-truth.csv` beside it. The
   geometry is rebuilt from the run's configuration, so the run's inputs must still be in place.
   `tessa ebsd` has the other options (step, hexagonal grid, noise, non-indexed points); see
-  [ebsd.md](ebsd.md) for the formats and the Euler conventions.
+  [ebsd.md](07-ebsd.md) for the formats and the Euler conventions.
 
   **3D** shows the block instead: the plane cuts it (the part with n · p ≤ offset stays,
   capped by the exact section; *Cut at the plane* off shows the whole cube), with the same
@@ -96,7 +96,7 @@ dotnet run --project src/Tessa.Desktop
   stores seed weights as w, before as radii √w, and the page converts them. Opened
   files stay in the sidebar under *Tessellations* (*Remove Tessellation from Sidebar* drops
   one).
-- **Study** — `tessa study` (see [studies.md](studies.md)). *File → New Study…* creates
+- **Study** — `tessa study` (see [studies.md](06-studies.md)). *File → New Study…* creates
   `study.json` in a folder of your choice (based on the New Run configuration, if saved);
   *Open Study…* opens an existing one. Three tabs:
   - *Definition* — the base configuration, realizations, seed (empty: random, then
@@ -113,7 +113,7 @@ dotnet run --project src/Tessa.Desktop
     last one across; mean (SD) above the 95% t interval) and a chart of the means with their
     intervals (up to six table rows), and below it the distribution over the realizations:
     every run as a dot over a box plot (quartiles, median, whiskers to Tukey's fences), with
-    outliers as rings (the rule is in [studies.md](studies.md#outliers)). *Update Tables*
+    outliers as rings (the rule is in [studies.md](06-studies.md#outliers)). *Update Tables*
     rereads the runs and writes study.csv, summary.csv and summary.md. The *More* (…) menu
     next to it has *Open summary.md*, *Fit in Regression* (opens study.csv in Regression) and
     *Package for FEM…*, which writes one zip with the meshed runs (`tessa study --package`;

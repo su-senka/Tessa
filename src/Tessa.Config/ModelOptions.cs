@@ -61,7 +61,7 @@ public sealed record ModelOptions
     // Min-TSED search. After the solver has placed every grain's lamellae independently,
     // simulated annealing re-places single grains' lamellae (with the solver's own per-grain
     // model) to lower the eigenstrain mismatch on the grain boundaries, a geometric proxy for
-    // the stored elastic energy (see docs/model-options.md). The value is the number of
+    // the stored elastic energy (see docs/03-model-options.md). The value is the number of
     // sweeps: moves per twinning grain. 0 (default) leaves the lamellae as placed.
     public int MismatchSearchSweeps { get; init; }
 
@@ -69,7 +69,7 @@ public sealed record ModelOptions
     // jump, Σ_F ∫|J|² dA. ℓ > 0 (in cube lengths): Σ_F (uniform_F + fluctuation_F · h_F / ℓ),
     // the uniform part of each boundary's jump plus its fluctuation weighted by the thickness
     // h_F of the lamellae meeting there (MismatchEnergy). Fitted to the linear-elastic energy
-    // (tessa plot tsed-lin): ℓ ≈ 0.039 (docs/model-options.md).
+    // (tessa plot tsed-lin): ℓ ≈ 0.039 (docs/03-model-options.md).
     public double MismatchFluctuationScale { get; init; }
 
     // How the min-TSED search treats grains cut by the cube's faces. The energy has no terms

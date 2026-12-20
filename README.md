@@ -39,11 +39,11 @@ Runs simulations from an editable configuration, lists and inspects runs (overvi
 table, exact sections through the microstructure, charts, files, log), shows any Neper
 `.tess` file in the same section and 3D views, and hosts the grain-structure (input generation),
 orientation-sampling and regression tools. See
-[docs/desktop.md](docs/desktop.md).
+[docs/01-desktop.md](docs/01-desktop.md).
 
 Packages (self-contained, no .NET needed): `packaging/macos/package.sh` builds `Tessa.app`,
 a disk image and a standalone `tessa`; `packaging/portable/package.sh` builds the CLI and
-the desktop app for Linux and Windows (see [docs/packaging.md](docs/packaging.md)). On
+the desktop app for Linux and Windows (see [docs/08-packaging.md](docs/08-packaging.md)). On
 Windows and Linux the app shows its menu in the window and uses Ctrl for ⌘.
 
 ## Commands
@@ -85,14 +85,14 @@ tessa doctor
 - `generate-inputs` generates a simulation's four inputs (tessellation, inner cells,
   neighbour matrix, orientations) from the thesis model: a Poisson–Gaussian Laguerre
   tessellation whose radii are fitted to truncated-Gaussian grain volumes. See
-  [docs/generating-inputs.md](docs/generating-inputs.md).
+  [docs/02-generating-inputs.md](docs/02-generating-inputs.md).
 - `sample-orientations` writes one orientation per grain (port of the original `osamp.py`):
   uniformly random or textured (κ, u, v components), optionally averaged over each grain's
   neighbours. With the default seed 42 it reproduces the original's output exactly
   (moving average: to within 1e-14). Without options it uses the config's `kappa`, `us`, `vs`,
   `use_moving_average` and `neighbor_matrix_path`. `--interaction θ` samples from the pairwise
   interaction model of Karafiátová et al. (2023) instead (see
-  [docs/generating-inputs.md](docs/generating-inputs.md#interaction-model)).
+  [docs/02-generating-inputs.md](docs/02-generating-inputs.md#interaction-model)).
 - `export` writes the analysis tables of one or more runs (searched recursively): `runs.csv`
   (incl. the twinned volume fraction `VL_from_results`), `cells.csv`, `lamellae.csv` (positions
   normalised by the Feret length) and `cells_local.csv`. Run metadata comes from `run.json`;
@@ -103,26 +103,23 @@ tessa doctor
   heatmap). Results agree with R to 1e-10.
 - `plot` draws the thesis figures: propensity and volume-fraction histograms per run, the
   density of lamella positions and widths, and neighbour counts and volumes of inner grains.
-
-See [docs/python-port.md](docs/python-port.md) for how each former Python/R script maps to
-these commands.
 - `geometry` rebuilds the exact nested geometry of finished runs (see below).
 - `mesh` meshes finished runs with Gmsh into 10-node tetrahedra: `2scale.inp` laid out like
   Neper's (`poly<N>` element sets), per-sub-cell volumes and a quality report; Tessa
   removes Gmsh's slivers (smoothing, flips, insertion) without changing the geometry. See
-  [docs/meshing.md](docs/meshing.md).
+  [docs/05-meshing.md](docs/05-meshing.md).
 - `study` runs a parameter grid (any config keys) × realizations in parallel, continues an
   interrupted study, and writes `study.csv` (one row per run, ready for `tessa fit`) and
   per-grid-point summaries in the paper's form: mean, SD and the 95% Student-t interval. Mesh
-  its runs afterwards with `tessa mesh`. See [docs/studies.md](docs/studies.md).
+  its runs afterwards with `tessa mesh`. See [docs/06-studies.md](docs/06-studies.md).
 - `plot sections` cuts runs with random planes and reports what an EBSD map would show: grain
   and lamella sections, which section polygons touch (with disorientations), and whether twin
   traces meet and line up across grain boundaries (see
-  [docs/studies.md](docs/studies.md)).
+  [docs/06-studies.md](docs/06-studies.md)).
 - `ebsd` writes an exact section of a run as a virtual EBSD map (EDAX `.ang`, Oxford `.ctf`) on a
   square or hexagonal grid, optionally with orientation noise and non-indexed points, and the
   ground truth of every point (grain, lamella, phase, variant, orientation) as CSV. See
-  [docs/ebsd.md](docs/ebsd.md) for the Euler conventions and how to load the maps in MTEX and orix.
+  [docs/07-ebsd.md](docs/07-ebsd.md) for the Euler conventions and how to load the maps in MTEX and orix.
 - `doctor` checks the .NET runtime, the native voro++ library, Neper, Gmsh and CMake.
 
 Each run creates a workspace under `target_path`:
@@ -150,7 +147,7 @@ even when the original seed was random.
 Each run also writes `fraction_check.csv`: per grain, the target twin volume fraction next
 to the fraction the solver placed, the exact fraction of those lamellae (voro++), the exact
 fraction inside the unit cube, and whether the Neper input lost any segments. See
-[docs/model-options.md](docs/model-options.md#twin-volume-fraction-check).
+[docs/03-model-options.md](docs/03-model-options.md#twin-volume-fraction-check).
 
 ## Exact nested geometry
 
@@ -159,7 +156,7 @@ grain split into its gap and lamella layers, as convex polyhedra with shared fac
 like Neper's `2scale.tess` cells. It is written to `artifacts/geometry/` as a Neper
 tessellation (`nested.tess`), a ParaView file (`nested.vtu`) and a per-sub-cell table
 (`subcells.csv`), with checks (watertight, volumes against voro++, smallest features) in
-`run.json`. See [docs/geometry.md](docs/geometry.md).
+`run.json`. See [docs/04-geometry.md](docs/04-geometry.md).
 
 ## Performance
 
@@ -176,7 +173,7 @@ cell volumes, full-precision geometry, canonical normal signs), restores the ori
 code's twinning-normal signs and lamella placement rules, gives each grain its own random stream so lamellae are
 placed in parallel, or restores the original Neper export (`consistent_neper_export`,
 `neper_regularization`). Without it, results match the reference model pinned by the
-regression tests. See [docs/model-options.md](docs/model-options.md).
+regression tests. See [docs/03-model-options.md](docs/03-model-options.md).
 
 ## Twinning thresholds
 

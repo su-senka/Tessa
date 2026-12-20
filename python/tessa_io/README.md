@@ -32,8 +32,8 @@ The functions take a run directory (or a file in it); `load_results`, `load_frac
 |---|---|---|
 | `run.json` | Manifest: Tessa version, seed, platform, model options, input checksums, solver outcome, stage timings, outputs; `config` is a complete config that repeats the run. | `load_manifest` |
 | `artifacts/results.json` | One entry per grain: cell id, generator, radius, Feret interval, twinning analysis, orientations and lamellae. | `load_results` |
-| `artifacts/fraction_check.csv` | Per grain: target vs placed twin volume fraction (see `docs/model-options.md`). | `load_fraction_check` |
-| `artifacts/geometry/subcells.csv` | The exact nested geometry, one row per sub-cell (see `docs/geometry.md`). | `load_subcells` |
+| `artifacts/fraction_check.csv` | Per grain: target vs placed twin volume fraction (see `docs/03-model-options.md`). | `load_fraction_check` |
+| `artifacts/geometry/subcells.csv` | The exact nested geometry, one row per sub-cell (see `docs/04-geometry.md`). | `load_subcells` |
 | `artifacts/geometry/nested.tess`, `nested.vtu` | The same geometry for Neper and ParaView. | — |
 | `artifacts/data/` | Plain-text intermediates: `normals`, `volume_fractions`, `propensities` (`<cid> <values>`), `feret` (interval per grain), `volume_function`; `variant_ranks` with neighbour coupling. | — |
 | `artifacts/neper/`, `small.tess`, `2scale.tess` | Neper inputs and outputs. | — |
@@ -87,7 +87,7 @@ Positions `t` along a grain's twin normal n are `t = (p − g) · n` with g the 
 orientation: the twin's for a lamella), `eps_xx` … `eps_zx` (lamella eigenstrain; 0 in the
 matrix); the mesh version adds `elements`, `volume_mesh`, `min_dihedral_degrees`.
 
-**EBSD ground truth** (`load_ebsd_truth`): one row per map point; columns in `docs/ebsd.md`
+**EBSD ground truth** (`load_ebsd_truth`): one row per map point; columns in `docs/07-ebsd.md`
 (`index`, `row`, `col`, `x`, `y`, `u`, `v`, `px`, `py`, `pz`, `indexed`, `subcell`, `grain`,
 `cid`, `lamella`, `phase` (`matrix`, `twin`, `outside`), `variant`, `phi1`, `Phi`, `phi2`,
 `map_phi1`, `map_Phi`, `map_phi2`, `misorientation_deg`). Join it to `subcells` on `subcell`
@@ -96,7 +96,7 @@ or to `grains` on `cid`.
 **EBSD map** (`load_ebsd_map`): a `.ang` or `.ctf` file Tessa wrote, as a table with `phi1`,
 `Phi`, `phi2` in radians in the file's own Euler frame, `x`, `y`, the format's quality columns
 and `indexed`. For EBSD analysis load the files with orix (`orix.io.load`) or MTEX; see
-`docs/ebsd.md` for the frames.
+`docs/07-ebsd.md` for the frames.
 
 ## Tests
 

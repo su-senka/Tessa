@@ -1,7 +1,7 @@
 namespace Tessa.Config;
 
 // Opt-in variants of the per-grain lamella model (config: "model": { "lamellae": { … } }),
-// one per open physical question (docs/model-options.md, "Lamella model options"). The
+// one per open physical question (docs/03-model-options.md, "Lamella model options"). The
 // defaults are the paper's model: every option at its default leaves the output unchanged.
 public sealed record LamellaOptions
 {

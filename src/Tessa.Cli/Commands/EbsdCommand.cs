@@ -114,7 +114,7 @@ internal static class EbsdCommand
         Console.WriteLine("Writes an exact section of the run as a virtual EBSD map: EDAX/TSL .ang (Bunge, radians,");
         Console.WriteLine("EDAX setting 2) and/or Oxford .ctf (Bunge, degrees, CS0), B2 NiTi (a = 3.015 Å, m-3m), and");
         Console.WriteLine("<prefix>-truth.csv with every point's grain, lamella (0: matrix), phase, variant and exact");
-        Console.WriteLine("orientation. See docs/ebsd.md.");
+        Console.WriteLine("orientation. See docs/07-ebsd.md.");
         Console.WriteLine();
         Console.WriteLine("  --plane, --offset   axis plane at a coordinate (default z = 0.5)");
         Console.WriteLine("  --normal \"a b c\"     oblique plane n · p = offset (default through the cube's centre)");

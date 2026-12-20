@@ -1,7 +1,7 @@
 # Virtual EBSD maps
 
 `tessa ebsd` writes an exact planar section of a finished run as an EBSD map: the section of
-the run's nested geometry (see [geometry.md](geometry.md)) sampled on a regular grid, in the
+the run's nested geometry (see [geometry.md](04-geometry.md)) sampled on a regular grid, in the
 EDAX/TSL `.ang` and Oxford `.ctf` formats, with a CSV of the ground truth at every point. The
 maps load in MTEX and orix like measured ones, so EBSD analysis (grain reconstruction, twin
 detection, boundary statistics) can be checked against what the microstructure really is.
@@ -30,7 +30,7 @@ rebuilt from `run.json` and `results.json` (as `tessa geometry` does), so the ru
 must still be where its config points.
 
 On the desktop the Section page's share menu has **Export EBSD Map…** (see
-[desktop.md](desktop.md)): the plane on screen, square grid, step 0.0025, no noise.
+[desktop.md](01-desktop.md)): the plane on screen, square grid, step 0.0025, no noise.
 
 ## The grid
 

@@ -7,7 +7,7 @@ namespace Tessa.Runner;
 
 // A virtual EBSD map: an exact planar section of a run's nested geometry sampled on a regular
 // grid and written as an EDAX/TSL .ang or Oxford .ctf file, with the ground truth of every
-// point (grain, lamella, phase, variant, exact orientation) in a CSV. See docs/ebsd.md.
+// point (grain, lamella, phase, variant, exact orientation) in a CSV. See docs/07-ebsd.md.
 //
 // Frames. The section plane has the basis (U, V, N) of SectionPlane. The map is laid out as the
 // desktop's Section page shows the section (U to the right, V up), in the files' convention of
@@ -300,7 +300,7 @@ public static class VirtualEbsd
         }
     }
 
-    // The ground truth, one row per grid point in the files' order (see docs/ebsd.md).
+    // The ground truth, one row per grid point in the files' order (see docs/07-ebsd.md).
     public static void WriteTruth(Map map, TextWriter w)
     {
         var inv = CultureInfo.InvariantCulture;

@@ -143,7 +143,7 @@ def load_ebsd_truth(path: str | Path) -> pd.DataFrame:
 
 def load_ebsd_map(path: str | Path) -> pd.DataFrame:
     """A .ang (EDAX/TSL) or .ctf (Oxford) file as a table, Euler angles in radians in the file's
-    own Euler frame (see docs/ebsd.md). For reading the maps Tessa writes; real files with more
+    own Euler frame (see docs/07-ebsd.md). For reading the maps Tessa writes; real files with more
     columns load too, but use orix or MTEX for analysis."""
     p = Path(path)
     if p.suffix.lower() == ".ang":

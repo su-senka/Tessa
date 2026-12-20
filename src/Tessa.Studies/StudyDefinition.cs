@@ -39,7 +39,7 @@ public sealed record GridAxis(string Key, IReadOnlyList<JsonNode> Values)
 }
 
 // A study: a base config, a grid over config keys and a number of realizations per grid
-// point (study.json; see docs/studies.md). The study's folder is the one holding study.json.
+// point (study.json; see docs/06-studies.md). The study's folder is the one holding study.json.
 public sealed record StudyDefinition
 {
     public required string FilePath { get; init; }

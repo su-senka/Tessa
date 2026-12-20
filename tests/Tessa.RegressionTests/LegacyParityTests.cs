@@ -7,7 +7,7 @@ namespace Tessa.RegressionTests;
 // Documents how far the C# port agrees with the original Python code (Lamella-2.2_,
 // run with the shared xoshiro256** RNG, seed 42, tiny example).
 //
-// Known, explained divergences (see docs/twinning-normal-sign-flip.md):
+// Known, explained divergences (the twin variant order; see docs/03-model-options.md):
 //   * Cells 3 and 5: Tessa lists the B2 symmetry operations in another order than the
 //     `crystals` package the Python used, so their twinning normal is negated and the Feret
 //     interval [a, b] becomes [-b, -a]. model.twin_variant_order = "lamella-2.2" removes it.

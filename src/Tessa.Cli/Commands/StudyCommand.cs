@@ -3,7 +3,7 @@ using Tessa.Studies;
 
 namespace Tessa.Cli.Commands;
 
-// Runs (or continues) a study and writes its tables; see docs/studies.md.
+// Runs (or continues) a study and writes its tables; see docs/06-studies.md.
 internal static class StudyCommand
 {
     internal static int Handle(string[] args)

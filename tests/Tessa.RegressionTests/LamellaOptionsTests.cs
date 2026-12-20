@@ -5,7 +5,7 @@ using Tessa.Solver;
 namespace Tessa.RegressionTests;
 
 // model.lamellae: the lamella model options. With every option at its default the output is
-// the reference output; each option does what docs/model-options.md says.
+// the reference output; each option does what docs/03-model-options.md says.
 public sealed class LamellaOptionsTests
 {
     // A regime with many thin lamellae per grain, where the spacing processes differ.

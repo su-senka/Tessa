@@ -9,7 +9,7 @@ namespace Tessa.Runner;
 // Planes are random: a uniform direction through a uniform point of the core [¼, ¾]³. Grain
 // sections touching the cube's faces are flagged (an EBSD map drops grains cut by its edge).
 //
-// The trace statistics tell the lamella model options apart (docs/model-options.md):
+// The trace statistics tell the lamella model options apart (docs/03-model-options.md):
 //   * where each trace ends: on the grain section's boundary, on a trace of another twin
 //     family, or inside the grain (only terminating lamellae end inside);
 //   * the coefficient of variation of the gaps between the centres of parallel traces in a
