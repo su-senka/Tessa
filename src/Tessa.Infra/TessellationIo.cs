@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -38,14 +39,14 @@ public static class TessellationIo
                 if (stripped.Length == 0) continue;
 
                 // ***tess sentinel
-                if (formatVersion is null && stripped.StartsWith("***tess"))
+                if (formatVersion is null && stripped.StartsWith("***tess", StringComparison.Ordinal))
                 {
                     formatVersion = "tess";
                     continue;
                 }
 
                 // **format block → next bare number is the version
-                if (stripped.StartsWith("**format"))
+                if (stripped.StartsWith("**format", StringComparison.Ordinal))
                 {
                     generalFormat = "neper";
                     awaitingFormatVersion = true;
@@ -60,7 +61,7 @@ public static class TessellationIo
                 }
 
                 // **cell block → next bare integer is the count
-                if (stripped.StartsWith("**cell"))
+                if (stripped.StartsWith("**cell", StringComparison.Ordinal))
                 {
                     awaitingCellCount = true;
                     continue;
@@ -68,7 +69,7 @@ public static class TessellationIo
 
                 if (awaitingCellCount && Regex.IsMatch(stripped, @"^\d+$"))
                 {
-                    cellCount = int.Parse(stripped);
+                    cellCount = int.Parse(stripped, CultureInfo.InvariantCulture);
                     awaitingCellCount = false;
                     continue;
                 }

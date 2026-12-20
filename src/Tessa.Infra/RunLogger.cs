@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -24,6 +25,7 @@ public sealed class RunLogger : IDisposable
             .WriteTo.File(
                 logFilePath,
                 outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3} {Message:lj}{NewLine}{Exception}",
+                formatProvider: CultureInfo.InvariantCulture,
                 encoding: new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                 flushToDiskInterval: TimeSpan.Zero)
             .CreateLogger();

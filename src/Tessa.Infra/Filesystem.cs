@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Tessa.Infra;
@@ -49,7 +50,7 @@ public static class Filesystem
 
     public static string DefaultRunId()
     {
-        var stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+        var stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         var suffix = Guid.NewGuid().ToString("N")[..8];
         return $"run-{stamp}-{suffix}";
     }
