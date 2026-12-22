@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -211,6 +212,13 @@ public sealed class RenderingTests : IDisposable
                     run.ShowDetails(tab);
                     Capture($"run-{tab.ToString().ToLowerInvariant()}");
                 }
+                // The popover's file buttons reach the run's commands.
+                var details = window.GetVisualDescendants().OfType<Popup>().Single(p => p.IsOpen).Child!;
+                run.DetailsTab = DetailsTab.Files;
+                Dispatcher.UIThread.RunJobs();
+                var fileButtons = details.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.CommandParameter is OutputFile).ToList();
+                Assert.NotEmpty(fileButtons);
+                Assert.All(fileButtons, b => Assert.NotNull(b.Command));
                 run.DetailsOpen = false;
                 vm.Mode = RunMode.Run;
                 Capture("run-mode");
