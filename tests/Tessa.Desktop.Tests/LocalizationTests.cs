@@ -92,6 +92,30 @@ public partial class LocalizationTests
         Assert.Equal("3 cells", L.P(3, "{0} cell|{0} cells"));
     }
 
+    // A package's TESSA_LANG decides what System means; an explicit choice still wins, and
+    // anything but cs or en is ignored.
+    [Fact]
+    public void ThePackageLanguageVariableOverridesTheSystemOnly()
+    {
+        var saved = Environment.GetEnvironmentVariable(Translations.LanguageVariable);
+        try
+        {
+            Translations.Install();
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, "cs");
+            Assert.Equal("cs", L.Resolve(AppLanguage.System));
+            Assert.Equal("en", L.Resolve(AppLanguage.English));
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, "en");
+            Assert.Equal("en", L.Resolve(AppLanguage.System));
+            Assert.Equal("cs", L.Resolve(AppLanguage.Czech));
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, "de");
+            Assert.Equal(L.SystemLanguage(), L.Resolve(AppLanguage.System));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, saved);
+        }
+    }
+
     // The literal of L.T("…"), L.F("…", …) or L.P(count, "…", …).
     [GeneratedRegex(@"\bL\.(?:T|F)\(\s*""(?<s>(?:[^""\\]|\\.)*)""|\bL\.P\([^,]+,\s*""(?<s>(?:[^""\\]|\\.)*)""")]
     private static partial Regex CallLiteral();

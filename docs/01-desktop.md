@@ -193,7 +193,9 @@ mark at every icon size (`packaging/macos/make-icon.sh` builds `Tessa.icns`).
 
 The interface is in English or Czech. *System* (the default) follows the first of macOS's
 preferred languages, or the language chosen for Tessa alone under System Settings ▸ General ▸
-Language & Region ▸ Applications; Settings ▸ General can also fix it to English or Czech. The
+Language & Region ▸ Applications, unless the package sets a default language (the
+`TESSA_LANG` environment variable, `cs` or `en`; see [packaging](08-packaging.md));
+Settings ▸ General can also fix it to English or Czech. The
 language is applied at start, so a change takes effect after restarting Tessa. Numbers keep the
 decimal point in both languages, as in configs, CSV files and the command line. Messages
 from the command-line tool, config validation errors and the items macOS adds to the app menu

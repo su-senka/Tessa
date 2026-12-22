@@ -10,6 +10,10 @@ public static class Translations
     public static IReadOnlyDictionary<string, string> Czech =>
         s_czech ??= L.LoadCatalog(typeof(Translations).Assembly, "Tessa.Desktop.Localization.cs.json");
 
+    // The language "System" means, if a package sets it (TESSA_LANG=cs|en, macOS packages
+    // put it in Info.plist's LSEnvironment); an explicit choice in Settings still wins.
+    public const string LanguageVariable = "TESSA_LANG";
+
     // Before any view is built (Program.Main, the test session).
-    public static void Install() => L.Configure(() => Czech);
+    public static void Install() => L.Configure(() => Czech, LanguageVariable);
 }

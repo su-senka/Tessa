@@ -71,6 +71,12 @@ load a locally built voro++ library. The script then submits the disk image for 
 and staples the ticket. `--bundle-id` changes the bundle identifier
 (default `org.tessa.desktop`).
 
+`--default-language cs` (or `en`) builds a copy that starts in that language while
+Settings ▸ General ▸ Language is *System*. It writes `TESSA_LANG` into the `LSEnvironment`
+of `Info.plist` before signing. Without it the app follows macOS's preferred languages.
+A language chosen in Settings still wins. On Windows and Linux, set `TESSA_LANG=cs` in the
+environment for the same effect.
+
 ## What the app contains
 
 - `Contents/MacOS`: the published app (`Tessa`, the .NET runtime, Avalonia, `libtessa_voro.dylib`).
