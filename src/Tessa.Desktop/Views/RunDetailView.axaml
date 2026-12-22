@@ -101,7 +101,7 @@
     <!-- Section: an exact planar cut through the nested tessellation. -->
     <Grid Grid.Row="1" Margin="24,0,24,24"
           IsVisible="{Binding SelectedTab, Converter={StaticResource EnumEquals}, ConverterParameter=Section}">
-      <views:SectionView DataContext="{Binding Section}" />
+      <views:SectionView DataContext="{Binding Section}" InspectorInline="False" />
     </Grid>
 
     <!-- Grains (table view of everything the charts show). -->

@@ -255,7 +255,16 @@
               Background="{DynamicResource InspectorBrush}"
               BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1,0,0,0">
         <ScrollViewer>
-          <views:InspectorView DataContext="{Binding Inspector}" Margin="16,8,16,16" />
+          <StackPanel Margin="16,8,16,16" Spacing="12">
+            <ContentControl Content="{Binding SectionControls}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="vm:SectionViewModel">
+                  <views:SectionInspector />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <views:InspectorView DataContext="{Binding Inspector}" />
+          </StackPanel>
         </ScrollViewer>
       </Border>
     </Grid>

@@ -97,7 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private SidebarItem? _selectedFooter;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
+    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(SectionControls), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
         nameof(Mode), nameof(ShowModes), nameof(ShowRunAgainButton), nameof(ShowProgress))]
     [NotifyCanExecuteChangedFor(nameof(HideCurrentRunCommand), nameof(TrashCurrentRunCommand))]
     private IPage? _currentPage;
@@ -119,6 +119,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _runError;
 
     public object? Inspector => CurrentPage?.Inspector;
+
+    // The section and 3D controls, shown at the top of the inspector while a section is on
+    // screen (a run's Section tab, a tessellation); the viewport keeps all the width.
+    public SectionViewModel? SectionControls => CurrentPage switch
+    {
+        RunDetailViewModel { SelectedTab: RunTab.Section } run => run.Section,
+        TessellationViewModel tessellation => tessellation.Section,
+        _ => null,
+    };
 
     // Pages without an inspector (Compare, History) show no empty panel.
     public bool InspectorShown => InspectorVisible && Inspector is not null;
@@ -200,6 +209,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void PageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(RunDetailViewModel.SelectedTab)) OnPropertyChanged(nameof(SectionControls));
         if (e.PropertyName == nameof(IPage.Inspector))
         {
             OnPropertyChanged(nameof(Inspector));

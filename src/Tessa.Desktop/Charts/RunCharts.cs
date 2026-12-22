@@ -82,7 +82,7 @@ public static class RunCharts
         {
             kde = new GaussianKde2D(points.Select(p => p.X).ToList(), points.Select(p => p.Y).ToList());
             var heatmap = plot.Add.Heatmap(kde.Grid(0, 1, 0, yMax, 120));
-            heatmap.Colormap = theme.SequentialColormap;
+            heatmap.Colormap = ChartTheme.SequentialColormap;
             heatmap.Extent = new CoordinateRect(0, 1, 0, yMax);
             heatmap.FlipVertically = true;
             heatmap.Smooth = true;

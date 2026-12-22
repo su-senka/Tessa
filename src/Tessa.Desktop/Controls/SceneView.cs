@@ -17,10 +17,11 @@ namespace Tessa.Desktop.Controls;
 // pointer (-1 for none). Markers are drawn as small rings over the image (for features too
 // small to see, such as sliver elements). The view fits the sphere
 // around FitMin–FitMax; it refits when they change, keeping the angle. A small axis triad
-// and the unit cube's outline give the orientation.
+// and the unit cube's outline give the orientation. The section plane can be drawn and moved
+// in the view (SceneView.Plane.cs).
 // The bitmap is released when the view leaves the visual tree (controls are not disposed).
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Released in OnDetachedFromVisualTree.")]
-public sealed class SceneView : Control
+public sealed partial class SceneView : Control
 {
     public static readonly StyledProperty<IReadOnlyList<SceneTriangle>> TrianglesProperty =
         AvaloniaProperty.Register<SceneView, IReadOnlyList<SceneTriangle>>(nameof(Triangles), []);
@@ -53,6 +54,10 @@ public sealed class SceneView : Control
     public static readonly StyledProperty<IReadOnlyList<SceneMarker>> MarkersProperty =
         AvaloniaProperty.Register<SceneView, IReadOnlyList<SceneMarker>>(nameof(Markers), []);
 
+    // The axis triad in the bottom left corner (off in a thumbnail).
+    public static readonly StyledProperty<bool> ShowsAxesProperty =
+        AvaloniaProperty.Register<SceneView, bool>(nameof(ShowsAxes), true);
+
     public static readonly StyledProperty<ICommand?> PickCommandProperty =
         AvaloniaProperty.Register<SceneView, ICommand?>(nameof(PickCommand));
 
@@ -68,7 +73,8 @@ public sealed class SceneView : Control
 
     static SceneView()
     {
-        AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty, BoxMinProperty, BoxMaxProperty, MarkersProperty);
+        AffectsRender<SceneView>(TrianglesProperty, HighlightedProperty, FitMinProperty, FitMaxProperty, ShowCubeProperty, BoxMinProperty, BoxMaxProperty, MarkersProperty,
+            PlaneProperty, ShowsPlaneHandleProperty, FillsPlaneProperty, ShowsAxesProperty);
     }
 
     // Tests: render at this many pixels per device-independent pixel when not dragging
@@ -83,7 +89,12 @@ public sealed class SceneView : Control
         ClipToBounds = true;
         Focusable = true;
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
-        DoubleTapped += (_, _) => { _camera = OrbitCamera.Default; Redraw(); };
+        DoubleTapped += (_, _) =>
+        {
+            if (_hoverPart != PlanePart.None) return; // a double click on the plane is not for the camera
+            _camera = OrbitCamera.Default;
+            Redraw();
+        };
     }
 
     public IReadOnlyList<SceneTriangle> Triangles { get => GetValue(TrianglesProperty); set => SetValue(TrianglesProperty, value); }
@@ -97,6 +108,7 @@ public sealed class SceneView : Control
     public ICommand? PickCommand { get => GetValue(PickCommandProperty); set => SetValue(PickCommandProperty, value); }
     public int HoveredTag { get => GetValue(HoveredTagProperty); set => SetValue(HoveredTagProperty, value); }
     public IReadOnlyList<SceneMarker> Markers { get => GetValue(MarkersProperty); set => SetValue(MarkersProperty, value); }
+    public bool ShowsAxes { get => GetValue(ShowsAxesProperty); set => SetValue(ShowsAxesProperty, value); }
 
     // The camera (for tests and for keeping the view between scenes).
     public OrbitCamera Camera
@@ -118,6 +130,8 @@ public sealed class SceneView : Control
         if (change.Property == TrianglesProperty || change.Property == HighlightedProperty ||
             change.Property == FitMinProperty || change.Property == FitMaxProperty)
             _dirty = true;
+        else if (change.Property == PlaneProperty)
+            OnPlaneChanged(change);
     }
 
     private void Redraw()
@@ -131,7 +145,7 @@ public sealed class SceneView : Control
 
     public override void Render(DrawingContext context)
     {
-        double scaling = ExportScale ?? (_dragging ? 1 : RenderScalingOverride ?? TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        double scaling = ExportScale ?? (_dragging || _planeDrag != PlanePart.None ? 1 : RenderScalingOverride ?? TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         int w = (int)Math.Ceiling(Bounds.Width * scaling), h = (int)Math.Ceiling(Bounds.Height * scaling);
         if (w <= 0 || h <= 0) return;
         if (_bitmap is null || _bitmap.PixelSize.Width != w || _bitmap.PixelSize.Height != h || scaling != _renderScale)
@@ -157,11 +171,6 @@ public sealed class SceneView : Control
         context.DrawImage(_bitmap, new Rect(0, 0, w, h), new Rect(Bounds.Size));
 
         var (d, r, u) = _camera.Basis;
-        Point Screen(Vector3 p)
-        {
-            var q = _camera.Project(p, centre, radius, Bounds.Width, Bounds.Height);
-            return new Point(q.X, q.Y);
-        }
 
         var secondary = this.TryFindResource("TextSecondaryBrush", ActualThemeVariant, out var s) && s is ISolidColorBrush sb
             ? sb.Color : Colors.Gray;
@@ -178,6 +187,10 @@ public sealed class SceneView : Control
                 }
         }
 
+        // Not in a saved image (the plane with its handle is a control, not part of the
+        // picture), except in a thumbnail, where it shows where the section is.
+        if (ExportScale is null || !ShowsPlaneHandle) RenderPlane(context);
+
         foreach (var marker in Markers)
         {
             var c = Color.FromUInt32(marker.Color);
@@ -185,7 +198,13 @@ public sealed class SceneView : Control
             context.DrawEllipse(null, new Pen(new SolidColorBrush(c), 1.2), at, 4.5, 4.5);
         }
 
-        // Axis triad, bottom left.
+        if (ShowsAxes) RenderAxes(context, d, r, u);
+        if (ExportScale is null) RenderFocusRing(context);
+    }
+
+    // Axis triad, bottom left.
+    private void RenderAxes(DrawingContext context, Vector3 d, Vector3 r, Vector3 u)
+    {
         var origin = new Point(34, Bounds.Height - 34);
         (Vector3 Axis, string Label, Color Color)[] axes =
         [
@@ -214,6 +233,8 @@ public sealed class SceneView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        Focus(NavigationMethod.Pointer);
+        if (BeginPlaneDrag(e)) return;
         var properties = e.GetCurrentPoint(this).Properties;
         if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed) return;
         _panning = properties.IsRightButtonPressed || e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -226,6 +247,11 @@ public sealed class SceneView : Control
     {
         base.OnPointerMoved(e);
         var p = e.GetPosition(this);
+        if (_planeDrag != PlanePart.None)
+        {
+            DragPlane(p);
+            return;
+        }
         if (_pressedAt is { } start)
         {
             if (!_dragging && Math.Abs(p.X - start.X) + Math.Abs(p.Y - start.Y) > 3) _dragging = true;
@@ -251,6 +277,7 @@ public sealed class SceneView : Control
             }
             return;
         }
+        UpdatePlaneHover(p);
         HoveredItem = ItemAt(p);
         HoveredTag = TagAt(p);
     }
@@ -258,6 +285,11 @@ public sealed class SceneView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_planeDrag != PlanePart.None)
+        {
+            EndPlaneDrag(e.Pointer);
+            return;
+        }
         if (_pressedAt is null) return;
         bool dragged = _dragging;
         _pressedAt = null;
@@ -272,10 +304,15 @@ public sealed class SceneView : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        if (_pressedAt is null)
+        if (_pressedAt is null && _planeDrag == PlanePart.None)
         {
             HoveredItem = -1;
             HoveredTag = -1;
+            if (_hoverPart != PlanePart.None)
+            {
+                _hoverPart = PlanePart.None;
+                InvalidateVisual();
+            }
         }
     }
 

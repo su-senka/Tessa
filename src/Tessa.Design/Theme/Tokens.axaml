@@ -19,6 +19,15 @@
 
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="ViewportBrush" Color="#141518" />
+      <!-- Floating panels over the viewport (legend, numbers, thumbnail): neutral, never tinting colour maps. -->
+      <SolidColorBrush x:Key="HudBrush" Color="#D91C1D20" />
+      <SolidColorBrush x:Key="HudBorderBrush" Color="#393B41" />
+      <SolidColorBrush x:Key="HudTextBrush" Color="#ECECEE" />
+      <SolidColorBrush x:Key="HudSecondaryBrush" Color="#A1A3AA" />
+      <SolidColorBrush x:Key="HudTertiaryBrush" Color="#8B8E96" />
+      <SolidColorBrush x:Key="InsetHoverBrush" Color="#14FFFFFF" />
+      <BoxShadows x:Key="HudShadow">0 4 14 0 #59000000</BoxShadows>
+        
       <SolidColorBrush x:Key="WindowBrush" Color="#1C1D20" />
       <SolidColorBrush x:Key="ContentBrush" Color="#1C1D20" />
       <SolidColorBrush x:Key="InspectorBrush" Color="#1F2023" />
@@ -65,8 +74,6 @@
       <SolidColorBrush x:Key="ButtonPressedBrush" Color="#3E4047" />
       <SolidColorBrush x:Key="ButtonBorderBrush" Color="#00000000" />
       <BoxShadows x:Key="ButtonShadow">0 0 0 0 #00000000</BoxShadows>
-      <!-- Floating controls over the viewport (view switcher, legend, key figures). -->
-      <SolidColorBrush x:Key="HudBrush" Color="#D11C1D20" />
       <!-- Neutral data ink (bars that measure, not act). -->
       <SolidColorBrush x:Key="DataBrush" Color="#8B8E96" />
       <SolidColorBrush x:Key="PanelBorderBrush" Color="#393B41" />
@@ -76,6 +83,14 @@
 
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="ViewportBrush" Color="#E9E9EB" />
+      <SolidColorBrush x:Key="HudBrush" Color="#E6FFFFFF" />
+      <SolidColorBrush x:Key="HudBorderBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="HudTextBrush" Color="#1C1D20" />
+      <SolidColorBrush x:Key="HudSecondaryBrush" Color="#55575E" />
+      <SolidColorBrush x:Key="HudTertiaryBrush" Color="#6B6E76" />
+      <SolidColorBrush x:Key="InsetHoverBrush" Color="#0F000000" />
+      <BoxShadows x:Key="HudShadow">0 4 14 0 #1F000000</BoxShadows>
+        
       <SolidColorBrush x:Key="WindowBrush" Color="#F1F1F1" />
       <SolidColorBrush x:Key="ContentBrush" Color="#F1F1F1" />
       <SolidColorBrush x:Key="InspectorBrush" Color="#F8F8F8" />
@@ -116,7 +131,6 @@
       <SolidColorBrush x:Key="ButtonPressedBrush" Color="#1F000000" />
       <SolidColorBrush x:Key="ButtonBorderBrush" Color="#00000000" />
       <BoxShadows x:Key="ButtonShadow">0 0 0 0 #00000000</BoxShadows>
-      <SolidColorBrush x:Key="HudBrush" Color="#E0FFFFFF" />
       <SolidColorBrush x:Key="DataBrush" Color="#777777" />
       <SolidColorBrush x:Key="PanelBorderBrush" Color="#14000000" />
       <BoxShadows x:Key="PanelShadow">0 2 6 0 #0D121212, 0 12 32 0 #12121212</BoxShadows>

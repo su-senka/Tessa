@@ -237,6 +237,7 @@ public sealed class RenderingTests : IDisposable
                 Assert.Equal(run.Grains.Min(g => g.Grain), run.Grains[0].Grain);
 
                 run.SelectedTab = RunTab.Section;
+                run.Section.Mode = SectionMode.Section;
                 run.Section.Axis = SectionAxis.Oblique;
                 run.Section.Coloring = SectionColoring.FractionError;
                 run.Section.SelectedCid = run.Section.Shapes[0].Cid;

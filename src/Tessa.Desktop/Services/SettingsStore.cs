@@ -29,6 +29,9 @@ public sealed record AppSettings
 
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;
+
+    // The colour map for scalars (sections, 3D, charts): viridis or cividis.
+    public Rendering.ScalarColormap ScalarColormap { get; init; } = Rendering.ScalarColormap.Viridis;
 }
 
 // Settings live in ~/Library/Application Support/Tessa/settings.json (the platform's

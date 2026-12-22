@@ -66,7 +66,8 @@ public sealed class SectionCanvas : Control
         var t = Transform();
         bool dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
         var edge = new Pen(new SolidColorBrush(dark ? Color.FromArgb(70, 0, 0, 0) : Color.FromArgb(60, 0, 0, 0)), 0.6);
-        var background = ThemeColor("ContentBrush", Colors.White);
+        // Faded grains blend towards the viewport behind them.
+        var background = ThemeColor("ViewportBrush", ThemeColor("ContentBrush", Colors.White));
 
         foreach (var shape in Shapes)
         {

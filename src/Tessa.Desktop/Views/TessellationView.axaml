@@ -14,6 +14,6 @@
         </Border>
       </WrapPanel>
     </Grid>
-    <views:SectionView Grid.Row="1" Margin="24,0,24,24" DataContext="{Binding Section}" />
+    <views:SectionView Grid.Row="1" Margin="24,0,24,24" DataContext="{Binding Section}" InspectorInline="False" />
   </Grid>
 </UserControl>
