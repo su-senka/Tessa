@@ -6,7 +6,7 @@ using ScottPlot;
 using ScottPlot.Avalonia;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.ViewModels;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Views;
 

@@ -1,6 +1,6 @@
 using Avalonia.Markup.Xaml;
 
-namespace Tessa.Desktop.Localization;
+namespace Tessa.Design.Localization;
 
 // {l:T 'English text'} in XAML: the text in the app's language (see L). Context names the
 // meaning of a word that has two: {l:T 'Run', Context=verb}.

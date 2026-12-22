@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tessa.Analysis;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 using Tessa.Desktop.Services;
 
 namespace Tessa.Desktop.ViewModels;
@@ -48,7 +48,7 @@ public sealed partial class CompareViewModel : ObservableObject, IPage
     public bool HasSettingRows => Settings.Count > 0;
     public bool HasFewRuns => _runs.Count < 2;
 
-    // The runs to choose from (the sidebar's); keeps the chosen runs when they are still there.
+    // The runs to choose from (History's); keeps the chosen runs when they are still there.
     public void SetRuns(IReadOnlyList<RunSummary> runs, RunSummary? preferLeft = null)
     {
         var (left, right) = (preferLeft ?? Left, Right);
@@ -61,6 +61,15 @@ public sealed partial class CompareViewModel : ObservableObject, IPage
         LeftIndex = l;
         RightIndex = r;
         OnPropertyChanged(nameof(HasFewRuns));
+    }
+
+    // Two runs chosen elsewhere (History's selection), left and right.
+    public void Show(RunSummary left, RunSummary right)
+    {
+        int Find(RunSummary r) => _runs.ToList().FindIndex(x => x.WorkspaceDir == r.WorkspaceDir);
+        if (Find(left) < 0 || Find(right) < 0) SetRuns([left, right, .. _runs.Where(r => r.WorkspaceDir != left.WorkspaceDir && r.WorkspaceDir != right.WorkspaceDir)]);
+        LeftIndex = Find(left);
+        RightIndex = Find(right);
     }
 
     partial void OnLeftIndexChanged(int value) => Left = value >= 0 && value < _runs.Count ? _runs[value] : null;

@@ -24,12 +24,12 @@
                       <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Beside}">
                         <TextBlock Classes="callout secondary" Text="{Binding Label}" Margin="0,0,12,0"
                                    MaxWidth="130" TextWrapping="Wrap" VerticalAlignment="Top" />
-                        <SelectableTextBlock Grid.Column="1" Classes="callout" Text="{Binding Value}"
+                        <SelectableTextBlock Grid.Column="1" Classes="callout num" Text="{Binding Value}"
                                              TextWrapping="Wrap" TextAlignment="Right" />
                       </Grid>
                       <StackPanel Spacing="1" IsVisible="{Binding Stacked}">
                         <TextBlock Classes="callout secondary" Text="{Binding Label}" TextWrapping="Wrap" />
-                        <SelectableTextBlock Classes="callout" Text="{Binding Value}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Classes="callout num" Text="{Binding Value}" TextWrapping="Wrap" />
                       </StackPanel>
                     </Panel>
                   </Border>

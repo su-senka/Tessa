@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -14,17 +15,18 @@ namespace Tessa.Desktop.Tests;
 
 // Renders every page in both appearances (catches binding and layout errors). Set
 // TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review; TESSA_SCREENSHOT_LANGUAGE=cs
-// renders them in Czech, TESSA_SCREENSHOT_ACCENT=blue with the blue accent.
+// renders them in Czech.
+[Collection("Headless")]
 public sealed class RenderingTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("tessa-render-").FullName;
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    // Settings ▸ Accent colour: Blue replaces the ink accent (app tokens and Fluent's controls)
-    // in both appearances, and Ink brings it back.
+    // Tessa's accent (its dictionary in the accent contract) reaches the app's tokens and
+    // Fluent's own controls in both appearances.
     [Fact]
-    public async Task TheBlueAccentReplacesInkAndGoesBack()
+    public async Task TheAccentReachesTokensAndFluent()
     {
         await Headless.Run(() =>
         {
@@ -32,21 +34,57 @@ public sealed class RenderingTests : IDisposable
             string Accent(ThemeVariant variant) =>
                 app.TryGetResource("AccentBrush", variant, out var brush) ? ((Avalonia.Media.ISolidColorBrush)brush!).Color.ToString() : "";
             var fluent = app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().Single();
+            Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Light));
+            Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Dark));
+            Assert.Equal(Avalonia.Media.Color.Parse("#2F5BEA"), fluent.Palettes[ThemeVariant.Dark].Accent);
+            Assert.All(Tessa.Design.Theme.DesignTheme.AccentKeys, key => Assert.True(app.TryGetResource(key, ThemeVariant.Light, out _)));
+        });
+    }
+
+    // Live numbers (.num) take Inter's tabular figures: "111" is as wide as "000".
+    [Fact]
+    public async Task LiveNumbersUseTabularFigures()
+    {
+        await Headless.Run(() =>
+        {
+            double Width(string text, bool num)
+            {
+                var block = new TextBlock { Text = text, FontSize = 13 };
+                if (num) block.Classes.Add("num");
+                var window = new Window { Content = block };
+                window.Show();
+                block.Measure(Size.Infinity);
+                window.Close();
+                return block.DesiredSize.Width;
+            }
+            Assert.Equal(Width("000", num: true), Width("111", num: true), 3);
+            Assert.NotEqual(Width("000", num: false), Width("111", num: false), 3);
+        });
+    }
+
+    // Settings ▸ Appearance: Dark (the default), Light or the system's, applied at once.
+    [Fact]
+    public async Task AppearanceIsDarkByDefaultAndAppliesAtOnce()
+    {
+        Assert.Equal(Tessa.Design.Theme.AppAppearance.Dark, new AppSettings().Appearance);
+        await Headless.Run(() =>
+        {
+            var app = Application.Current!;
+            var before = app.RequestedThemeVariant;
+            var settings = new SettingsStore(Path.Combine(_dir, "appearance.json"));
+            using var main = new MainWindowViewModel(settings);
+            var vm = new SettingsViewModel(settings, main);
             try
             {
-                AccentColors.Apply(app, AppAccent.Blue);
-                Assert.Equal("#ff002fa7", Accent(ThemeVariant.Light));
-                Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Dark));
-                Assert.Equal(Avalonia.Media.Color.Parse("#002FA7"), fluent.Palettes[ThemeVariant.Light].Accent);
-                AccentColors.Apply(app, AppAccent.Blue); // twice: still one override
-                AccentColors.Apply(app, AppAccent.Ink);
-                Assert.Equal("#ff1c1c1c", Accent(ThemeVariant.Light));
-                Assert.Equal("#fff8f8f8", Accent(ThemeVariant.Dark));
-                Assert.Equal(Avalonia.Media.Color.Parse("#1C1C1C"), fluent.Palettes[ThemeVariant.Light].Accent);
+                vm.Appearance = Tessa.Design.Theme.AppAppearance.Light;
+                Assert.Equal(ThemeVariant.Light, app.RequestedThemeVariant);
+                vm.Appearance = Tessa.Design.Theme.AppAppearance.System;
+                Assert.Equal(ThemeVariant.Default, app.RequestedThemeVariant);
+                Assert.Equal(Tessa.Design.Theme.AppAppearance.System, new SettingsStore(Path.Combine(_dir, "appearance.json")).Current.Appearance);
             }
             finally
             {
-                AccentColors.Apply(app, AppAccent.Ink);
+                app.RequestedThemeVariant = before;
             }
         });
     }
@@ -122,13 +160,14 @@ public sealed class RenderingTests : IDisposable
 
         var screenshots = Environment.GetEnvironmentVariable("TESSA_SCREENSHOTS");
         if (Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_LANGUAGE") is { Length: > 0 } language)
-            Tessa.Desktop.Localization.L.Use(language);
+        {
+            Tessa.Desktop.Localization.Translations.Install();
+            Tessa.Design.Localization.L.Use(language);
+        }
         int frames = 0;
 
         await Headless.Run(() =>
         {
-            if (Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_ACCENT") == "blue")
-                AccentColors.Apply(Application.Current!, AppAccent.Blue);
             var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
             settings.AddResultFolder(_dir);
             settings.AddStudy(studyFile);
@@ -159,18 +198,37 @@ public sealed class RenderingTests : IDisposable
                 vm.SelectedItem = vm.NewRunItem;
                 Capture("new-run");
 
-                vm.SelectedItem = vm.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "medium-42");
+                vm.SelectedItem = vm.HistoryItem;
+                Capture("history");
+
+                vm.OpenRun(vm.History.AllRuns.Single(r => r.Name == "medium-42").Run);
                 var run = Assert.IsType<RunDetailViewModel>(vm.CurrentPage);
                 foreach (var tab in Enum.GetValues<RunTab>())
                 {
                     run.SelectedTab = tab;
                     Capture($"run-{tab.ToString().ToLowerInvariant()}");
                 }
+                foreach (var tab in Enum.GetValues<DetailsTab>())
+                {
+                    run.ShowDetails(tab);
+                    Capture($"run-{tab.ToString().ToLowerInvariant()}");
+                }
+                // The popover's file buttons reach the run's commands.
+                var details = window.GetVisualDescendants().OfType<Popup>().Single(p => p.IsOpen).Child!;
+                run.DetailsTab = DetailsTab.Files;
+                Dispatcher.UIThread.RunJobs();
+                var fileButtons = details.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.CommandParameter is OutputFile).ToList();
+                Assert.NotEmpty(fileButtons);
+                Assert.All(fileButtons, b => Assert.NotNull(b.Command));
+                run.DetailsOpen = false;
+                vm.Mode = RunMode.Run;
+                Capture("run-mode");
+                vm.Mode = RunMode.Analyze;
                 // Sorting by clicking the real column headers (their bindings reach the view model).
                 run.SelectedTab = RunTab.Grains;
                 Dispatcher.UIThread.RunJobs();
                 Button Header(string title) => window.GetVisualDescendants().OfType<Button>()
-                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == Tessa.Desktop.Localization.L.T(title));
+                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == Tessa.Design.Localization.L.T(title));
                 Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
                 Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
                 Assert.Equal(run.Grains.Max(g => g.Propensity), run.Grains[0].Propensity);
@@ -180,6 +238,7 @@ public sealed class RenderingTests : IDisposable
                 Assert.Equal(run.Grains.Min(g => g.Grain), run.Grains[0].Grain);
 
                 run.SelectedTab = RunTab.Section;
+                run.Section.Mode = SectionMode.Section;
                 run.Section.Axis = SectionAxis.Oblique;
                 run.Section.Coloring = SectionColoring.FractionError;
                 run.Section.SelectedCid = run.Section.Shapes[0].Cid;
@@ -259,8 +318,10 @@ public sealed class RenderingTests : IDisposable
                 Assert.IsType<TessellationViewModel>(vm.CurrentPage);
                 Capture("tessellation-2d");
 
-                // Compare Runs: the two runs, their differences, both sections and both 3D views.
-                vm.SelectedItem = vm.CompareItem;
+                // Compare Runs: the two runs (as History sends them), their differences, both
+                // sections and both 3D views.
+                vm.CompareRuns(vm.History.AllRuns.Single(r => r.Name == "medium-42").Run, vm.History.AllRuns.Single(r => r.Name == "medium-43").Run);
+                Assert.Same(vm.CompareItem, vm.SelectedItem);
                 var compare = Assert.IsType<CompareViewModel>(vm.CurrentPage);
                 Assert.True(compare.HasBoth);
                 Assert.Contains(compare.Settings, r => r.Label == "model.neighbour_coupling");
@@ -322,7 +383,7 @@ public sealed class RenderingTests : IDisposable
             }
         });
 
-        Assert.Equal(2 * (25 + (gmshPath is null ? 0 : 2)) + 1, frames);
+        Assert.Equal(2 * (27 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
     // On a 2× (Retina) display the 3D image must cover the same area as at 1× (dragging):

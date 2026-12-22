@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Tessa.Config;
 using Tessa.Infra;
 using Tessa.Texture;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 

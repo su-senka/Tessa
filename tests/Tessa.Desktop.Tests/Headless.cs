@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Tessa.Design;
 using Tessa.Desktop;
 
 namespace Tessa.Desktop.Tests;
@@ -19,7 +20,7 @@ public static class Headless
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UseSkia()
-            .WithTessaFonts()
+            .WithDesignFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
     public static Task Run(Action action) => Session.Value.Dispatch(action, CancellationToken.None);

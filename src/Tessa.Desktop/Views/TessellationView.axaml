@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
              xmlns:views="using:Tessa.Desktop.Views"
-             xmlns:l="using:Tessa.Desktop.Localization"
+             xmlns:l="using:Tessa.Design.Localization"
              x:Class="Tessa.Desktop.Views.TessellationView"
              x:DataType="vm:TessellationViewModel">
   <!-- A Neper .tess file: the section and 3D views of a run, on the file alone. -->
@@ -14,6 +14,6 @@
         </Border>
       </WrapPanel>
     </Grid>
-    <views:SectionView Grid.Row="1" Margin="24,0,24,24" DataContext="{Binding Section}" />
+    <views:SectionView Grid.Row="1" Margin="24,0,24,24" DataContext="{Binding Section}" InspectorInline="False" />
   </Grid>
 </UserControl>

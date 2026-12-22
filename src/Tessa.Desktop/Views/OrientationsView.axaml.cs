@@ -5,7 +5,7 @@ using ScottPlot;
 using Tessa.Analysis;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.ViewModels;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Views;
 

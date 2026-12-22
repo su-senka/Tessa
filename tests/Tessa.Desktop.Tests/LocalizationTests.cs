@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Tessa.Design.Localization;
 using Tessa.Desktop.Localization;
 using Tessa.Studies;
 
@@ -42,21 +43,21 @@ public partial class LocalizationTests
     {
         var keys = InterfaceStrings();
         Assert.True(keys.Count > 500, $"only {keys.Count} strings found; did the extraction break?");
-        Assert.Empty(keys.Where(k => !L.Czech.ContainsKey(k)).Order());
+        Assert.Empty(keys.Where(k => !Translations.Czech.ContainsKey(k)).Order());
     }
 
     [Fact]
     public void TheCzechTranslationHasNoUnusedEntries()
     {
         var keys = InterfaceStrings();
-        Assert.Empty(L.Czech.Keys.Where(k => !keys.Contains(k)).Order());
+        Assert.Empty(Translations.Czech.Keys.Where(k => !keys.Contains(k)).Order());
     }
 
     [Fact]
     public void TranslationsKeepThePlaceholders()
     {
         static string Placeholders(string s) => string.Join(" ", Placeholder().Matches(s).Select(m => m.Value).Order());
-        foreach (var (english, czech) in L.Czech)
+        foreach (var (english, czech) in Translations.Czech)
         {
             var expected = Placeholders(english.Split('|')[^1]);
             foreach (var form in czech.Split('|'))
@@ -89,6 +90,30 @@ public partial class LocalizationTests
         // Tests never switch the language, so the app's text is the English key.
         Assert.Equal("Twinned grains", L.T("Twinned grains"));
         Assert.Equal("3 cells", L.P(3, "{0} cell|{0} cells"));
+    }
+
+    // A package's TESSA_LANG decides what System means; an explicit choice still wins, and
+    // anything but cs or en is ignored.
+    [Fact]
+    public void ThePackageLanguageVariableOverridesTheSystemOnly()
+    {
+        var saved = Environment.GetEnvironmentVariable(Translations.LanguageVariable);
+        try
+        {
+            Translations.Install();
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, "cs");
+            Assert.Equal("cs", L.Resolve(AppLanguage.System));
+            Assert.Equal("en", L.Resolve(AppLanguage.English));
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, "en");
+            Assert.Equal("en", L.Resolve(AppLanguage.System));
+            Assert.Equal("cs", L.Resolve(AppLanguage.Czech));
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, "de");
+            Assert.Equal(L.SystemLanguage(), L.Resolve(AppLanguage.System));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Translations.LanguageVariable, saved);
+        }
     }
 
     // The literal of L.T("…"), L.F("…", …) or L.P(count, "…", …).

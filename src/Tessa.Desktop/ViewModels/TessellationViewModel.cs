@@ -1,6 +1,6 @@
 using System.Globalization;
 using Tessa.Geometry;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 

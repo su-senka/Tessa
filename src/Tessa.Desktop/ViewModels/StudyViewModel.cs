@@ -8,7 +8,7 @@ using Tessa.Analysis;
 using Tessa.Config;
 using Tessa.Desktop.Services;
 using Tessa.Studies;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 

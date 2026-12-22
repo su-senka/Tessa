@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ScottPlot;
 using Tessa.Studies;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Charts;
 

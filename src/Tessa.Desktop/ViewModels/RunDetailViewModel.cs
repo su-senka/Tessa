@@ -6,11 +6,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tessa.Analysis;
 using Tessa.Desktop.Services;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
-public enum RunTab { Overview, Grains, Section, Charts, Files, Log }
+// The views of Analyze; Files and Log are in the Details popover.
+public enum RunTab { Overview, Grains, Section, Charts }
+
+public enum DetailsTab { Files, Log }
 
 public sealed record StatTile(string Label, string Value, string? Caption = null);
 
@@ -180,6 +183,15 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         : "";
 
     [ObservableProperty] private RunTab _selectedTab = RunTab.Overview;
+    [ObservableProperty] private DetailsTab _detailsTab = DetailsTab.Files;
+    [ObservableProperty] private bool _detailsOpen;
+
+    // View ▸ Files / Log (⌘5, ⌘6): the Details popover at that tab.
+    public void ShowDetails(DetailsTab tab)
+    {
+        DetailsTab = tab;
+        DetailsOpen = true;
+    }
     [ObservableProperty] private bool _twinnedOnly;
     [ObservableProperty] private string _grainSearch = "";
     [ObservableProperty] private GrainRow? _selectedGrain;

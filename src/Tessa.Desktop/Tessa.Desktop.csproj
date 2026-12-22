@@ -14,7 +14,6 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="ScottPlot.Avalonia" />
@@ -25,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Tessa.Design\Tessa.Design.csproj" />
     <ProjectReference Include="..\Tessa.Config\Tessa.Config.csproj" />
     <ProjectReference Include="..\Tessa.Infra\Tessa.Infra.csproj" />
     <ProjectReference Include="..\Tessa.Runner\Tessa.Runner.csproj" />

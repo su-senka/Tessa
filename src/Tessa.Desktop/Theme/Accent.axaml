@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Tessa's accent (the contract is in Tessa.Design/Theme/DesignTheme.cs): Klein blue lifted for
+    screens, the same fill in both appearances; the navy gradient stays in the logo only.
+    Contrast (WCAG): white on #2F5BEA 5.5:1; #6F93FF on the dark panel 5.6:1, on the viewport
+    6.3:1; #2549C9 on the light window 6.5:1.
+    The selected grain stays ink with a halo: blue would vanish on blue orientation colours.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="AccentColor">#2F5BEA</Color>
+      <SolidColorBrush x:Key="AccentBrush" Color="#2F5BEA" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#2549C9" />
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="#1F2F5BEA" />
+      <!-- Lines and handles drawn over the viewport (the section plane in 3D). -->
+      <SolidColorBrush x:Key="AccentHighlightBrush" Color="#2F5BEA" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="AccentColor">#2F5BEA</Color>
+      <SolidColorBrush x:Key="AccentBrush" Color="#2F5BEA" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#6F93FF" />
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="#242F5BEA" />
+      <SolidColorBrush x:Key="AccentHighlightBrush" Color="#6F93FF" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+</ResourceDictionary>

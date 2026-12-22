@@ -1,7 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:conv="using:Tessa.Desktop.Converters"
-             xmlns:l="using:Tessa.Desktop.Localization"
+             xmlns:conv="using:Tessa.Design.Converters"
+             xmlns:l="using:Tessa.Design.Localization"
              x:Class="Tessa.Desktop.App"
              Name="Tessa"
              RequestedThemeVariant="Default">
@@ -15,25 +15,29 @@
     </NativeMenu>
   </NativeMenu.Menu>
 
+  <!-- The shared look (Tessa.Design) with Tessa's accent; see DesignTheme for the contract. -->
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://Tessa/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://Tessa.Design/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://Tessa.Design/Theme/Icons.axaml" />
+        <ResourceInclude Source="avares://Tessa/Theme/Accent.axaml" />
       </ResourceDictionary.MergedDictionaries>
       <conv:IconConverter x:Key="Icon" />
       <conv:EnumEqualsConverter x:Key="EnumEquals" />
+      <conv:UpperConverter x:Key="Upper" />
     </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
-    <!-- Fluent's own controls (checks, sliders, switches, selection) take ink, not blue. -->
+    <!-- Fluent's own controls (checks, sliders, switches) take the accent (DesignTheme.Install). -->
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#1C1C1C" />
-        <ColorPaletteResources x:Key="Dark" Accent="#F8F8F8" />
+        <ColorPaletteResources x:Key="Light" />
+        <ColorPaletteResources x:Key="Dark" />
       </FluentTheme.Palettes>
     </FluentTheme>
-    <StyleInclude Source="avares://Tessa/Theme/Styles.axaml" />
+    <StyleInclude Source="avares://Tessa.Design/Theme/Styles.axaml" />
   </Application.Styles>
 
 </Application>

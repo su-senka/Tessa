@@ -6,7 +6,10 @@
 #   tessa-<version>-<rid>.tar.gz       the command-line tool (tessa + libtessa_voro.dylib)
 #
 # Usage: packaging/macos/package.sh [--sign <identity>] [--notarize <keychain profile>]
-#                                   [--bundle-id <id>] [--no-dmg]
+#                                   [--bundle-id <id>] [--default-language cs|en] [--no-dmg]
+#
+# --default-language sets the language the app uses when Settings says "System" (it
+# writes TESSA_LANG into Info.plist's LSEnvironment); without it the app follows macOS.
 #
 # Without --sign the app is signed ad hoc: it runs on this Mac, and elsewhere after
 # right-click → Open. With a "Developer ID Application" identity it is signed with the
@@ -22,17 +25,23 @@ identity=""
 notary_profile=""
 bundle_id="org.tessa.desktop"
 make_dmg=1
+default_language=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --sign) identity="$2"; shift 2 ;;
     --notarize) notary_profile="$2"; shift 2 ;;
     --bundle-id) bundle_id="$2"; shift 2 ;;
+    --default-language) default_language="$2"; shift 2 ;;
     --no-dmg) make_dmg=0; shift ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
+if [[ -n "$default_language" && "$default_language" != "cs" && "$default_language" != "en" ]]; then
+  echo "--default-language takes cs or en." >&2
+  exit 2
+fi
 if [[ -n "$notary_profile" && -z "$identity" ]]; then
   echo "--notarize needs --sign with a Developer ID identity." >&2
   exit 2
@@ -68,6 +77,10 @@ cp -R "$out/desktop/." "$app/Contents/MacOS/"
 rm -f "$app/Contents/MacOS/"*.pdb
 sed -e "s/@VERSION@/$version/g" -e "s/@BUILD@/$build/g" -e "s/@COMMIT@/$commit/g" \
     -e "s/@BUNDLE_ID@/$bundle_id/g" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+if [[ -n "$default_language" ]]; then
+  # Before signing: the signature covers Info.plist.
+  plutil -insert LSEnvironment -json "{\"TESSA_LANG\":\"$default_language\"}" "$app/Contents/Info.plist"
+fi
 plutil -lint "$app/Contents/Info.plist" > /dev/null
 [[ -f "$here/Tessa.icns" ]] || "$here/make-icon.sh"
 cp "$here/Tessa.icns" "$app/Contents/Resources/Tessa.icns"

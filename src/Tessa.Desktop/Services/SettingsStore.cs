@@ -22,13 +22,16 @@ public sealed record AppSettings
     public string? NeperPath { get; init; }
 
     // The interface language (a change takes effect after a restart).
-    public Localization.AppLanguage Language { get; init; } = Localization.AppLanguage.System;
+    public Tessa.Design.Localization.AppLanguage Language { get; init; } = Tessa.Design.Localization.AppLanguage.System;
 
-    // Settings ▸ General ▸ Accent colour.
-    public AppAccent Accent { get; init; } = AppAccent.Ink;
+    // Settings ▸ General ▸ Appearance.
+    public Tessa.Design.Theme.AppAppearance Appearance { get; init; } = Tessa.Design.Theme.AppAppearance.Dark;
 
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;
+
+    // The colour map for scalars (sections, 3D, charts): viridis or cividis.
+    public Rendering.ScalarColormap ScalarColormap { get; init; } = Rendering.ScalarColormap.Viridis;
 }
 
 // Settings live in ~/Library/Application Support/Tessa/settings.json (the platform's

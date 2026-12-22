@@ -6,7 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Views;
 
@@ -16,10 +16,11 @@ public partial class MainWindow : Window, IDialogs
     public static readonly IValueConverter ToolbarInset =
         new FuncValueConverter<bool, Thickness>(sidebar => new Thickness(sidebar || !PlatformUi.IsMac ? 0 : 84, 0, 0, 0));
 
-    // The current page when it puts items in the toolbar (RunToolbar), otherwise nothing. (A
-    // catch-all DataTemplate would also be inherited by the controls inside the toolbar items.)
+    // The current page when it puts items in the toolbar (a study's tabs, History's search),
+    // otherwise nothing. (A catch-all DataTemplate would also be inherited by the controls
+    // inside the toolbar items.)
     public static readonly IValueConverter ToolbarItems =
-        new FuncValueConverter<object?, object?>(page => page is ViewModels.RunDetailViewModel or ViewModels.StudyViewModel ? page : null);
+        new FuncValueConverter<object?, object?>(page => page is StudyViewModel or HistoryViewModel ? page : null);
 
     public MainWindow()
     {
@@ -32,7 +33,7 @@ public partial class MainWindow : Window, IDialogs
         {
             // A normal title bar, the menu in the window, Ctrl shortcuts.
             ExtendClientAreaToDecorationsHint = false;
-            SidebarList.Margin = new Thickness(8);
+            SidebarContent.Margin = new Thickness(10, 12, 10, 12);
             MenuBar.IsVisible = true;
             if (NativeMenu.GetMenu(this) is { } menu) PlatformUi.Adapt(menu);
             PlatformUi.Adapt(this);
@@ -143,35 +144,6 @@ public partial class MainWindow : Window, IDialogs
     public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel) =>
         await new ConfirmWindow(title, message, confirmLabel).ShowDialog<bool>(this);
 
-    // ── Sidebar rows: right-click menu and × ────────────────────────────────
-
-    private static SidebarItem? RowItem(object? sender) => (sender as Control)?.DataContext as SidebarItem;
-
-    // New Run and the tools have nothing to remove: no menu.
-    private void OnSidebarMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
-    {
-        if (RowItem(sender) is not { CanRemove: true }) e.Cancel = true;
-        else if (sender is ContextMenu menu) // "Show in Explorer" etc. off the Mac
-            foreach (var item in menu.Items.OfType<MenuItem>())
-                if (item.Header is string header) item.Header = PlatformUi.Text(header);
-    }
-
-    private void OnRemoveFromSidebar(object? sender, RoutedEventArgs e)
-    {
-        if (RowItem(sender) is { } item && DataContext is MainWindowViewModel vm) vm.RemoveFromSidebar(item);
-        e.Handled = true; // the × must not also select the row
-    }
-
-    private async void OnMoveToTrash(object? sender, RoutedEventArgs e)
-    {
-        if (RowItem(sender) is { Run: { } run } && DataContext is MainWindowViewModel vm) await vm.MoveRunToTrashAsync(run);
-    }
-
-    private void OnRevealSidebarItem(object? sender, RoutedEventArgs e)
-    {
-        if (RowItem(sender) is { Tooltip: { } path }) Shell.Reveal(path);
-    }
-
     // ── Menu handlers ───────────────────────────────────────────────────────
 
     private void OnCloseWindow(object? sender, EventArgs e) => Close();
@@ -181,6 +153,16 @@ public partial class MainWindow : Window, IDialogs
     private void OnFullScreen(object? sender, EventArgs e) =>
         WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
 
+    // View ▸ Setup, Run, Analyze (⌃⌘1–⌃⌘3) on a run's pages.
+    private void OnMode(object? sender, EventArgs e)
+    {
+        if (sender is NativeMenuItem { CommandParameter: string mode } && DataContext is MainWindowViewModel { ShowModes: true } vm &&
+            Enum.TryParse<RunMode>(mode, out var value) && (value != RunMode.Analyze || vm.CanAnalyze))
+            vm.Mode = value;
+    }
+
+    private static readonly string[] StudyTabs = ["Overview", "Grains", "Section"];
+
     private void OnTab(object? sender, EventArgs e)
     {
         if (sender is not NativeMenuItem { CommandParameter: string tab }) return;
@@ -189,9 +171,13 @@ public partial class MainWindow : Window, IDialogs
             case MainWindowViewModel { CurrentPage: RunDetailViewModel run } when Enum.TryParse<RunTab>(tab, out var value):
                 run.SelectedTab = value;
                 break;
+            // ⌘5, ⌘6: the Details popover.
+            case MainWindowViewModel { CurrentPage: RunDetailViewModel run } when Enum.TryParse<DetailsTab>(tab, out var details):
+                run.ShowDetails(details);
+                break;
             // ⌘1–⌘3 on a study: Definition, Runs, Results.
             case MainWindowViewModel { CurrentPage: StudyViewModel study }:
-                var index = Array.IndexOf(Enum.GetNames<RunTab>(), tab);
+                var index = Array.IndexOf(StudyTabs, tab);
                 if (index is >= 0 and < 3) study.SelectedTab = (StudyTab)index;
                 break;
         }

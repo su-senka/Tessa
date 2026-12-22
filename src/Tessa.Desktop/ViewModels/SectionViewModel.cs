@@ -1,3 +1,4 @@
+using Tessa.Design.Rendering;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
@@ -10,7 +11,7 @@ using Tessa.Desktop.Rendering;
 using Tessa.Geometry;
 using Tessa.Meshing;
 using Vector3 = System.Numerics.Vector3;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 
@@ -25,8 +26,18 @@ public enum IpfReference { SectionNormal, X, Y, Z }
 
 public enum SectionLegend { None, Ipf, Phase, Sequential, Diverging, Quality }
 
-// The Section tab shows the planar section or the 3D block.
+// Which of the two pictures is large: the 3D block (the default) or the planar section; the
+// other is a thumbnail in the corner (a 2D tessellation has only the section).
 public enum SectionMode { Section, ThreeD }
+
+// A tick under a legend's colour bar: its position along the bar (0–1) and its label.
+public sealed record LegendTick(double Offset, string Label);
+
+// A colour with its label in a legend (phases, "not twinned").
+public sealed record LegendSwatch(Color Color, string Label)
+{
+    public IBrush Brush { get; } = new SolidColorBrush(Color);
+}
 
 // One polygon of the section in plane coordinates (U right, V up).
 public sealed record SectionShape(Point[] Points, Color Fill, int Cid, int SubCell, int Layer, bool IsLamella, bool Dimmed);
@@ -148,7 +159,7 @@ public sealed partial class SectionViewModel : ObservableObject
     [ObservableProperty] private int? _selectedCid;
     [ObservableProperty] private SectionShape? _hovered;
 
-    [ObservableProperty] private SectionMode _mode = SectionMode.Section;
+    [ObservableProperty] private SectionMode _mode = SectionMode.ThreeD;
     [ObservableProperty] private bool _cutAtPlane = true;
     [ObservableProperty] private double _explode;
     [ObservableProperty] private bool _showMesh;
@@ -169,13 +180,61 @@ public sealed partial class SectionViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<SceneMarker> _sceneMarkers = [];
     [ObservableProperty] private string _meshStats = "";
 
-    // Mesh options (quality colouring, worst elements) apply to the mesh in 3D.
-    public bool ShowsMeshOptions => Is3D && ShowMesh && _mesh is not null;
+    // Mesh options (quality colouring, worst elements) apply to the mesh in the 3D view.
+    public bool ShowsMeshOptions => Is3DGeometry && ShowMesh && _mesh is not null;
     public string WorstText => L.F("Only elements below {0:0}° (whole cube)", WorstThreshold);
 
-    public bool Is3D => Mode == SectionMode.ThreeD;
+    // The 3D block is the large picture (Mode), when there is one.
+    public bool Is3D => Mode == SectionMode.ThreeD && Is3DGeometry;
     public bool ShowsSection => HasGeometry && !Is3D;
     public bool Shows3D => HasGeometry && Is3D;
+
+    // The 3D view is there (large or as the thumbnail) for 3D geometry.
+    public bool HasBlock => HasGeometry && Is3DGeometry;
+
+    // The thumbnail in the corner: the section under the block, or the block (with the plane
+    // in it, a locator) under the section.
+    public bool ShowsInset => HasBlock;
+
+    public string SwapText => Is3D ? L.T("Show the section large") : L.T("Show the 3D block large");
+
+    // Clicking the thumbnail swaps the two pictures.
+    [RelayCommand]
+    private void SwapViews() => Mode = Mode == SectionMode.ThreeD ? SectionMode.Section : SectionMode.ThreeD;
+
+    // The plane for the 3D view to draw: its normal, offset and range.
+    [ObservableProperty] private ScenePlane? _viewPlane;
+
+    // The 3D view moved the plane (dragged, nudged with the keys or set by a screen reader):
+    // one update for the whole change. A tilt makes the plane oblique.
+    [RelayCommand]
+    private void MovePlane(PlaneEdit edit)
+    {
+        _batching = true;
+        try
+        {
+            if (edit.Azimuth is { } azimuth && edit.Elevation is { } elevation)
+            {
+                Axis = SectionAxis.Oblique;
+                Azimuth = Math.Clamp(azimuth, 0, 360);
+                Elevation = Math.Clamp(elevation, -90, 90);
+            }
+            double position = edit.Position;
+            if (edit.Through is { } through)
+            {
+                var (normal, min, max) = PlaneRange();
+                if (max > min) position = (Vec3.Dot(normal, new Vec3(through.X, through.Y, through.Z)) - min) / (max - min);
+            }
+            Position = Math.Clamp(position, 0, 1);
+        }
+        finally
+        {
+            _batching = false;
+        }
+        Update();
+    }
+
+    private bool _batching;
     public string MeshCaption => IsLoadingMesh ? L.T("Loading the mesh…")
         : HasMesh ? L.T("The elements of 2scale.inp with a centroid on the near side, with their edges.")
         : L.T("No mesh yet: run tessa mesh on this run.");
@@ -195,13 +254,63 @@ public sealed partial class SectionViewModel : ObservableObject
         _ => SectionLegend.None,
     };
 
-    public string LegendMinText => Coloring == SectionColoring.FractionError
-        ? Invariant($"−{100 * _maxFractionError:0.#}%")
-        : Invariant($"{_minPropensity:0.000}");
+    // The legend, generated from the colour maps the picture is coloured with: the bar's
+    // stops, the ticks under it and the swatches beside it.
+    public IReadOnlyList<ColorStop> LegendStops => Legend switch
+    {
+        SectionLegend.Sequential => Colormaps.ScalarStops,
+        SectionLegend.Diverging => Colormaps.Diverging,
+        SectionLegend.Quality => Colormaps.Quality,
+        _ => [],
+    };
 
-    public string LegendMaxText => Coloring == SectionColoring.FractionError
-        ? Invariant($"+{100 * _maxFractionError:0.#}%")
-        : Invariant($"{_maxPropensity:0.000}");
+    public bool ShowsLegendBar => LegendStops.Count > 0;
+
+    public bool ShowsLegend => HasGeometry && Legend != SectionLegend.None;
+
+    public IReadOnlyList<LegendTick> LegendTicks => Legend switch
+    {
+        SectionLegend.Sequential =>
+        [
+            new(0, Invariant($"{_minPropensity:0.000}")),
+            new(0.5, Invariant($"{(_minPropensity + _maxPropensity) / 2:0.000}")),
+            new(1, Invariant($"{_maxPropensity:0.000}")),
+        ],
+        SectionLegend.Diverging =>
+            [new(0, Invariant($"−{100 * _maxFractionError:0.#}%")), new(0.5, "0"), new(1, Invariant($"+{100 * _maxFractionError:0.#}%"))],
+        SectionLegend.Quality => Colormaps.QualityStops
+            .Select(s => new LegendTick(s.Degrees / Colormaps.QualityMaxDegrees,
+                s.Degrees >= Colormaps.QualityMaxDegrees ? Invariant($"≥ {s.Degrees:0}°") : Invariant($"{s.Degrees:0}°")))
+            .ToArray(),
+        _ => [],
+    };
+
+    public IReadOnlyList<LegendSwatch> LegendSwatches => Legend switch
+    {
+        SectionLegend.Phase => [new(Colormaps.Matrix, L.T("Matrix")), new(Colormaps.Lamella, L.T("Lamella"))],
+        SectionLegend.Diverging => [new(Colormaps.NoValue, L.T("Not twinned"))],
+        _ => [],
+    };
+
+    // The colour map's name beside the title, for the scalar map (a setting).
+    public string LegendScaleName => Legend switch
+    {
+        SectionLegend.Sequential => Colormaps.Name(Colormaps.Scalar),
+        SectionLegend.Diverging => "RdBu",
+        _ => "",
+    };
+
+    public bool ShowsScalarChoice => Legend == SectionLegend.Sequential;
+
+    public ScalarColormap ScalarColormap => Colormaps.Scalar;
+
+    // The scalar colour map changed (the setting): recolour.
+    public void RefreshColormap()
+    {
+        foreach (var name in new[] { nameof(LegendStops), nameof(LegendScaleName), nameof(ScalarColormap) })
+            OnPropertyChanged(name);
+        if (Coloring == SectionColoring.Propensity) Update();
+    }
 
     public string LegendTitle => Coloring switch
     {
@@ -216,6 +325,44 @@ public sealed partial class SectionViewModel : ObservableObject
         },
         _ => "",
     };
+
+    // A few numbers for the corner of the view: the grains (cells) and, for a run, the share
+    // twinned; how many are in the section and, for a run, the lamellae's share of its area.
+    public IReadOnlyList<InfoRow> Stats
+    {
+        get
+        {
+            if (_tess is null) return [];
+            var rows = new List<InfoRow>();
+            if (IsRun)
+            {
+                rows.Add(new InfoRow(L.T("Grains"), _cells.Count.ToString(CultureInfo.InvariantCulture)));
+                if (_cells.Count > 0)
+                    rows.Add(new InfoRow(L.T("Twinned"), Invariant($"{100.0 * _cells.Values.Count(c => c.Lamellae.Count > 0) / _cells.Count:0.0} %")));
+            }
+            else
+                rows.Add(new InfoRow(L.T("Cells"), _tess.CellCount.ToString(CultureInfo.InvariantCulture)));
+            if (Is2D) return rows;
+            rows.Add(new InfoRow(L.T("In the section"), Shapes.Select(sh => sh.Cid).Distinct().Count().ToString(CultureInfo.InvariantCulture)));
+            if (IsRun)
+            {
+                double total = Shapes.Sum(sh => Area(sh.Points)), lamellae = Shapes.Where(sh => sh.IsLamella).Sum(sh => Area(sh.Points));
+                if (total > 0) rows.Add(new InfoRow(L.T("Lamella area"), Invariant($"{100 * lamellae / total:0.0} %")));
+            }
+            return rows;
+        }
+    }
+
+    private static double Area(Point[] polygon)
+    {
+        double sum = 0;
+        for (int i = 0; i < polygon.Length; i++)
+        {
+            var (a, b) = (polygon[i], polygon[(i + 1) % polygon.Length]);
+            sum += a.X * b.Y - b.X * a.Y;
+        }
+        return Math.Abs(sum) / 2;
+    }
 
     public string PlaneText
     {
@@ -233,7 +380,7 @@ public sealed partial class SectionViewModel : ObservableObject
     {
         get
         {
-            if (Is3D && HoveredTag >= 0 && _mesh is { } mesh && HoveredTag < mesh.ElementIds.Length)
+            if (HasBlock && HoveredTag >= 0 && _mesh is { } mesh && HoveredTag < mesh.ElementIds.Length)
             {
                 int cell = mesh.SubCells[HoveredTag];
                 string element = L.F("Element {0} · smallest dihedral {1:0.0}°", mesh.ElementIds[HoveredTag], mesh.MinDihedralDegrees[HoveredTag]);
@@ -241,13 +388,13 @@ public sealed partial class SectionViewModel : ObservableObject
                     ? element + " · " + Describe(_subCells[cell].Cid, _subCells[cell].Layer, _subCells[cell].IsLamella)
                     : element;
             }
+            if (HasBlock && HoveredItem >= 0 && HoveredItem < _subCells.Length)
+                return Describe(_subCells[HoveredItem].Cid, _subCells[HoveredItem].Layer, _subCells[HoveredItem].IsLamella);
+            if (Hovered is { } s)
+                return Describe(s.Cid, s.Layer, s.IsLamella);
             if (Is3D)
-                return HoveredItem >= 0 && HoveredItem < _subCells.Length
-                    ? Describe(_subCells[HoveredItem].Cid, _subCells[HoveredItem].Layer, _subCells[HoveredItem].IsLamella)
-                    : L.T("Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset");
-            return Hovered is { } s
-                ? Describe(s.Cid, s.Layer, s.IsLamella)
-                : IsRun ? L.P(Shapes.Count, "{0} sub-cell in the section|{0} sub-cells in the section")
+                return L.T("Drag to rotate, Shift-drag to pan, scroll to zoom, double-click to reset; drag the plane’s handle to move it, its edge to tilt it");
+            return IsRun ? L.P(Shapes.Count, "{0} sub-cell in the section|{0} sub-cells in the section")
                 : Is2D ? L.P(Shapes.Count, "{0} cell in the tessellation|{0} cells in the tessellation")
                 : L.P(Shapes.Count, "{0} cell in the section|{0} cells in the section");
         }
@@ -333,10 +480,9 @@ public sealed partial class SectionViewModel : ObservableObject
     partial void OnElevationChanged(double value) => Update();
     partial void OnColoringChanged(SectionColoring value)
     {
-        OnPropertyChanged(nameof(Legend));
-        OnPropertyChanged(nameof(LegendTitle));
-        OnPropertyChanged(nameof(LegendMinText));
-        OnPropertyChanged(nameof(LegendMaxText));
+        foreach (var name in new[] { nameof(Legend), nameof(LegendTitle), nameof(LegendStops), nameof(ShowsLegendBar), nameof(LegendTicks),
+                     nameof(LegendSwatches), nameof(LegendScaleName), nameof(ShowsScalarChoice), nameof(ShowsLegend) })
+            OnPropertyChanged(name);
         OnPropertyChanged(nameof(ShowsIpfReference));
         OnPropertyChanged(nameof(HasSymmetryNote));
         Update();
@@ -354,7 +500,7 @@ public sealed partial class SectionViewModel : ObservableObject
         if (WorstOnly) Update();
     }
 
-    // Leaving the mesh (or 3D) ends its options.
+    // Leaving the mesh ends its options.
     private void MeshOptionsChanged()
     {
         OnPropertyChanged(nameof(ShowsMeshOptions));
@@ -363,21 +509,15 @@ public sealed partial class SectionViewModel : ObservableObject
         WorstOnly = false;
     }
 
-    partial void OnModeChanged(SectionMode value)
-    {
-        OnPropertyChanged(nameof(Is3D));
-        OnPropertyChanged(nameof(ShowsSection));
-        OnPropertyChanged(nameof(Shows3D));
-        HoveredItem = -1;
-        HoveredTag = -1;
-        MeshOptionsChanged();
-        Update();
-    }
+    // Swapping the pictures changes only their sizes (both are kept up to date).
+    partial void OnModeChanged(SectionMode value) => ViewsChanged();
 
-    partial void OnHasGeometryChanged(bool value)
+    partial void OnHasGeometryChanged(bool value) => ViewsChanged();
+
+    private void ViewsChanged()
     {
-        OnPropertyChanged(nameof(ShowsSection));
-        OnPropertyChanged(nameof(Shows3D));
+        foreach (var name in new[] { nameof(Is3D), nameof(ShowsSection), nameof(Shows3D), nameof(HasBlock), nameof(ShowsInset), nameof(SwapText), nameof(HoverText), nameof(ShowsLegend) })
+            OnPropertyChanged(name);
     }
 
     partial void OnCutAtPlaneChanged(bool value) => Update();
@@ -399,7 +539,7 @@ public sealed partial class SectionViewModel : ObservableObject
 
     partial void OnSelectedCidChanged(int? value)
     {
-        if (Is3D)
+        if (HasBlock)
         {
             if (SelectedOnly) Update();
             else SceneHighlight = Highlight();
@@ -481,6 +621,7 @@ public sealed partial class SectionViewModel : ObservableObject
             Message = null;
             foreach (var name in new[] { nameof(Is2D), nameof(Is3DGeometry), nameof(IsMultiscale), nameof(SymmetryNote), nameof(HasSymmetryNote), nameof(Tessellation) })
                 OnPropertyChanged(name);
+            ViewsChanged();
             Update();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or IndexOutOfRangeException or ArgumentException)
@@ -536,6 +677,13 @@ public sealed partial class SectionViewModel : ObservableObject
 
     private SectionPlane Plane()
     {
+        var (normal, min, max) = PlaneRange();
+        return new SectionPlane(normal, min + Math.Clamp(Position, 0, 1) * (max - min));
+    }
+
+    // The plane's normal and the offsets over which it meets the cube (the domain).
+    private (Vec3 Normal, double Min, double Max) PlaneRange()
+    {
         var normal = Axis switch
         {
             SectionAxis.X => new Vec3(1, 0, 0),
@@ -546,14 +694,19 @@ public sealed partial class SectionViewModel : ObservableObject
         var (min, max) = IsRun || _tess is not { } t
             ? PlaneSection.CubeRange(normal)
             : (t.Vertices.Min(v => Vec3.Dot(normal, v)), t.Vertices.Max(v => Vec3.Dot(normal, v)));
-        return new SectionPlane(normal, min + Math.Clamp(Position, 0, 1) * (max - min));
+        return (normal, min, max);
     }
 
     private void Update()
     {
+        if (_batching) return;
         OnPropertyChanged(nameof(PlaneText));
         if (_tess is null) return;
         var plane = Plane();
+        var (_, planeMin, planeMax) = PlaneRange();
+        ViewPlane = _tess.Dimension == 3
+            ? new ScenePlane(ToVector(plane.Normal), (float)plane.Offset, (float)planeMin, (float)planeMax)
+            : null;
         var reference = IpfReference switch
         {
             IpfReference.X => new[] { 1.0, 0, 0 },
@@ -578,6 +731,7 @@ public sealed partial class SectionViewModel : ObservableObject
             Shapes = shapes;
             Outline = ConvexHull(shapes.SelectMany(sh => sh.Points));
             OnPropertyChanged(nameof(HoverText));
+            OnPropertyChanged(nameof(Stats));
             return;
         }
         foreach (var polygon in PlaneSection.Cut(_tess, plane))
@@ -592,8 +746,10 @@ public sealed partial class SectionViewModel : ObservableObject
         Shapes = shapes;
         // A tessellation file's domain need not be a cube (but is convex).
         Outline = IsRun ? PlaneSection.Cube(plane).Select(ToPoint).ToArray() : ConvexHull(shapes.SelectMany(sh => sh.Points));
-        if (Is3D) BuildScene(plane, reference);
+        // The block is drawn large or as the thumbnail: always kept up to date.
+        BuildScene(plane, reference);
         OnPropertyChanged(nameof(HoverText));
+        OnPropertyChanged(nameof(Stats));
     }
 
     private bool IsFaded(CellRecord? cell) =>
@@ -602,28 +758,11 @@ public sealed partial class SectionViewModel : ObservableObject
 
     private string MeshPath => Path.Combine(_workspace, "artifacts", "mesh", "2scale.inp");
 
-    // Smallest dihedral angle → colour: dark red at 0°, through orange (5°, 10°) and yellow
-    // (20°) to a pale neutral from 40° on, so the elements that matter stand out.
-    public static readonly (double Degrees, Color Color)[] QualityStops =
-    [
-        (0, Color.Parse("#B2182B")), (5, Color.Parse("#E34A33")), (10, Color.Parse("#FC8D59")),
-        (20, Color.Parse("#FDCC8A")), (40, Color.Parse("#DCE3EA")),
-    ];
+    // Smallest dihedral angle → colour (Colormaps.Quality).
+    public static IReadOnlyList<(double Degrees, Color Color)> QualityStops => Colormaps.QualityStops;
 
-    public static Color QualityColor(double degrees)
-    {
-        if (degrees <= 0) return QualityStops[0].Color;
-        for (int i = 1; i < QualityStops.Length; i++)
-        {
-            var (d1, c1) = QualityStops[i];
-            if (degrees >= d1) continue;
-            var (d0, c0) = QualityStops[i - 1];
-            double f = (degrees - d0) / (d1 - d0);
-            byte Mix(byte a, byte b) => (byte)Math.Round(a + f * (b - a));
-            return Color.FromRgb(Mix(c0.R, c1.R), Mix(c0.G, c1.G), Mix(c0.B, c1.B));
-        }
-        return QualityStops[^1].Color;
-    }
+    public static Color QualityColor(double degrees) =>
+        Colormaps.Sample(Colormaps.Quality, degrees / Colormaps.QualityMaxDegrees);
 
     private bool[] Highlight() => _subCells.Select(s => s.Cid == SelectedCid).ToArray();
 
@@ -819,38 +958,23 @@ public sealed partial class SectionViewModel : ObservableObject
                 var (r, g, b) = IpfColoring.Cubic(info.Orientation, reference);
                 return Color.FromRgb((byte)(255 * r), (byte)(255 * g), (byte)(255 * b));
             case SectionColoring.Phase:
-                return info.IsLamella ? Color.Parse("#E8833A") : Color.Parse("#C9CDD6");
+                return info.IsLamella ? Colormaps.Lamella : Colormaps.Matrix;
             case SectionColoring.Grain:
                 double hue = (info.Cid * 0.618033988749895) % 1;
                 return Hsv(hue, 0.45, info.IsLamella ? 0.62 : 0.92);
             case SectionColoring.Propensity:
                 if (cell is null) return Colors.Gray;
                 double t = _maxPropensity > _minPropensity ? (cell.TwinningPropensity - _minPropensity) / (_maxPropensity - _minPropensity) : 0;
-                return Ramp(Viridis, t);
+                return Colormaps.Sample(Colormaps.ScalarStops, t);
             case SectionColoring.Parent:
                 return Hsv((info.Parent * 0.618033988749895) % 1, 0.45, 0.80 + 0.06 * (info.Cid % 3));
             case SectionColoring.ElementQuality:
-                return Color.Parse("#B8B8BE"); // only meaningful for mesh elements
+                return Colormaps.NoValue; // only meaningful for mesh elements
             default:
-                if (!_fractions.TryGetValue(info.Cid, out var f) || f.Target <= 0) return Color.Parse("#B8B8BE");
+                if (!_fractions.TryGetValue(info.Cid, out var f) || f.Target <= 0) return Colormaps.NoValue;
                 double error = (f.Cube - f.Target) / f.Target;
-                return Ramp(Diverging, 0.5 + 0.5 * Math.Clamp(error / _maxFractionError, -1, 1));
+                return Colormaps.Sample(Colormaps.Diverging, 0.5 + 0.5 * Math.Clamp(error / _maxFractionError, -1, 1));
         }
-    }
-
-    internal static readonly Color[] Viridis =
-        [Color.Parse("#440154"), Color.Parse("#3B528B"), Color.Parse("#21918C"), Color.Parse("#5EC962"), Color.Parse("#FDE725")];
-
-    internal static readonly Color[] Diverging =
-        [Color.Parse("#2166AC"), Color.Parse("#92C5DE"), Color.Parse("#F7F7F7"), Color.Parse("#F4A582"), Color.Parse("#B2182B")];
-
-    private static Color Ramp(Color[] stops, double t)
-    {
-        t = Math.Clamp(t, 0, 1) * (stops.Length - 1);
-        int i = Math.Min((int)t, stops.Length - 2);
-        double f = t - i;
-        byte Mix(byte a, byte b) => (byte)Math.Round(a + f * (b - a));
-        return Color.FromRgb(Mix(stops[i].R, stops[i + 1].R), Mix(stops[i].G, stops[i + 1].G), Mix(stops[i].B, stops[i + 1].B));
     }
 
     private static Color Hsv(double h, double s, double v)

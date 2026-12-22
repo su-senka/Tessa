@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tessa.Desktop.ViewModels"
-             xmlns:l="using:Tessa.Desktop.Localization"
+             xmlns:l="using:Tessa.Design.Localization"
              x:Class="Tessa.Desktop.Views.StudyView"
              x:DataType="vm:StudyViewModel">
   <UserControl.Styles>
@@ -194,11 +194,11 @@
         <TextBlock Classes="callout secondary" Text="{l:T 'Save a valid definition to plan the runs.'}" IsVisible="{Binding !HasPlan}" />
         <StackPanel Spacing="4" IsVisible="{Binding HasPlan}">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="callout" Text="{Binding CountsText}" VerticalAlignment="Center" />
+            <TextBlock Classes="callout num" Text="{Binding CountsText}" VerticalAlignment="Center" />
             <Button Grid.Column="1" Classes="link" Content="{l:T 'Refresh'}" Command="{Binding RefreshStatesCommand}" />
           </Grid>
           <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" AutomationProperties.Name="{l:T 'Study progress'}" />
-          <TextBlock Classes="subheadline secondary" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
+          <TextBlock Classes="subheadline secondary num" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
                      IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 

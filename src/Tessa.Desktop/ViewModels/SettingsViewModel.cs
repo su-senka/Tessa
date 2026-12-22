@@ -1,7 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
+using Tessa.Design.Theme;
 using Tessa.Desktop.Services;
 using Tessa.Neper;
 using Tessa.Voronoi;
@@ -55,15 +56,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // The language is applied at startup.
-    // Accent colour: applied at once.
-    public AppAccent Accent
+    // Appearance: applied at once.
+    public AppAppearance Appearance
     {
-        get => _store.Current.Accent;
+        get => _store.Current.Appearance;
         set
         {
-            if (value == _store.Current.Accent) return;
-            _store.Update(s => s with { Accent = value });
-            if (Avalonia.Application.Current is { } app) AccentColors.Apply(app, value);
+            if (value == _store.Current.Appearance) return;
+            _store.Update(s => s with { Appearance = value });
+            if (Avalonia.Application.Current is { } app) DesignTheme.ApplyAppearance(app, value);
             OnPropertyChanged();
         }
     }
