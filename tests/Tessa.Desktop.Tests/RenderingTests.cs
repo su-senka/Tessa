@@ -16,6 +16,7 @@ namespace Tessa.Desktop.Tests;
 // Renders every page in both appearances (catches binding and layout errors). Set
 // TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review; TESSA_SCREENSHOT_LANGUAGE=cs
 // renders them in Czech.
+[Collection("Headless")]
 public sealed class RenderingTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("tessa-render-").FullName;

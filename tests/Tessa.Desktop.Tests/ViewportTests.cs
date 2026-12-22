@@ -14,6 +14,7 @@ using Tessa.Geometry;
 namespace Tessa.Desktop.Tests;
 
 // The plane handle's maths: screen movement → offset along the normal, edge drag → tilt.
+[Collection("Headless")]
 public sealed class PlaneGizmoTests
 {
     private const float Ppu = 100; // pixels per world unit
