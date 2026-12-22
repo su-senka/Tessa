@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tessa.Analysis;
 using Tessa.Desktop.Services;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 

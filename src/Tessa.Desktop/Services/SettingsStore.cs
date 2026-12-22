@@ -22,10 +22,7 @@ public sealed record AppSettings
     public string? NeperPath { get; init; }
 
     // The interface language (a change takes effect after a restart).
-    public Localization.AppLanguage Language { get; init; } = Localization.AppLanguage.System;
-
-    // Settings ▸ General ▸ Accent colour.
-    public AppAccent Accent { get; init; } = AppAccent.Ink;
+    public Tessa.Design.Localization.AppLanguage Language { get; init; } = Tessa.Design.Localization.AppLanguage.System;
 
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;

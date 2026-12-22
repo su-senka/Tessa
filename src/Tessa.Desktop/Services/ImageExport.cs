@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Tessa.Desktop.Controls;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 using Tessa.Desktop.ViewModels;
 
 namespace Tessa.Desktop.Services;

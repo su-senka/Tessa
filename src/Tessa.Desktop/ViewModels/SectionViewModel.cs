@@ -10,7 +10,7 @@ using Tessa.Desktop.Rendering;
 using Tessa.Geometry;
 using Tessa.Meshing;
 using Vector3 = System.Numerics.Vector3;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.ViewModels;
 

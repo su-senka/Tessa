@@ -2,8 +2,8 @@
 
 The desktop app runs simulations, browses their results and hosts the analysis tools. It is
 built with Avalonia and follows the macOS Human Interface Guidelines: menu bar commands with
-standard shortcuts, a hideable sidebar and inspector, a settings window, an ink or blue
-accent, light and dark appearance, and Increase Contrast. Text is set in Inter, bundled with
+standard shortcuts, a hideable sidebar and inspector, a settings window, a blue accent,
+light and dark appearance, and Increase Contrast. Text is set in Inter, bundled with
 the app: the system font as the renderer draws it keeps its large-size spacing at small
 sizes, which runs letters together.
 
@@ -162,10 +162,7 @@ same for the command-line figures.
 
 ## Settings
 
-*General*: the interface language; the accent colour (*Ink*, the default, leaves colour to the
-results; *Blue* marks links, the selected sidebar row and controls, applied at once; primary
-buttons carry the logo's navy gradient in both);
-and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
+*General*: the interface language and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
 path to the Neper executable. Settings are stored in
 `~/Library/Application Support/Tessa/settings.json`.
 

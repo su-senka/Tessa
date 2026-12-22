@@ -4,7 +4,7 @@
              xmlns:sp="using:ScottPlot.Avalonia"
              xmlns:c="using:Tessa.Desktop.Controls"
              xmlns:views="using:Tessa.Desktop.Views"
-             xmlns:l="using:Tessa.Desktop.Localization"
+             xmlns:l="using:Tessa.Design.Localization"
              x:Class="Tessa.Desktop.Views.RunDetailView"
              x:DataType="vm:RunDetailViewModel">
   <Grid RowDefinitions="Auto,*" Margin="0,8,0,0">

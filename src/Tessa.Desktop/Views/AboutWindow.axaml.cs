@@ -1,6 +1,6 @@
 using System.Reflection;
 using Avalonia.Controls;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Views;
 

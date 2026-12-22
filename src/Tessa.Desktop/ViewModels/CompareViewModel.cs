@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tessa.Analysis;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 using Tessa.Desktop.Services;
 
 namespace Tessa.Desktop.ViewModels;

@@ -1,5 +1,5 @@
 using Avalonia.Controls;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
 

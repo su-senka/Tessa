@@ -6,7 +6,7 @@ using Tessa.Analysis;
 using Tessa.Desktop.Charts;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
-using Tessa.Desktop.Localization;
+using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Views;
 

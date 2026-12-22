@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Tessa.Design.Localization;
 using Tessa.Desktop.Localization;
 using Tessa.Studies;
 
@@ -42,21 +43,21 @@ public partial class LocalizationTests
     {
         var keys = InterfaceStrings();
         Assert.True(keys.Count > 500, $"only {keys.Count} strings found; did the extraction break?");
-        Assert.Empty(keys.Where(k => !L.Czech.ContainsKey(k)).Order());
+        Assert.Empty(keys.Where(k => !Translations.Czech.ContainsKey(k)).Order());
     }
 
     [Fact]
     public void TheCzechTranslationHasNoUnusedEntries()
     {
         var keys = InterfaceStrings();
-        Assert.Empty(L.Czech.Keys.Where(k => !keys.Contains(k)).Order());
+        Assert.Empty(Translations.Czech.Keys.Where(k => !keys.Contains(k)).Order());
     }
 
     [Fact]
     public void TranslationsKeepThePlaceholders()
     {
         static string Placeholders(string s) => string.Join(" ", Placeholder().Matches(s).Select(m => m.Value).Order());
-        foreach (var (english, czech) in L.Czech)
+        foreach (var (english, czech) in Translations.Czech)
         {
             var expected = Placeholders(english.Split('|')[^1]);
             foreach (var form in czech.Split('|'))

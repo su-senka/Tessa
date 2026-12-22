@@ -2,11 +2,10 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
-using Avalonia.Media;
 
-namespace Tessa.Desktop.Converters;
+namespace Tessa.Design.Converters;
 
-// Resource key (e.g. "IconRun") → the geometry defined in Theme/Tokens.axaml.
+// Resource key (e.g. "IconRun") → the geometry defined in Theme/Icons.axaml.
 public sealed class IconConverter : IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>

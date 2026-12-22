@@ -1,30 +1,48 @@
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-namespace Tessa.Desktop.Localization;
+namespace Tessa.Design.Localization;
 
-// The app's language: System (macOS's preferred language, else .NET's UI culture), English or
-// Czech. Set once at startup (Settings ▸ General; a change takes effect after a restart).
+// The app's language: System (an override variable, else macOS's preferred language, else
+// .NET's UI culture), English or Czech. Set once at startup (Settings ▸ General; a change takes
+// effect after a restart).
 public enum AppLanguage { System, English, Czech }
 
-// Translations, gettext-style: the English text is the key and Localization/cs.json maps it
-// to Czech. Missing entries fall back to English (a test checks there are none). Numbers are
-// formatted with the invariant culture: the decimal point stays, as in configs and the CLI.
+// Translations, gettext-style: the English text is the key and the app's cs.json maps it to
+// Czech. Missing entries fall back to English (each app has a test that there are none).
+// Numbers are formatted with the invariant culture: the decimal point stays, as in configs and
+// the CLI.
+//
+// Each app brings its own catalog: Configure (before any view is built) names it and the
+// environment variable that may override the system language (TESSA_LANG=cs, say).
 //
 // Czech plurals have three forms (1 buňka, 2–4 buňky, 5 buněk): an entry used with P lists
 // them separated by '|'.
 public static class L
 {
+    private static Func<IReadOnlyDictionary<string, string>>? s_catalog;
+    private static string? s_languageVariable;
     private static IReadOnlyDictionary<string, string>? s_table;
 
     // "en" or "cs".
     public static string Language { get; private set; } = "en";
 
+    // The app's Czech catalog (loaded when first needed) and the variable that may override
+    // the system language ("cs" or "en"); an explicit choice in Settings still wins.
+    public static void Configure(Func<IReadOnlyDictionary<string, string>> czech, string? languageVariable = null)
+    {
+        s_catalog = czech;
+        s_languageVariable = languageVariable;
+    }
+
     public static void Use(string language)
     {
         Language = language == "cs" ? "cs" : "en";
-        s_table = Language == "cs" ? Czech : null;
+        s_table = Language == "cs"
+            ? (s_catalog ?? throw new InvalidOperationException("No translation catalog: call L.Configure first."))()
+            : null;
     }
 
     public static string Resolve(AppLanguage preference) => preference switch
@@ -60,20 +78,20 @@ public static class L
             : count == 1 ? 0 : forms.Length - 1];
     }
 
-    private static IReadOnlyDictionary<string, string>? s_czech;
-
-    public static IReadOnlyDictionary<string, string> Czech => s_czech ??= Load("cs");
-
-    private static Dictionary<string, string> Load(string language)
+    // A catalog embedded in an app's assembly (EmbeddedResource with a LogicalName).
+    public static Dictionary<string, string> LoadCatalog(Assembly assembly, string resourceName)
     {
-        using var stream = typeof(L).Assembly.GetManifestResourceStream($"Tessa.Desktop.Localization.{language}.json")
-            ?? throw new InvalidOperationException($"No {language}.json translation resource.");
+        using var stream = assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"No {resourceName} translation resource.");
         return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)
-            ?? throw new InvalidOperationException($"{language}.json is empty.");
+            ?? throw new InvalidOperationException($"{resourceName} is empty.");
     }
 
-    internal static string SystemLanguage()
+    // The override variable first (a package can set it in its Info.plist), then the system.
+    public static string SystemLanguage()
     {
+        var forced = s_languageVariable is { } name ? Environment.GetEnvironmentVariable(name)?.Trim() : null;
+        if (forced is "cs" or "en") return forced;
         var preferred = OperatingSystem.IsMacOS() ? MacPreferredLanguage() : null;
         preferred ??= CultureInfo.CurrentUICulture.Name;
         return preferred.StartsWith("cs", StringComparison.OrdinalIgnoreCase) ? "cs" : "en";

@@ -3,7 +3,7 @@
         xmlns:vm="using:Tessa.Desktop.ViewModels"
         xmlns:c="using:Tessa.Desktop.Controls"
         xmlns:views="using:Tessa.Desktop.Views"
-             xmlns:l="using:Tessa.Desktop.Localization"
+             xmlns:l="using:Tessa.Design.Localization"
         x:Class="Tessa.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{l:T 'Tessa'}"

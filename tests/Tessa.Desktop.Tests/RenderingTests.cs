@@ -14,17 +14,17 @@ namespace Tessa.Desktop.Tests;
 
 // Renders every page in both appearances (catches binding and layout errors). Set
 // TESSA_SCREENSHOTS=<dir> to also save the frames as PNG for review; TESSA_SCREENSHOT_LANGUAGE=cs
-// renders them in Czech, TESSA_SCREENSHOT_ACCENT=blue with the blue accent.
+// renders them in Czech.
 public sealed class RenderingTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("tessa-render-").FullName;
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    // Settings ▸ Accent colour: Blue replaces the ink accent (app tokens and Fluent's controls)
-    // in both appearances, and Ink brings it back.
+    // Tessa's accent (its dictionary in the accent contract) reaches the app's tokens and
+    // Fluent's own controls in both appearances.
     [Fact]
-    public async Task TheBlueAccentReplacesInkAndGoesBack()
+    public async Task TheAccentReachesTokensAndFluent()
     {
         await Headless.Run(() =>
         {
@@ -32,22 +32,10 @@ public sealed class RenderingTests : IDisposable
             string Accent(ThemeVariant variant) =>
                 app.TryGetResource("AccentBrush", variant, out var brush) ? ((Avalonia.Media.ISolidColorBrush)brush!).Color.ToString() : "";
             var fluent = app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().Single();
-            try
-            {
-                AccentColors.Apply(app, AppAccent.Blue);
-                Assert.Equal("#ff002fa7", Accent(ThemeVariant.Light));
-                Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Dark));
-                Assert.Equal(Avalonia.Media.Color.Parse("#002FA7"), fluent.Palettes[ThemeVariant.Light].Accent);
-                AccentColors.Apply(app, AppAccent.Blue); // twice: still one override
-                AccentColors.Apply(app, AppAccent.Ink);
-                Assert.Equal("#ff1c1c1c", Accent(ThemeVariant.Light));
-                Assert.Equal("#fff8f8f8", Accent(ThemeVariant.Dark));
-                Assert.Equal(Avalonia.Media.Color.Parse("#1C1C1C"), fluent.Palettes[ThemeVariant.Light].Accent);
-            }
-            finally
-            {
-                AccentColors.Apply(app, AppAccent.Ink);
-            }
+            Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Light));
+            Assert.Equal("#ff2f5bea", Accent(ThemeVariant.Dark));
+            Assert.Equal(Avalonia.Media.Color.Parse("#2F5BEA"), fluent.Palettes[ThemeVariant.Dark].Accent);
+            Assert.All(Tessa.Design.Theme.DesignTheme.AccentKeys, key => Assert.True(app.TryGetResource(key, ThemeVariant.Light, out _)));
         });
     }
 
@@ -122,13 +110,14 @@ public sealed class RenderingTests : IDisposable
 
         var screenshots = Environment.GetEnvironmentVariable("TESSA_SCREENSHOTS");
         if (Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_LANGUAGE") is { Length: > 0 } language)
-            Tessa.Desktop.Localization.L.Use(language);
+        {
+            Tessa.Desktop.Localization.Translations.Install();
+            Tessa.Design.Localization.L.Use(language);
+        }
         int frames = 0;
 
         await Headless.Run(() =>
         {
-            if (Environment.GetEnvironmentVariable("TESSA_SCREENSHOT_ACCENT") == "blue")
-                AccentColors.Apply(Application.Current!, AppAccent.Blue);
             var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
             settings.AddResultFolder(_dir);
             settings.AddStudy(studyFile);
@@ -170,7 +159,7 @@ public sealed class RenderingTests : IDisposable
                 run.SelectedTab = RunTab.Grains;
                 Dispatcher.UIThread.RunJobs();
                 Button Header(string title) => window.GetVisualDescendants().OfType<Button>()
-                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == Tessa.Desktop.Localization.L.T(title));
+                    .Single(b => b.Classes.Contains("sortHeader") && b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().First().Text == Tessa.Design.Localization.L.T(title));
                 Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
                 Header("Propensity").Command!.Execute(Header("Propensity").CommandParameter);
                 Assert.Equal(run.Grains.Max(g => g.Propensity), run.Grains[0].Propensity);

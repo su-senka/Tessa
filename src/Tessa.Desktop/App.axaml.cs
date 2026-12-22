@@ -1,8 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
-using Avalonia.Platform;
+using Tessa.Design.Theme;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
 using Tessa.Desktop.Views;
@@ -19,13 +18,15 @@ public partial class App : Application
     // Tests point settings at a temporary file so they never touch the user's settings.
     public static string? SettingsPathOverride { get; set; }
 
+    // The test session builds the app without Program.Main.
+    static App() => Localization.Translations.Install();
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         Settings = new SettingsStore(SettingsPathOverride);
-        FollowContrastPreference();
-        AccentColors.Apply(this, Settings.Current.Accent);
+        DesignTheme.Install(this);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -39,31 +40,4 @@ public partial class App : Application
     private void OnAbout(object? sender, EventArgs e) => Main?.ShowAboutCommand.Execute(null);
 
     private void OnSettings(object? sender, EventArgs e) => Main?.ShowSettingsCommand.Execute(null);
-
-    // Increase Contrast: stronger separators, borders and secondary text (both appearances).
-    private void FollowContrastPreference()
-    {
-        if (PlatformSettings is not { } platform) return;
-
-        void Apply()
-        {
-            bool high = platform.GetColorValues().ContrastPreference == ColorContrastPreference.High;
-            if (!high)
-            {
-                foreach (var key in HighContrastKeys) Resources.Remove(key);
-                return;
-            }
-            bool dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
-            Resources["SeparatorBrush"] = new SolidColorBrush(Color.Parse(dark ? "#8E8E93" : "#6E6E73"));
-            Resources["GroupBorderBrush"] = new SolidColorBrush(Color.Parse(dark ? "#8E8E93" : "#6E6E73"));
-            Resources["FieldBorderBrush"] = new SolidColorBrush(Color.Parse(dark ? "#AEAEB2" : "#48484A"));
-            Resources["TextSecondaryBrush"] = new SolidColorBrush(Color.Parse(dark ? "#D1D1D6" : "#3A3A3C"));
-        }
-
-        Apply();
-        platform.ColorValuesChanged += (_, _) => Apply();
-        ActualThemeVariantChanged += (_, _) => Apply();
-    }
-
-    private static readonly string[] HighContrastKeys = ["SeparatorBrush", "GroupBorderBrush", "FieldBorderBrush", "TextSecondaryBrush"];
 }
