@@ -236,6 +236,7 @@ public sealed class LegendTests
         Assert.Equal(Colormaps.Name(Colormaps.Scalar), section.LegendScaleName);
         Assert.Equal([0, 0.5, 1], section.LegendTicks.Select(t => t.Offset));
         Assert.Equal(["0.000", "0.500", "1.000"], section.LegendTicks.Select(t => t.Label));
+        Assert.True(section.ShowsScalarChoice);
 
         section.Coloring = SectionColoring.FractionError;
         Assert.Same(Colormaps.Diverging, section.LegendStops);
@@ -253,6 +254,25 @@ public sealed class LegendTests
 
         section.Coloring = SectionColoring.Grain;
         Assert.False(section.ShowsLegend);
+    }
+
+    [Fact]
+    public void CividisReplacesViridisInTheLegend()
+    {
+        var section = Cube();
+        section.Coloring = SectionColoring.Propensity;
+        var before = Colormaps.Scalar;
+        try
+        {
+            Colormaps.Scalar = ScalarColormap.Cividis;
+            section.RefreshColormap();
+            Assert.Same(Colormaps.Cividis, section.LegendStops);
+            Assert.Equal("cividis", section.LegendScaleName);
+        }
+        finally
+        {
+            Colormaps.Scalar = before;
+        }
     }
 
     // The 3D view's edits: one update, a tilt makes the plane oblique, a point it passes

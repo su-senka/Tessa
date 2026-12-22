@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Tessa.Desktop.Localization;
+using Tessa.Desktop.Rendering;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
 
@@ -54,6 +55,20 @@ public partial class SectionView : UserControl
         Resources["BesideInsetMargin"] = new Thickness(16, 16, 16 + width + 16, 16);
         ViewArea.Classes.Set("compact", size.Width < CompactWidth);
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Colormaps.ScalarChanged += OnScalarChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Colormaps.ScalarChanged -= OnScalarChanged;
+    }
+
+    private void OnScalarChanged(object? sender, EventArgs e) => (DataContext as SectionViewModel)?.RefreshColormap();
 
     private string SuggestedName() => DataContext is SectionViewModel vm
         ? Charts.ChartCard.FileName(vm.ImageName) + ".png"

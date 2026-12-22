@@ -291,13 +291,25 @@ public sealed partial class SectionViewModel : ObservableObject
         _ => [],
     };
 
-    // The colour map's name beside the title.
+    // The colour map's name beside the title, for the scalar map (a setting).
     public string LegendScaleName => Legend switch
     {
         SectionLegend.Sequential => Colormaps.Name(Colormaps.Scalar),
         SectionLegend.Diverging => "RdBu",
         _ => "",
     };
+
+    public bool ShowsScalarChoice => Legend == SectionLegend.Sequential;
+
+    public ScalarColormap ScalarColormap => Colormaps.Scalar;
+
+    // The scalar colour map changed (the setting): recolour.
+    public void RefreshColormap()
+    {
+        foreach (var name in new[] { nameof(LegendStops), nameof(LegendScaleName), nameof(ScalarColormap) })
+            OnPropertyChanged(name);
+        if (Coloring == SectionColoring.Propensity) Update();
+    }
 
     public string LegendTitle => Coloring switch
     {
@@ -468,7 +480,7 @@ public sealed partial class SectionViewModel : ObservableObject
     partial void OnColoringChanged(SectionColoring value)
     {
         foreach (var name in new[] { nameof(Legend), nameof(LegendTitle), nameof(LegendStops), nameof(ShowsLegendBar), nameof(LegendTicks),
-                     nameof(LegendSwatches), nameof(LegendScaleName), nameof(ShowsLegend) })
+                     nameof(LegendSwatches), nameof(LegendScaleName), nameof(ShowsScalarChoice), nameof(ShowsLegend) })
             OnPropertyChanged(name);
         OnPropertyChanged(nameof(ShowsIpfReference));
         OnPropertyChanged(nameof(HasSymmetryNote));

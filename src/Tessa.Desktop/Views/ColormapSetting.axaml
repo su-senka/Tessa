@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Tessa.Desktop.Localization"
+             x:Class="Tessa.Desktop.Views.ColormapSetting">
+  <!-- The colour map for scalars, app-wide (AppSettings.ScalarColormap): viridis, or cividis
+       for red–green colour vision deficiency. Applied at once; saved in the settings. -->
+  <Border Classes="segmentTrack" HorizontalAlignment="Left">
+    <StackPanel Orientation="Horizontal">
+      <RadioButton Name="ViridisButton" Classes="segment" Content="viridis"
+                   ToolTip.Tip="{l:T 'Perceptually uniform, dark to light'}" />
+      <RadioButton Name="CividisButton" Classes="segment" Content="cividis"
+                   ToolTip.Tip="{l:T 'Also readable with red–green colour blindness'}" />
+    </StackPanel>
+  </Border>
+</UserControl>

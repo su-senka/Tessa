@@ -84,6 +84,10 @@
         </ComboBox>
         <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Margin="0,4,0,0"
                    Text="{Binding SymmetryNote}" IsVisible="{Binding HasSymmetryNote}" />
+        <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding ShowsScalarChoice}">
+          <TextBlock Classes="subheadline secondary" Text="{l:T 'Colour map'}" />
+          <views:ColormapSetting />
+        </StackPanel>
         <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding ShowsIpfReference}">
           <TextBlock Classes="subheadline secondary" Text="{l:T 'Sample direction'}" />
           <Border Classes="segmentTrack" HorizontalAlignment="Left">

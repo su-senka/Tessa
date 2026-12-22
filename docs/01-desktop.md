@@ -51,7 +51,8 @@ dotnet run --project src/Tessa.Desktop
     the section normal or of x, y or z, with the colour key;
   - *Phase* — matrix or lamella;
   - *Grain* — one colour per grain, lamellae darker;
-  - *Twinning propensity* — viridis;
+  - *Twinning propensity* — viridis, or cividis (*Colour map*, for red–green colour vision
+    deficiency; it applies everywhere, charts included, and is saved in the settings);
   - *Twin fraction error* — the grain's twin fraction inside the cube against the solver's
     target (`fraction_check.csv`), blue below, red above; untwinned grains grey.
 

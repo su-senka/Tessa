@@ -26,6 +26,7 @@ public partial class App : Application
         Settings = new SettingsStore(SettingsPathOverride);
         FollowContrastPreference();
         AccentColors.Apply(this, Settings.Current.Accent);
+        Rendering.Colormaps.Scalar = Settings.Current.ScalarColormap;
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
