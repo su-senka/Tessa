@@ -29,3 +29,13 @@ public sealed class EnumEqualsConverter : IValueConverter
             ? Enum.Parse(Nullable.GetUnderlyingType(targetType) ?? targetType, parameter.ToString()!)
             : BindingOperations.DoNothing;
 }
+
+// Section caps (TOOLS, SELECTED GRAIN): the translated text in upper case.
+public sealed class UpperConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        (value as string)?.ToUpper(CultureInfo.InvariantCulture);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        BindingOperations.DoNothing;
+}

@@ -39,6 +39,54 @@ public sealed class RenderingTests : IDisposable
         });
     }
 
+    // Live numbers (.num) take Inter's tabular figures: "111" is as wide as "000".
+    [Fact]
+    public async Task LiveNumbersUseTabularFigures()
+    {
+        await Headless.Run(() =>
+        {
+            double Width(string text, bool num)
+            {
+                var block = new TextBlock { Text = text, FontSize = 13 };
+                if (num) block.Classes.Add("num");
+                var window = new Window { Content = block };
+                window.Show();
+                block.Measure(Size.Infinity);
+                window.Close();
+                return block.DesiredSize.Width;
+            }
+            Assert.Equal(Width("000", num: true), Width("111", num: true), 3);
+            Assert.NotEqual(Width("000", num: false), Width("111", num: false), 3);
+        });
+    }
+
+    // Settings ▸ Appearance: Dark (the default), Light or the system's, applied at once.
+    [Fact]
+    public async Task AppearanceIsDarkByDefaultAndAppliesAtOnce()
+    {
+        Assert.Equal(Tessa.Design.Theme.AppAppearance.Dark, new AppSettings().Appearance);
+        await Headless.Run(() =>
+        {
+            var app = Application.Current!;
+            var before = app.RequestedThemeVariant;
+            var settings = new SettingsStore(Path.Combine(_dir, "appearance.json"));
+            using var main = new MainWindowViewModel(settings);
+            var vm = new SettingsViewModel(settings, main);
+            try
+            {
+                vm.Appearance = Tessa.Design.Theme.AppAppearance.Light;
+                Assert.Equal(ThemeVariant.Light, app.RequestedThemeVariant);
+                vm.Appearance = Tessa.Design.Theme.AppAppearance.System;
+                Assert.Equal(ThemeVariant.Default, app.RequestedThemeVariant);
+                Assert.Equal(Tessa.Design.Theme.AppAppearance.System, new SettingsStore(Path.Combine(_dir, "appearance.json")).Current.Appearance);
+            }
+            finally
+            {
+                app.RequestedThemeVariant = before;
+            }
+        });
+    }
+
     // The article's Figs 5–8 from a study, as the app draws them; 2× doubles the pixels.
     [Fact]
     public void PaperFiguresDrawFromAStudy()

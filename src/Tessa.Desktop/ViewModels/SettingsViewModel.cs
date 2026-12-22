@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tessa.Design.Localization;
+using Tessa.Design.Theme;
 using Tessa.Desktop.Services;
 using Tessa.Neper;
 using Tessa.Voronoi;
@@ -55,6 +56,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // The language is applied at startup.
+    // Appearance: applied at once.
+    public AppAppearance Appearance
+    {
+        get => _store.Current.Appearance;
+        set
+        {
+            if (value == _store.Current.Appearance) return;
+            _store.Update(s => s with { Appearance = value });
+            if (Avalonia.Application.Current is { } app) DesignTheme.ApplyAppearance(app, value);
+            OnPropertyChanged();
+        }
+    }
+
     public bool LanguageNeedsRestart => L.Resolve(_store.Current.Language) != L.Language;
 
     public ObservableCollection<string> ResultFolders { get; } = [];

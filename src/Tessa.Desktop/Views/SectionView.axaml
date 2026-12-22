@@ -41,7 +41,7 @@
               <TextBlock Classes="subheadline secondary" Text="{l:T 'Elevation of the normal'}" />
               <Slider Minimum="-90" Maximum="90" Value="{Binding Elevation}" AutomationProperties.Name="{l:T 'Elevation'}" />
             </StackPanel>
-            <TextBlock Classes="subheadline secondary" Text="{Binding PlaneText}" />
+            <TextBlock Classes="subheadline secondary num" Text="{Binding PlaneText}" />
           </StackPanel>
         </Border>
 
@@ -56,7 +56,7 @@
               <CheckBox Content="{l:T 'Show the mesh'}" IsChecked="{Binding ShowMesh}" IsEnabled="{Binding HasMesh}" IsVisible="{Binding IsRun}" />
               <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshCaption}" IsVisible="{Binding IsRun}" />
               <StackPanel Spacing="6" IsVisible="{Binding ShowsMeshOptions}">
-                <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshStats}" />
+                <TextBlock Classes="subheadline secondary num" TextWrapping="Wrap" Text="{Binding MeshStats}" />
                 <CheckBox IsChecked="{Binding WorstOnly}">
                   <TextBlock Text="{Binding WorstText}" TextWrapping="Wrap" />
                 </CheckBox>
@@ -129,7 +129,7 @@
                 <DataTemplate DataType="vm:InfoRow">
                   <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                     <TextBlock Classes="secondary" Text="{Binding Label}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Value}" />
+                    <TextBlock Grid.Column="1" Classes="num" Text="{Binding Value}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -163,7 +163,7 @@
                 IsEnabled="{Binding !IsBuilding}" IsVisible="{Binding IsRun}" />
       </StackPanel>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="4,8,4,0" IsVisible="{Binding HasGeometry}">
-        <TextBlock Classes="subheadline secondary" Text="{Binding HoverText}" VerticalAlignment="Top" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+        <TextBlock Classes="subheadline secondary num" Text="{Binding HoverText}" VerticalAlignment="Top" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
         <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
           <TextBlock Classes="subheadline secondary" Text="{Binding LegendTitle}" HorizontalAlignment="Right" />
           <c:IpfKey IsVisible="{Binding Legend, Converter={StaticResource EnumEquals}, ConverterParameter=Ipf}" HorizontalAlignment="Right" />

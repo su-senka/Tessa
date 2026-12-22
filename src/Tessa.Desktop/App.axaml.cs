@@ -27,6 +27,7 @@ public partial class App : Application
     {
         Settings = new SettingsStore(SettingsPathOverride);
         DesignTheme.Install(this);
+        DesignTheme.ApplyAppearance(this, Settings.Current.Appearance);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

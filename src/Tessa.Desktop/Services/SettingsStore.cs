@@ -24,6 +24,9 @@ public sealed record AppSettings
     // The interface language (a change takes effect after a restart).
     public Tessa.Design.Localization.AppLanguage Language { get; init; } = Tessa.Design.Localization.AppLanguage.System;
 
+    // Settings ▸ General ▸ Appearance.
+    public Tessa.Design.Theme.AppAppearance Appearance { get; init; } = Tessa.Design.Theme.AppAppearance.Dark;
+
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;
 }

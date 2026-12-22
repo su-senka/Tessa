@@ -736,5 +736,9 @@
   "Export EBSD Map…": "Exportovat mapu EBSD…",
   "Export EBSD Map": "Exportovat mapu EBSD",
   "The section as an EBSD map (.ang or .ctf, square grid, step {0} of the cube) with its ground truth (-truth.csv)": "Řez jako mapa EBSD (.ang nebo .ctf, čtvercová síť, krok {0} hrany krychle) se skutečnými hodnotami (-truth.csv)",
-  "The EBSD map can't be written: {0}": "Mapu EBSD nelze zapsat: {0}"
+  "The EBSD map can't be written: {0}": "Mapu EBSD nelze zapsat: {0}",
+  "Appearance": "Vzhled",
+  "Dark": "Tmavý",
+  "Light": "Světlý",
+  "System [appearance]": "Podle systému"
 }

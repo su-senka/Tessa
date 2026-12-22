@@ -25,6 +25,7 @@
       </ResourceDictionary.MergedDictionaries>
       <conv:IconConverter x:Key="Icon" />
       <conv:EnumEqualsConverter x:Key="EnumEquals" />
+      <conv:UpperConverter x:Key="Upper" />
     </ResourceDictionary>
   </Application.Resources>
 

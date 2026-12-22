@@ -22,6 +22,9 @@ namespace Tessa.Design.Theme;
 //   OnAccentBrush    text and icons on AccentBrush (>= 4.5:1)
 //   AccentTextBrush  the accent as text and lines on the app's surfaces: links, selection
 //   AccentSoftBrush  a quiet tint of the accent behind selected table rows
+// Settings ▸ General ▸ Appearance. Dark is the default: chrome recedes behind the results.
+public enum AppAppearance { Dark, Light, System }
+
 public static class DesignTheme
 {
     public static readonly IReadOnlyList<string> AccentKeys =
@@ -36,6 +39,15 @@ public static class DesignTheme
         SyncFluentAccent(app);
         FollowContrastPreference(app);
     }
+
+    // Applied at once, no restart.
+    public static void ApplyAppearance(Application app, AppAppearance appearance) =>
+        app.RequestedThemeVariant = appearance switch
+        {
+            AppAppearance.Light => ThemeVariant.Light,
+            AppAppearance.System => ThemeVariant.Default,
+            _ => ThemeVariant.Dark,
+        };
 
     // Fluent's own controls take the app's accent in both appearances (the app declares a
     // Light and a Dark ColorPaletteResources in its FluentTheme).
@@ -63,10 +75,12 @@ public static class DesignTheme
                 return;
             }
             bool dark = app.ActualThemeVariant == ThemeVariant.Dark;
-            app.Resources["SeparatorBrush"] = new SolidColorBrush(Color.Parse(dark ? "#8E8E93" : "#6E6E73"));
-            app.Resources["GroupBorderBrush"] = new SolidColorBrush(Color.Parse(dark ? "#8E8E93" : "#6E6E73"));
-            app.Resources["FieldBorderBrush"] = new SolidColorBrush(Color.Parse(dark ? "#AEAEB2" : "#48484A"));
-            app.Resources["TextSecondaryBrush"] = new SolidColorBrush(Color.Parse(dark ? "#D1D1D6" : "#3A3A3C"));
+            app.Resources["SeparatorBrush"] = new SolidColorBrush(Color.Parse(dark ? "#6E7078" : "#6E6E73"));
+            app.Resources["HairlineBrush"] = new SolidColorBrush(Color.Parse(dark ? "#8E9098" : "#6E6E73"));
+            app.Resources["GroupBorderBrush"] = new SolidColorBrush(Color.Parse(dark ? "#8E9098" : "#6E6E73"));
+            app.Resources["FieldBorderBrush"] = new SolidColorBrush(Color.Parse(dark ? "#AEB0B6" : "#48484A"));
+            app.Resources["TextSecondaryBrush"] = new SolidColorBrush(Color.Parse(dark ? "#D1D2D6" : "#3A3A3C"));
+            app.Resources["TextTertiaryBrush"] = new SolidColorBrush(Color.Parse(dark ? "#C4C6CC" : "#48484A"));
         }
 
         Apply();
@@ -74,5 +88,6 @@ public static class DesignTheme
         app.ActualThemeVariantChanged += (_, _) => Apply();
     }
 
-    private static readonly string[] HighContrastKeys = ["SeparatorBrush", "GroupBorderBrush", "FieldBorderBrush", "TextSecondaryBrush"];
+    private static readonly string[] HighContrastKeys =
+        ["SeparatorBrush", "HairlineBrush", "GroupBorderBrush", "FieldBorderBrush", "TextSecondaryBrush", "TextTertiaryBrush"];
 }
