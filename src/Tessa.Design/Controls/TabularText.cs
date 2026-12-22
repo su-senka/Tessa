@@ -3,11 +3,11 @@ using Avalonia;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
-namespace Tessa.Desktop.Controls;
+namespace Tessa.Design.Controls;
 
 // Text drawn in code with tabular figures (OpenType tnum: every digit the same width), so a
 // live value doesn't jitter as it changes; in the control's font.
-internal static class TabularText
+public static class TabularText
 {
     private static readonly FontFeatureCollection Features = [FontFeature.Parse("tnum")];
 

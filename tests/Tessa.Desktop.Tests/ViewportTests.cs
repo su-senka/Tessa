@@ -1,3 +1,4 @@
+using Tessa.Design.Rendering;
 using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
@@ -38,9 +39,9 @@ public sealed class PlaneGizmoTests
             var p = new Vector3(0.3f, 0.6f, 0.4f);
             var delta = ScreenOf(camera, p + 0.1f * n) - ScreenOf(camera, p);
             if (delta.Length() < PlaneGizmo.FacingThreshold * 0.1f * ppu) continue; // faces the viewer
-            Assert.Equal(0.1f, PlaneGizmo.AlongNormal(delta, camera, n, ppu), 3);
+            Assert.Equal(0.1f, PlaneGizmo.AlongNormal(delta, camera.Basis, n, ppu), 3);
             var across = new Vector2(-delta.Y, delta.X);
-            Assert.Equal(0f, PlaneGizmo.AlongNormal(across, camera, n, ppu), 4);
+            Assert.Equal(0f, PlaneGizmo.AlongNormal(across, camera.Basis, n, ppu), 4);
         }
     }
 
@@ -49,9 +50,9 @@ public sealed class PlaneGizmoTests
     public void ANormalFacingTheViewerMovesByDraggingUp()
     {
         var camera = new OrbitCamera(-90, 89, 1);
-        Assert.True(PlaneGizmo.ScreenAxis(camera, Vector3.UnitZ, Ppu).Length() < PlaneGizmo.FacingThreshold * Ppu);
-        Assert.Equal(0.5f, PlaneGizmo.AlongNormal(new Vector2(0, -50), camera, Vector3.UnitZ, Ppu), 4);
-        Assert.Equal(-0.5f, PlaneGizmo.AlongNormal(new Vector2(0, -50), camera, -Vector3.UnitZ, Ppu), 4);
+        Assert.True(PlaneGizmo.ScreenAxis(camera.Basis, Vector3.UnitZ, Ppu).Length() < PlaneGizmo.FacingThreshold * Ppu);
+        Assert.Equal(0.5f, PlaneGizmo.AlongNormal(new Vector2(0, -50), camera.Basis, Vector3.UnitZ, Ppu), 4);
+        Assert.Equal(-0.5f, PlaneGizmo.AlongNormal(new Vector2(0, -50), camera.Basis, -Vector3.UnitZ, Ppu), 4);
     }
 
     // Lifting a point of the edge at distance r by r tilts the plane by 45° about its centre,

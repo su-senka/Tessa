@@ -69,7 +69,7 @@ public static class L
 
     // The form of "one|few|many" (Czech: 1, 2–4, else; with two forms 2–4 takes the second) or
     // "one|other" (English) for a count.
-    internal static string Plural(string text, long count, string language)
+    public static string Plural(string text, long count, string language)
     {
         if (!text.Contains('|')) return text;
         var forms = text.Split('|');

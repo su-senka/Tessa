@@ -1,3 +1,5 @@
+using Tessa.Design.Controls;
+using Tessa.Design.Rendering;
 using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
@@ -148,7 +150,7 @@ public sealed partial class SceneView
     {
         var start = _planeAtPress;
         var delta = new Vector2((float)(p.X - _planePressedAt.X), (float)(p.Y - _planePressedAt.Y));
-        float along = PlaneGizmo.AlongNormal(delta, _camera, start.Normal, PixelsPerUnit());
+        float along = PlaneGizmo.AlongNormal(delta, _camera.Basis, start.Normal, PixelsPerUnit());
         if (_planeDrag == PlanePart.Handle)
         {
             float offset = Math.Clamp(start.Offset + along, start.Min, start.Max);
@@ -247,7 +249,7 @@ public sealed partial class SceneView
     private Cursor HandleCursor()
     {
         if (Plane is not { } plane) return VerticalCursor;
-        var axis = PlaneGizmo.ScreenAxis(_camera, plane.Normal, 1);
+        var axis = PlaneGizmo.ScreenAxis(_camera.Basis, plane.Normal, 1);
         return MathF.Abs(axis.X) > MathF.Abs(axis.Y) ? HorizontalCursor : VerticalCursor;
     }
 
@@ -341,7 +343,7 @@ public sealed partial class SceneView
         // The direction the handle moves, while it is hovered or dragged.
         if (_planeDrag == PlanePart.Handle || (_planeDrag == PlanePart.None && _hoverPart == PlanePart.Handle))
         {
-            var axis = PlaneGizmo.ScreenAxis(_camera, plane.Normal, 1);
+            var axis = PlaneGizmo.ScreenAxis(_camera.Basis, plane.Normal, 1);
             if (axis.Length() > 0.05f)
             {
                 var dir = Vector2.Normalize(axis);

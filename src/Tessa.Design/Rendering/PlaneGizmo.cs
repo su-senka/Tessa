@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Tessa.Desktop.Rendering;
+namespace Tessa.Design.Rendering;
 
 // The section plane as a 3D view draws it: n · p = Offset, with the range of offsets
 // [Min, Max] over which it meets the domain (the inspector's position 0–1 maps onto it).
@@ -60,9 +60,10 @@ public static class PlaneGizmo
     }
 
     // Pixels moved on screen (x right, y down) per world unit along n.
-    public static Vector2 ScreenAxis(OrbitCamera camera, Vector3 n, float pixelsPerUnit)
+    // basis: the camera's view direction D, right R and up U (unit vectors, world space).
+    public static Vector2 ScreenAxis((Vector3 D, Vector3 R, Vector3 U) basis, Vector3 n, float pixelsPerUnit)
     {
-        var (_, r, u) = camera.Basis;
+        var (_, r, u) = basis;
         return new Vector2(Vector3.Dot(n, r) * pixelsPerUnit, -Vector3.Dot(n, u) * pixelsPerUnit);
     }
 
@@ -73,13 +74,13 @@ public static class PlaneGizmo
     // How far along n (world units) a pointer movement moves the plane: the movement projected
     // on the normal's direction on screen. With the normal facing the viewer, dragging up
     // brings the plane towards the viewer.
-    public static float AlongNormal(Vector2 delta, OrbitCamera camera, Vector3 n, float pixelsPerUnit)
+    public static float AlongNormal(Vector2 delta, (Vector3 D, Vector3 R, Vector3 U) basis, Vector3 n, float pixelsPerUnit)
     {
-        var axis = ScreenAxis(camera, n, pixelsPerUnit);
+        var axis = ScreenAxis(basis, n, pixelsPerUnit);
         float length = axis.Length();
         if (length >= FacingThreshold * pixelsPerUnit)
             return Vector2.Dot(delta, axis) / (length * length);
-        var (d, _, _) = camera.Basis;
+        var (d, _, _) = basis;
         float towards = Vector3.Dot(n, d) >= 0 ? 1 : -1;
         return -delta.Y / pixelsPerUnit * towards;
     }

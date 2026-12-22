@@ -1,3 +1,4 @@
+using Tessa.Design.Rendering;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Media;

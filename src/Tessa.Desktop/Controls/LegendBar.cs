@@ -1,3 +1,4 @@
+using Tessa.Design.Controls;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
