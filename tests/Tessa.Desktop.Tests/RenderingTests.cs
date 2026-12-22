@@ -196,13 +196,25 @@ public sealed class RenderingTests : IDisposable
                 vm.SelectedItem = vm.NewRunItem;
                 Capture("new-run");
 
-                vm.SelectedItem = vm.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "medium-42");
+                vm.SelectedItem = vm.HistoryItem;
+                Capture("history");
+
+                vm.OpenRun(vm.History.AllRuns.Single(r => r.Name == "medium-42").Run);
                 var run = Assert.IsType<RunDetailViewModel>(vm.CurrentPage);
                 foreach (var tab in Enum.GetValues<RunTab>())
                 {
                     run.SelectedTab = tab;
                     Capture($"run-{tab.ToString().ToLowerInvariant()}");
                 }
+                foreach (var tab in Enum.GetValues<DetailsTab>())
+                {
+                    run.ShowDetails(tab);
+                    Capture($"run-{tab.ToString().ToLowerInvariant()}");
+                }
+                run.DetailsOpen = false;
+                vm.Mode = RunMode.Run;
+                Capture("run-mode");
+                vm.Mode = RunMode.Analyze;
                 // Sorting by clicking the real column headers (their bindings reach the view model).
                 run.SelectedTab = RunTab.Grains;
                 Dispatcher.UIThread.RunJobs();
@@ -296,8 +308,10 @@ public sealed class RenderingTests : IDisposable
                 Assert.IsType<TessellationViewModel>(vm.CurrentPage);
                 Capture("tessellation-2d");
 
-                // Compare Runs: the two runs, their differences, both sections and both 3D views.
-                vm.SelectedItem = vm.CompareItem;
+                // Compare Runs: the two runs (as History sends them), their differences, both
+                // sections and both 3D views.
+                vm.CompareRuns(vm.History.AllRuns.Single(r => r.Name == "medium-42").Run, vm.History.AllRuns.Single(r => r.Name == "medium-43").Run);
+                Assert.Same(vm.CompareItem, vm.SelectedItem);
                 var compare = Assert.IsType<CompareViewModel>(vm.CurrentPage);
                 Assert.True(compare.HasBoth);
                 Assert.Contains(compare.Settings, r => r.Label == "model.neighbour_coupling");
@@ -359,7 +373,7 @@ public sealed class RenderingTests : IDisposable
             }
         });
 
-        Assert.Equal(2 * (25 + (gmshPath is null ? 0 : 2)) + 1, frames);
+        Assert.Equal(2 * (27 + (gmshPath is null ? 0 : 2)) + 1, frames);
     }
 
     // On a 2× (Retina) display the 3D image must cover the same area as at 1× (dragging):

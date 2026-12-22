@@ -3,7 +3,7 @@ using Tessa.Design.Localization;
 
 namespace Tessa.Desktop.Services;
 
-// What the sidebar shows for a run, read from its run.json (or results.json for older runs).
+// What History shows for a run, read from its run.json (or results.json for older runs).
 public sealed record RunSummary(
     string Name,
     string WorkspaceDir,
@@ -12,7 +12,10 @@ public sealed record RunSummary(
     int? Cells,
     int? Lamellae,
     double? MacroscopicStrain,
-    bool? IsReferenceModel)
+    bool? IsReferenceModel,
+    double? Kappa = null,
+    double? DurationSeconds = null,
+    string? SolverStatus = null)
 {
     public string CreatedText => Created.ToLocalTime().ToString(L.T("d MMM yyyy, HH:mm"), System.Globalization.CultureInfo.InvariantCulture);
 
@@ -85,7 +88,10 @@ public static class RunLibrary
                 Cells: m["counts"]?["cells"]?.GetValue<int>(),
                 Lamellae: m["counts"]?["lamellae"]?.GetValue<int>(),
                 MacroscopicStrain: m["config"]?["macroscopic_strain"]?.GetValue<double>(),
-                IsReferenceModel: m["model"]?["is_reference_model"]?.GetValue<bool>());
+                IsReferenceModel: m["model"]?["is_reference_model"]?.GetValue<bool>(),
+                Kappa: m["config"]?["kappa"]?.GetValue<double>(),
+                DurationSeconds: m["duration_seconds"]?.GetValue<double>(),
+                SolverStatus: m["solver"]?["status"]?.GetValue<string>());
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException)
         {

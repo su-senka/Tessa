@@ -125,7 +125,7 @@
 
   </ResourceDictionary.ThemeDictionaries>
 
-  <!-- Radius by role: controls 7, segments 8, cards and floating panels 10–12. -->
+  <!-- Radius by role: controls 7, segments 8, cards, popovers and HUDs 12. -->
   <CornerRadius x:Key="ControlRadius">7</CornerRadius>
   <CornerRadius x:Key="GroupRadius">12</CornerRadius>
   <CornerRadius x:Key="PanelRadius">12</CornerRadius>

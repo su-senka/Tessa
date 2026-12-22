@@ -229,10 +229,15 @@ public sealed class ViewModelTests : IDisposable
         var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
         settings.AddResultFolder(_dir);
         using var shell = new MainWindowViewModel(settings);
-        shell.SelectedItem = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "random-seed");
+        shell.OpenRun(shell.History.AllRuns.Single(r => r.Name == "random-seed").Run);
+        Assert.Equal(RunMode.Analyze, shell.Mode);
+        Assert.True(shell.ShowRunAgainButton);
         shell.RerunCurrentCommand.Execute(null);
 
         Assert.Same(shell.NewRun, shell.CurrentPage);
+        Assert.Equal(RunMode.Setup, shell.Mode);
+        Assert.Null(shell.SelectedItem); // the run is still in context: Analyze goes back to it
+        Assert.True(shell.CanAnalyze);
         Assert.True(shell.NewRun.Editor.IsValid);
         Assert.Equal(result.Seed, shell.NewRun.Editor.Config!.Seed);
         Assert.False(shell.NewRun.Editor.HasFile);
@@ -617,10 +622,10 @@ public sealed class SoftwareRendererTests
     }
 }
 
-// Removing runs, studies and tessellations from the sidebar.
-public sealed class SidebarRemovalTests : IDisposable
+// Removing runs, studies and tessellations from History.
+public sealed class HistoryRemovalTests : IDisposable
 {
-    private readonly string _dir = Directory.CreateTempSubdirectory("tessa-sidebar-").FullName;
+    private readonly string _dir = Directory.CreateTempSubdirectory("tessa-history-").FullName;
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
@@ -649,29 +654,32 @@ public sealed class SidebarRemovalTests : IDisposable
         return settings;
     }
 
+    private static HistoryRun? Row(MainWindowViewModel shell, string name) => shell.History.AllRuns.SingleOrDefault(r => r.Name == name);
+
     [Fact]
     public void RemovingARunHidesItUntilShownAgain()
     {
         var settings = SettingsWithRun("to-hide");
         using var shell = new MainWindowViewModel(settings);
-        var item = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "to-hide");
-        Assert.True(item.CanRemove);
-        Assert.False(shell.NewRunItem.CanRemove);
+        var row = Row(shell, "to-hide")!;
+        Assert.Equal("1", shell.HistoryItem.Badge);
         Assert.False(shell.ShowHiddenRunsCommand.CanExecute(null));
-        shell.SelectedItem = item;
+        shell.OpenRun(row.Run);
 
-        shell.RemoveFromSidebar(item);
+        shell.RemoveFromHistory(row);
 
-        Assert.DoesNotContain(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "to-hide");
-        Assert.Same(shell.NewRunItem, shell.SelectedItem);
-        Assert.True(Directory.Exists(item.Run!.WorkspaceDir)); // the files stay
+        Assert.Null(Row(shell, "to-hide"));
+        Assert.Same(shell.History, shell.CurrentPage);
+        Assert.Same(shell.HistoryItem, shell.SelectedItem);
+        Assert.Null(shell.HistoryItem.Badge);
+        Assert.True(Directory.Exists(row.Run.WorkspaceDir)); // the files stay
         // Still hidden after a restart.
         using (var again = new MainWindowViewModel(new SettingsStore(Path.Combine(_dir, "settings.json"))))
-            Assert.DoesNotContain(again.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "to-hide");
+            Assert.Null(Row(again, "to-hide"));
 
         Assert.True(shell.ShowHiddenRunsCommand.CanExecute(null));
         shell.ShowHiddenRunsCommand.Execute(null);
-        Assert.Contains(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "to-hide");
+        Assert.NotNull(Row(shell, "to-hide"));
         Assert.Empty(settings.Current.HiddenRuns);
     }
 
@@ -681,13 +689,14 @@ public sealed class SidebarRemovalTests : IDisposable
         var settings = SettingsWithRun("shown");
         using var shell = new MainWindowViewModel(settings);
         Assert.False(shell.HideCurrentRunCommand.CanExecute(null));
-        shell.SelectedItem = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "shown");
+        shell.OpenRun(Row(shell, "shown")!.Run);
         Assert.True(shell.HideCurrentRunCommand.CanExecute(null));
 
         shell.HideCurrentRunCommand.Execute(null);
 
-        Assert.DoesNotContain(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "shown");
-        Assert.Same(shell.NewRun, shell.CurrentPage);
+        Assert.Null(Row(shell, "shown"));
+        Assert.Same(shell.History, shell.CurrentPage);
+        Assert.False(shell.CanAnalyze);
     }
 
     [Fact]
@@ -697,13 +706,13 @@ public sealed class SidebarRemovalTests : IDisposable
         using var shell = new MainWindowViewModel(settings);
         var dialogs = new AnswerDialogs(confirm: false);
         shell.Dialogs = dialogs;
-        var run = shell.SidebarItems.OfType<SidebarItem>().Single(i => i.Run?.Name == "keep").Run!;
+        var run = Row(shell, "keep")!.Run;
 
         await shell.MoveRunToTrashAsync(run);
 
         Assert.Equal(1, dialogs.Asked);
         Assert.True(Directory.Exists(run.WorkspaceDir));
-        Assert.Contains(shell.SidebarItems.OfType<SidebarItem>(), i => i.Run?.Name == "keep");
+        Assert.NotNull(Row(shell, "keep"));
     }
 
     [Fact]
@@ -715,15 +724,71 @@ public sealed class SidebarRemovalTests : IDisposable
         var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
         using var shell = new MainWindowViewModel(settings);
         shell.OpenStudy(studyFile);
-        var item = Assert.IsType<SidebarItem>(shell.SelectedItem);
-        Assert.NotNull(item.StudyFile);
+        Assert.IsType<StudyViewModel>(shell.CurrentPage);
+        var study = Assert.Single(shell.History.Studies);
 
-        shell.RemoveFromSidebar(item);
+        shell.RemoveFromHistory(study);
 
-        Assert.DoesNotContain(shell.SidebarItems.OfType<SidebarItem>(), i => i.StudyFile is not null);
+        Assert.Empty(shell.History.Studies);
         Assert.Empty(settings.Current.StudyFiles);
         Assert.True(File.Exists(studyFile));
-        Assert.Same(shell.NewRunItem, shell.SelectedItem);
+        Assert.Same(shell.History, shell.CurrentPage);
+    }
+
+    // History lists runs of their own and a study's runs; filters, search, Compare with two
+    // selected; a run opens in Analyze and its modes move between its pages.
+    [Fact]
+    public void HistoryFiltersOpensAndCompares()
+    {
+        var settings = SettingsWithRun("own");
+        var studyFile = Path.Combine(_dir, "study", "study.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(studyFile)!);
+        File.WriteAllText(studyFile, $$"""{ "base_config": "{{TinyConfig.Replace("\\", "/")}}", "realizations": 1, "seed": 2, "grid": {} }""");
+        Tessa.Studies.StudyRunner.Run(Tessa.Studies.StudyRunner.Plan(Tessa.Studies.StudyDefinition.Load(studyFile)));
+        settings.AddStudy(studyFile);
+        using var shell = new MainWindowViewModel(settings);
+        var history = shell.History;
+
+        Assert.Equal(2, history.AllRuns.Count);
+        Assert.Equal("2", shell.HistoryItem.Badge);
+        history.Filter = HistoryFilter.Studies;
+        Assert.Equal("study", Assert.Single(history.Runs).Study);
+        history.Filter = HistoryFilter.Runs;
+        Assert.Equal("own", Assert.Single(history.Runs).Name);
+        history.Filter = HistoryFilter.Today;
+        Assert.Equal(2, history.Runs.Count);
+        history.Filter = HistoryFilter.Warnings;
+        Assert.Empty(history.Runs);
+        history.Filter = HistoryFilter.All;
+        history.Search = "own";
+        Assert.Single(history.Runs);
+        history.Search = "";
+
+        Assert.False(history.CompareSelectedCommand.CanExecute(null));
+        history.Selected = history.Runs.ToList();
+        history.CompareSelectedCommand.Execute(null);
+        Assert.Same(shell.Compare, shell.CurrentPage);
+        Assert.Equal(history.Runs[0].Run.WorkspaceDir, shell.Compare.Left!.WorkspaceDir);
+        Assert.Equal(history.Runs[1].Run.WorkspaceDir, shell.Compare.Right!.WorkspaceDir);
+
+        history.OpenCommand.Execute(history.Runs.Single(r => r.Name == "own"));
+        Assert.Equal(RunMode.Analyze, shell.Mode);
+        Assert.True(shell.ShowModes);
+        shell.Mode = RunMode.Run;
+        Assert.Same(shell.RunPage, shell.CurrentPage);
+        Assert.True(shell.RunPage.ShowsRecord);
+        shell.Mode = RunMode.Setup;
+        Assert.Same(shell.NewRun, shell.CurrentPage);
+        Assert.Equal(1, shell.NewRun.Editor.Config!.Seed);
+        shell.Mode = RunMode.Analyze;
+        Assert.Equal("own", Assert.IsType<RunDetailViewModel>(shell.CurrentPage).Title);
+        // New Run from the sidebar starts afresh.
+        shell.SelectedItem = shell.NewRunItem;
+        Assert.False(shell.CanAnalyze);
+        Assert.Same(shell.NewRunItem, shell.SelectedTool);
+        shell.SelectedItem = shell.HistoryItem;
+        Assert.Null(shell.SelectedTool);
+        Assert.Same(shell.HistoryItem, shell.SelectedFooter);
     }
 
     [Fact]

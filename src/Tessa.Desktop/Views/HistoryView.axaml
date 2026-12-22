@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Design.Localization"
+             x:Class="Tessa.Desktop.Views.HistoryView"
+             x:DataType="vm:HistoryViewModel">
+  <!-- History: the runs table (filters above, hint below) and, beside it, the studies and the
+       tessellation files. The search field is in the window toolbar (HistoryToolbar). -->
+  <Grid ColumnDefinitions="*,Auto">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="20,18,20,16">
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,14">
+        <RadioButton Classes="chip" GroupName="historyFilter" Content="{l:T 'All'}"
+                     IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+        <RadioButton Classes="chip" GroupName="historyFilter" Content="{l:T 'Runs'}"
+                     IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=Runs}" />
+        <RadioButton Classes="chip" GroupName="historyFilter" Content="{l:T 'Studies'}"
+                     IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=Studies}" />
+        <RadioButton Classes="chip" GroupName="historyFilter" Content="{l:T 'Today'}"
+                     IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=Today}" />
+        <RadioButton Classes="chip" GroupName="historyFilter" Content="{l:T 'With warnings'}"
+                     IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=Warnings}" />
+      </StackPanel>
+
+      <Border Grid.Row="1" Classes="group" Padding="0" ClipToBounds="True">
+        <Panel>
+          <TableView Name="RunTable" ItemsSource="{Binding Runs}" SelectionMode="Multiple"
+                     AutomationProperties.Name="{l:T 'Runs'}">
+            <TableView.ContextMenu>
+              <ContextMenu Name="RunMenu" Opening="OnRunMenuOpening">
+                <MenuItem Header="{l:T 'Open in Analyze'}" Click="OnOpen" />
+                <MenuItem Header="{l:T 'Compare'}" Command="{Binding CompareSelectedCommand}" />
+                <Separator />
+                <MenuItem Header="{l:T 'Remove from History'}" Click="OnRemove" />
+                <MenuItem Name="TrashItem" Header="{l:T 'Move to Trash…'}" Click="OnMoveToTrash" />
+                <Separator />
+                <MenuItem Header="{l:T 'Show in Finder'}" Click="OnReveal" />
+              </ContextMenu>
+            </TableView.ContextMenu>
+            <TableView.Columns>
+              <TableViewColumn Header="{l:T 'Run'}" Binding="{Binding Name}" Width="*" />
+              <TableViewColumn Header="{l:T 'Study'}" Binding="{Binding StudyText}" Width="80" />
+              <TableViewColumn Header="κ" Binding="{Binding KappaText}" Width="44" HorizontalContentAlignment="Right" />
+              <TableViewColumn Header="ε" Binding="{Binding StrainText}" Width="52" HorizontalContentAlignment="Right" />
+              <TableViewColumn Header="{l:T 'Grains'}" Binding="{Binding GrainsText}" Width="60" HorizontalContentAlignment="Right" />
+              <TableViewColumn Header="{l:T 'Lamellae'}" Binding="{Binding LamellaeText}" Width="72" HorizontalContentAlignment="Right" />
+              <TableViewColumn Header="{l:T 'Time'}" Binding="{Binding TimeText}" Width="60" HorizontalContentAlignment="Right" />
+              <TableViewColumn Header="{l:T 'Finished'}" Binding="{Binding FinishedText}" Width="140" />
+              <TableViewColumn Header="{l:T 'Status'}" Width="84">
+                <TableViewColumn.CellTemplate>
+                  <DataTemplate DataType="vm:HistoryRun">
+                    <Border Classes="badge" Classes.success="{Binding IsDone}" Classes.warning="{Binding HasWarnings}" Margin="0,4">
+                      <TextBlock Text="{Binding StatusText}" />
+                    </Border>
+                  </DataTemplate>
+                </TableViewColumn.CellTemplate>
+              </TableViewColumn>
+            </TableView.Columns>
+          </TableView>
+          <TextBlock Classes="secondary" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" TextAlignment="Center"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360"
+                     Text="{l:T 'No runs yet. Runs you make, and runs in the results folders and studies you add, appear here.'}" />
+        </Panel>
+      </Border>
+
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+        <TextBlock Classes="callout secondary" VerticalAlignment="Center" TextWrapping="Wrap"
+                   Text="{l:T 'Double-click a run to open it in Analyze. Select two to compare them.'}" />
+        <Button Grid.Column="1" Content="{l:T 'Compare'}" Command="{Binding CompareSelectedCommand}" Margin="12,0,0,0" />
+      </Grid>
+    </Grid>
+
+    <!-- Studies and tessellation files: click one to open it. -->
+    <Border Grid.Column="1" Width="248" Background="{DynamicResource InspectorBrush}"
+            BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1,0,0,0">
+      <ScrollViewer>
+        <StackPanel Margin="18" Spacing="4">
+          <TextBlock Classes="sectionHeader" Text="{Binding Source={l:T 'Studies'}, Converter={StaticResource Upper}}" Margin="0,0,0,4" />
+          <TextBlock Classes="callout secondary" IsVisible="{Binding !HasStudies}" TextWrapping="Wrap"
+                     Text="{l:T 'No studies. File ▸ New Study… or Open Study…'}" />
+          <ItemsControl ItemsSource="{Binding Studies}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HistoryStudy">
+                <Button Classes="historyEntry" Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenStudyCommand}"
+                        CommandParameter="{Binding}" ToolTip.Tip="{Binding File}">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{l:T 'Remove from History'}" Click="OnRemoveEntry" />
+                      <MenuItem Header="{l:T 'Show in Finder'}" Click="OnRevealEntry" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="subheadline secondary num" Text="{Binding Progress}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Classes="sectionHeader" Text="{Binding Source={l:T 'Tessellations'}, Converter={StaticResource Upper}}"
+                     Margin="0,18,0,4" IsVisible="{Binding HasTessellations}" />
+          <ItemsControl ItemsSource="{Binding Tessellations}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:HistoryTessellation">
+                <Button Classes="historyEntry" Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenTessellationCommand}"
+                        CommandParameter="{Binding}" ToolTip.Tip="{Binding File}">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{l:T 'Remove from History'}" Click="OnRemoveEntry" />
+                      <MenuItem Header="{l:T 'Show in Finder'}" Click="OnRevealEntry" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="subheadline secondary num" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

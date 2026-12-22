@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -21,26 +20,26 @@ public interface IDialogs
     Task<bool> ConfirmAsync(string title, string message, string confirmLabel);
 }
 
-public sealed record SidebarHeader(string Title);
-
-public sealed record SidebarItem(string Title, string? Subtitle, string IconKey, Func<IPage> Page, RunSummary? Run = null,
-    string? StudyFile = null, string? TessFile = null)
+// A row of the sidebar: a tool page, or History with its run count.
+public sealed partial class SidebarItem(string title, string iconKey, Func<IPage> page) : ObservableObject
 {
-    public bool HasSubtitle => Subtitle is not null;
-    public bool IsModified => Run?.IsReferenceModel == false;
-    public string? Tooltip => Run?.WorkspaceDir ?? StudyFile ?? TessFile;
-    public bool IsRun => Run is not null;
+    public string Title { get; } = title;
+    public string IconKey { get; } = iconKey;
+    public Func<IPage> Page { get; } = page;
 
-    // Runs, studies and tessellations can be taken off the sidebar; New Run and the tools can't.
-    public bool CanRemove => Run is not null || StudyFile is not null || TessFile is not null;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasBadge))] private string? _badge;
+
+    public bool HasBadge => Badge is not null;
 }
+
+// The modes of a run in the toolbar: edit its configuration, watch it run, look at the result.
+public enum RunMode { Setup, Run, Analyze }
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     private readonly SettingsStore _settings;
     private readonly SimulationService _simulation;
     private CancellationTokenSource? _runCancellation;
-    private object? _lastSelection;
     private readonly Dictionary<string, StudyViewModel> _studies = new(StringComparer.Ordinal);
 
     public MainWindowViewModel(SettingsStore settings)
@@ -52,11 +51,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _sidebarVisible = settings.Current.SidebarVisible;
         _inspectorVisible = settings.Current.InspectorVisible;
 
-        NewRunItem = new SidebarItem(L.T("New Run"), null, "IconNew", () => NewRun);
-        GrainStructureItem = new SidebarItem(L.T("Grain Structure"), null, "IconGrains", () => GrainStructure);
-        OrientationsItem = new SidebarItem(L.T("Orientation Sampling"), null, "IconOrientation", () => Orientations);
-        RegressionItem = new SidebarItem(L.T("Regression"), null, "IconRegression", () => Regression);
-        CompareItem = new SidebarItem(L.T("Compare Runs"), null, "IconCompare", () => Compare);
+        NewRunItem = new SidebarItem(L.T("New Run"), "IconNew", () => NewRun);
+        GrainStructureItem = new SidebarItem(L.T("Grain Structure"), "IconGrains", () => GrainStructure);
+        OrientationsItem = new SidebarItem(L.T("Orientation Sampling"), "IconOrientation", () => Orientations);
+        RegressionItem = new SidebarItem(L.T("Regression"), "IconRegression", () => Regression);
+        CompareItem = new SidebarItem(L.T("Compare"), "IconCompare", () => Compare);
+        HistoryItem = new SidebarItem(L.T("History"), "IconHistory", () => History);
+        ToolItems = [NewRunItem, GrainStructureItem, OrientationsItem, RegressionItem, CompareItem];
+        FooterItems = [HistoryItem];
+
+        History.OpenRequested += (_, row) => OpenRun(row.Run);
+        History.CompareRequested += (_, pair) => CompareRuns(pair.Left.Run, pair.Right.Run);
+        History.OpenStudyRequested += (_, study) => OpenStudy(study.File);
+        History.OpenTessellationRequested += (_, tess) => OpenTessellation(tess.File);
 
         RefreshRuns();
         SelectedItem = NewRunItem;
@@ -65,6 +72,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public IDialogs? Dialogs { get; set; }
 
     public NewRunViewModel NewRun { get; }
+    public RunProgressViewModel RunPage { get; } = new();
+    public HistoryViewModel History { get; } = new();
     public GrainStructureViewModel GrainStructure { get; } = new();
     public OrientationsViewModel Orientations { get; } = new();
     public RegressionViewModel Regression { get; } = new();
@@ -75,58 +84,112 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public SidebarItem OrientationsItem { get; }
     public SidebarItem RegressionItem { get; }
     public SidebarItem CompareItem { get; }
+    public SidebarItem HistoryItem { get; }
 
-    public ObservableCollection<object> SidebarItems { get; } = [];
+    // The sidebar holds tools only; History (and Settings) sit at its foot.
+    public IReadOnlyList<SidebarItem> ToolItems { get; }
+    public IReadOnlyList<SidebarItem> FooterItems { get; }
 
-    [ObservableProperty] private object? _selectedItem;
+    // The page chosen in the sidebar (null while a run is shown: the toolbar's modes say where
+    // you are). The two sidebar lists each show the selection when it is one of theirs.
+    [ObservableProperty] private SidebarItem? _selectedItem;
+    [ObservableProperty] private SidebarItem? _selectedTool;
+    [ObservableProperty] private SidebarItem? _selectedFooter;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton))]
+    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
+        nameof(Mode), nameof(ShowModes), nameof(ShowRunAgainButton), nameof(ShowProgress))]
     [NotifyCanExecuteChangedFor(nameof(HideCurrentRunCommand), nameof(TrashCurrentRunCommand))]
     private IPage? _currentPage;
+
+    // The run the toolbar's modes are about: the one shown in Analyze, whose configuration
+    // Setup edits and whose record Run shows. Null on a fresh New Run.
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanAnalyze), nameof(ShowRunAgainButton))] private RunDetailViewModel? _contextRun;
+
     [ObservableProperty] private bool _sidebarVisible;
     [ObservableProperty] private bool _inspectorVisible;
 
     // Run state (shown in the toolbar on every page).
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand))] [NotifyPropertyChangedFor(nameof(ShowRunButton))] private bool _isRunning;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowRunButton), nameof(ShowRunAgainButton), nameof(ShowProgress))]
+    private bool _isRunning;
     [ObservableProperty] private double _progressFraction;
-    [ObservableProperty] private string? _progressText;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowProgress))] private string? _progressText;
     [ObservableProperty] private string? _runError;
 
     public object? Inspector => CurrentPage?.Inspector;
 
-    // Pages without an inspector (Compare) show no empty panel.
+    // Pages without an inspector (Compare, History) show no empty panel.
     public bool InspectorShown => InspectorVisible && Inspector is not null;
     public bool IsRunPage => CurrentPage is RunDetailViewModel;
     public bool IsStudyPage => CurrentPage is StudyViewModel;
 
-    // The Run button belongs to New Run; Stop and the progress stay visible everywhere.
+    // Setup | Run | Analyze: shown on the pages of a run.
+    public bool ShowModes => CurrentPage is NewRunViewModel or RunProgressViewModel or RunDetailViewModel;
+    public bool CanAnalyze => ContextRun is not null;
+
+    public RunMode Mode
+    {
+        get => CurrentPage switch
+        {
+            RunProgressViewModel => RunMode.Run,
+            RunDetailViewModel => RunMode.Analyze,
+            _ => RunMode.Setup,
+        };
+        set
+        {
+            if (value != Mode) ShowMode(value);
+        }
+    }
+
+    // The primary action: Run in Setup; Run Again… (back to Setup with the run's settings)
+    // for a finished run. Stop and the progress stay visible everywhere while running.
     public bool ShowRunButton => CurrentPage is NewRunViewModel && !IsRunning;
-    public bool HasRuns => SidebarItems.OfType<SidebarItem>().Any(i => i.Run is not null);
+    public bool ShowRunAgainButton => !IsRunning && ContextRun is { HasManifest: true } && CurrentPage is RunDetailViewModel or RunProgressViewModel;
+
+    // The Run page shows the progress itself.
+    public bool ShowProgress => ProgressText is not null && CurrentPage is not RunProgressViewModel;
+
+    public int RunCount => History.AllRuns.Count;
+    public bool HasRuns => RunCount > 0;
 
     // Raised for the view to open windows.
     public event EventHandler? SettingsRequested;
     public event EventHandler? AboutRequested;
 
-    partial void OnSelectedItemChanged(object? value)
+    private bool _navigating;
+
+    partial void OnSelectedItemChanged(SidebarItem? value)
     {
-        if (value is SidebarHeader)
+        SelectedTool = value is not null && ToolItems.Contains(value) ? value : null;
+        SelectedFooter = value is not null && FooterItems.Contains(value) ? value : null;
+        if (_navigating || value is null) return;
+        // New Run from the sidebar starts afresh: no run in context.
+        if (value == NewRunItem)
         {
-            // Headers are not selectable: keep the previous selection.
-            SelectedItem = _lastSelection;
-            return;
+            ContextRun = null;
+            _setupFor = null;
         }
-        _lastSelection = value;
-        if (value is SidebarItem item)
+        try
         {
-            try
-            {
-                CurrentPage = item.Page();
-            }
-            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException)
-            {
-                RunError = L.F("Could not open {0}: {1}", item.Title, ex.Message);
-            }
+            CurrentPage = value.Page();
         }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            RunError = L.F("Could not open {0}: {1}", value.Title, ex.Message);
+        }
+    }
+
+    // A list writes null back when the selection moves to the other list: ignore that.
+    partial void OnSelectedToolChanged(SidebarItem? value)
+    {
+        if (value is not null) SelectedItem = value;
+    }
+
+    partial void OnSelectedFooterChanged(SidebarItem? value)
+    {
+        if (value is not null) SelectedItem = value;
     }
 
     partial void OnCurrentPageChanged(IPage? oldValue, IPage? newValue)
@@ -141,6 +204,48 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             OnPropertyChanged(nameof(Inspector));
             OnPropertyChanged(nameof(InspectorShown));
+        }
+    }
+
+    // Shows a page that isn't a sidebar row's (a mode of the run in context), keeping New Run
+    // selected only for a fresh New Run.
+    private void Show(IPage page)
+    {
+        _navigating = true;
+        try
+        {
+            SelectedItem = page == NewRun && ContextRun is null ? NewRunItem : null;
+        }
+        finally
+        {
+            _navigating = false;
+        }
+        CurrentPage = page;
+    }
+
+    // Setup loads the context run's configuration (with its seed) once per run.
+    private string? _setupFor;
+
+    private void ShowMode(RunMode mode)
+    {
+        switch (mode)
+        {
+            case RunMode.Setup:
+                if (ContextRun is { Manifest: { } manifest } run && _setupFor != run.Summary.WorkspaceDir &&
+                    manifest["config"] is JsonObject config)
+                {
+                    NewRun.LoadFromRun(config, run.Summary.Name);
+                    _setupFor = run.Summary.WorkspaceDir;
+                }
+                Show(NewRun);
+                break;
+            case RunMode.Run:
+                if (!IsRunning) RunPage.Run = ContextRun;
+                Show(RunPage);
+                break;
+            case RunMode.Analyze:
+                if (ContextRun is { } r) Show(r);
+                break;
         }
     }
 
@@ -177,57 +282,71 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    // ── Navigation ──────────────────────────────────────────────────────────
+    // ── History ─────────────────────────────────────────────────────────────
 
     [RelayCommand]
     public void RefreshRuns()
     {
         var folders = _settings.Current.ResultFolders.ToList();
         if (NewRun.Editor.Config is { } config) folders.Add(config.TargetPath);
-        // Runs of a study are shown on its page, not here; hidden runs not at all.
         var hidden = _settings.Current.HiddenRuns.ToHashSet(StringComparer.Ordinal);
-        var runs = RunLibrary.Discover(folders.Distinct(StringComparer.Ordinal))
-            .Where(r => !IsStudyRun(r.WorkspaceDir) && !hidden.Contains(Path.GetFullPath(r.WorkspaceDir)))
-            .Take(50).ToList();
+        bool Shown(RunSummary r) => !hidden.Contains(Path.GetFullPath(r.WorkspaceDir));
 
-        var selected = SelectedItem;
-        SidebarItems.Clear();
-        SidebarItems.Add(new SidebarHeader(L.T("Simulation")));
-        SidebarItems.Add(NewRunItem);
-        SidebarItems.Add(new SidebarHeader(L.T("Runs")));
-        foreach (var run in runs)
-            SidebarItems.Add(new SidebarItem(run.Name, run.Subtitle, "IconRun", () => new RunDetailViewModel(run), run));
-        var studies = _settings.Current.StudyFiles.Where(File.Exists).ToList();
-        if (studies.Count > 0)
+        // Runs of their own, then the runs of each study (marked with the study's name).
+        var rows = RunLibrary.Discover(folders.Distinct(StringComparer.Ordinal))
+            .Where(r => !IsStudyRun(r.WorkspaceDir) && Shown(r))
+            .Select(r => new HistoryRun(r, null))
+            .ToList();
+        var studyFiles = _settings.Current.StudyFiles.Where(File.Exists).ToList();
+        foreach (var file in studyFiles)
         {
-            SidebarItems.Add(new SidebarHeader(L.T("Studies")));
-            foreach (var file in studies)
-                SidebarItems.Add(StudyItem(file));
+            if (StudyRunsDirectory(file) is not { } dir) continue;
+            var name = StudyName(file);
+            rows.AddRange(RunLibrary.Discover([dir]).Where(Shown).Select(r => new HistoryRun(r, name)));
         }
-        var tessellations = _settings.Current.TessellationFiles.Where(File.Exists).ToList();
-        if (tessellations.Count > 0)
-        {
-            SidebarItems.Add(new SidebarHeader(L.T("Tessellations")));
-            foreach (var file in tessellations)
-                SidebarItems.Add(new SidebarItem(Path.GetFileName(file), TessellationViewModel.Describe(file), "IconGrains",
-                    () => Tessellation(file), TessFile: file));
-        }
-        SidebarItems.Add(new SidebarHeader(L.T("Tools")));
-        SidebarItems.Add(GrainStructureItem);
-        SidebarItems.Add(OrientationsItem);
-        SidebarItems.Add(CompareItem);
-        SidebarItems.Add(RegressionItem);
-        Compare.SetRuns(runs);
+        rows = rows.OrderByDescending(r => r.Run.Created).ToList();
+
+        History.SetContents(rows,
+            studyFiles.Select(f => new HistoryStudy(f, StudyName(f), _studies.TryGetValue(f, out var open) ? open.Subtitle : StoredProgress(f))),
+            _settings.Current.TessellationFiles.Where(File.Exists)
+                .Select(f => new HistoryTessellation(f, Path.GetFileName(f), TessellationViewModel.Describe(f))));
+        HistoryItem.Badge = rows.Count > 0 ? rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        Compare.SetRuns(rows.Select(r => r.Run).ToList());
+        OnPropertyChanged(nameof(RunCount));
         OnPropertyChanged(nameof(HasRuns));
         ShowHiddenRunsCommand.NotifyCanExecuteChanged();
+    }
 
-        // Keep the selection on the same run after a refresh.
-        if (selected is SidebarItem { Run: { } r })
-            SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.Run?.WorkspaceDir == r.WorkspaceDir) ?? NewRunItem;
-        else if (selected is SidebarItem { StudyFile: { } f })
-            SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == f) ?? NewRunItem;
-        else if (selected is SidebarItem { TessFile: { } t })
-            SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.TessFile == t) ?? NewRunItem;
+    // Opens a run in Analyze (from History, a study or a finished run).
+    public void OpenRun(RunSummary run)
+    {
+        if (ContextRun?.Summary.WorkspaceDir != run.WorkspaceDir)
+        {
+            try
+            {
+                ContextRun = new RunDetailViewModel(run);
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                RunError = L.F("Could not open {0}: {1}", run.Name, ex.Message);
+                return;
+            }
+            _setupFor = null;
+        }
+        Show(ContextRun);
+    }
+
+    // Opens a run of a study by its folder.
+    public void OpenRun(string workspaceDir)
+    {
+        if (RunLibrary.Discover([workspaceDir]).FirstOrDefault() is { } run) OpenRun(run);
+    }
+
+    // Compare with two runs chosen (History's selection).
+    public void CompareRuns(RunSummary left, RunSummary right)
+    {
+        Compare.Show(left, right);
+        SelectedItem = CompareItem;
     }
 
     // ── Tessellation files ──────────────────────────────────────────────────
@@ -248,7 +367,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         file = Path.GetFullPath(file);
         _settings.AddTessellation(file);
         RefreshRuns();
-        SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.TessFile == file);
+        try
+        {
+            Show(Tessellation(file));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
+        {
+            RunError = L.F("Could not open {0}: {1}", Path.GetFileName(file), ex.Message);
+        }
     }
 
     [RelayCommand]
@@ -270,7 +396,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         _settings.RemoveTessellation(file);
         _tessellations.Remove(Path.GetFullPath(file));
-        Removed(i => i.TessFile == file);
+        Removed(CurrentPage is TessellationViewModel t && t.FilePath == Path.GetFullPath(file));
     }
 
     // ── Studies ─────────────────────────────────────────────────────────────
@@ -283,11 +409,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                File.Exists(Path.Combine(Path.GetDirectoryName(runs)!, "study.json"));
     }
 
-    private SidebarItem StudyItem(string file)
+    private static string StudyName(string file) => Path.GetFileName(Path.GetDirectoryName(file)) ?? file;
+
+    private static string? StudyRunsDirectory(string file)
     {
-        string? subtitle = _studies.TryGetValue(file, out var open) ? open.Subtitle : StoredProgress(file);
-        return new SidebarItem(Path.GetFileName(Path.GetDirectoryName(file)) ?? file, subtitle, "IconStudy",
-            () => Study(file), StudyFile: file);
+        try
+        {
+            var dir = Tessa.Studies.StudyRunner.RunsDirectory(Tessa.Studies.StudyDefinition.Load(file));
+            return Directory.Exists(dir) ? dir : null;
+        }
+        catch (Exception ex) when (ex is Tessa.Studies.StudyException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // "Study · 12 of 40 runs done" from the study's folder (null if it can't be read).
@@ -323,19 +457,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 Regression.Formula = "vl ~ " + string.Join(" * ", d.Grid.Select(a => Tessa.Studies.StudySummary.ColumnName(a.Key)));
             SelectedItem = RegressionItem;
         };
-        study.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IPage.Subtitle)) UpdateStudyItem(study); };
+        study.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IPage.Subtitle)) History.UpdateStudy(study.FilePath, study.Subtitle);
+        };
         _studies[file] = study;
         return study;
-    }
-
-    private void UpdateStudyItem(StudyViewModel study)
-    {
-        int index = SidebarItems.IndexOf(SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == study.FilePath)!);
-        if (index < 0) return;
-        bool selected = SelectedItem == SidebarItems[index];
-        var item = StudyItem(study.FilePath);
-        SidebarItems[index] = item;
-        if (selected) SelectedItem = item; // the same page
     }
 
     public void OpenStudy(string file)
@@ -343,16 +470,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         file = Path.GetFullPath(file);
         _settings.AddStudy(file);
         RefreshRuns();
-        SelectedItem = SidebarItems.OfType<SidebarItem>().FirstOrDefault(i => i.StudyFile == file);
-    }
-
-    // Opens a run of a study (not listed in the sidebar).
-    public void OpenRun(string workspaceDir)
-    {
-        var run = RunLibrary.Discover([workspaceDir]).FirstOrDefault();
-        if (run is null) return;
-        SelectedItem = null;
-        CurrentPage = new RunDetailViewModel(run);
+        Show(Study(file));
     }
 
     [RelayCommand]
@@ -407,22 +525,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     // The study's files stay; a running study has to be stopped first.
     private void RemoveStudy(string file)
     {
+        bool showing = CurrentPage is StudyViewModel shown && shown.FilePath == Path.GetFullPath(file);
         if (_studies.TryGetValue(Path.GetFullPath(file), out var study))
         {
             if (study.IsRunning)
             {
-                RunError = L.T("Stop the study before removing it from the sidebar.");
+                RunError = L.T("Stop the study before removing it from History.");
                 return;
             }
             _studies.Remove(study.FilePath);
             study.Dispose();
         }
         _settings.RemoveStudy(file);
-        Removed(i => i.StudyFile == file);
+        Removed(showing);
     }
 
     [RelayCommand]
     private void ShowNewRun() => SelectedItem = NewRunItem;
+
+    [RelayCommand]
+    private void ShowHistory() => SelectedItem = HistoryItem;
 
     [RelayCommand]
     private void ToggleSidebar() => SidebarVisible = !SidebarVisible;
@@ -511,21 +633,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshRuns();
     }
 
-    // ── Removing from the sidebar ───────────────────────────────────────────
+    // ── Removing from History ───────────────────────────────────────────────
 
-    // Right-click ▸ Remove from Sidebar, or the row's ×: a run is hidden (its files stay; View
+    // History ▸ right-click ▸ Remove from History: a run is hidden (its files stay; Simulation
     // ▸ Show Hidden Runs brings it back), a study or tessellation is taken off the list.
-    public void RemoveFromSidebar(SidebarItem item)
+    public void RemoveFromHistory(object entry)
     {
-        if (item.Run is { } run) HideRun(run);
-        else if (item.StudyFile is { } study) RemoveStudy(study);
-        else if (item.TessFile is { } tess) RemoveTessellation(tess);
+        switch (entry)
+        {
+            case HistoryRun run: HideRun(run.Run); break;
+            case HistoryStudy study: RemoveStudy(study.File); break;
+            case HistoryTessellation tess: RemoveTessellation(tess.File); break;
+        }
     }
+
+    private bool IsShown(RunSummary run) =>
+        CurrentPage is RunDetailViewModel page && page.Summary.WorkspaceDir == run.WorkspaceDir ||
+        CurrentPage is RunProgressViewModel && ContextRun?.Summary.WorkspaceDir == run.WorkspaceDir;
 
     private void HideRun(RunSummary run)
     {
+        bool showing = IsShown(run);
         _settings.HideRun(run.WorkspaceDir);
-        Removed(i => i.Run?.WorkspaceDir == run.WorkspaceDir);
+        if (ContextRun?.Summary.WorkspaceDir == run.WorkspaceDir) ContextRun = null;
+        Removed(showing);
     }
 
     // Moves the run's folder to the Trash after asking; it can be put back from there.
@@ -539,8 +670,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             L.T("Move to Trash"));
         if (!confirmed) return;
         // Leave the run's page first, so nothing of it is open.
-        bool showing = CurrentPage is RunDetailViewModel page && page.Summary.WorkspaceDir == run.WorkspaceDir;
-        if (showing) SelectedItem = NewRunItem;
+        bool showing = IsShown(run);
+        if (showing) SelectedItem = HistoryItem;
+        if (ContextRun?.Summary.WorkspaceDir == run.WorkspaceDir) ContextRun = null;
         try
         {
             Trash.Move(run.WorkspaceDir);
@@ -551,14 +683,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         _settings.ForgetHiddenRun(run.WorkspaceDir);
-        Removed(i => i.Run?.WorkspaceDir == run.WorkspaceDir);
+        Removed(false);
     }
 
-    // After removing an item: refresh, and leave its page if it was showing.
-    private void Removed(Func<SidebarItem, bool> wasItem)
+    // After removing an entry: refresh, and leave its page for History if it was showing.
+    private void Removed(bool wasShowing)
     {
-        if (SelectedItem is SidebarItem item && wasItem(item)) SelectedItem = NewRunItem;
         RefreshRuns();
+        if (wasShowing) SelectedItem = HistoryItem;
     }
 
     private static long FolderSize(string dir)
@@ -573,22 +705,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    // The menu bar's versions act on the run shown (one listed in the sidebar, not a study's).
-    private RunSummary? CurrentSidebarRun =>
+    // The menu bar's versions act on the run shown (one of its own, not a study's).
+    private RunSummary? CurrentOwnRun =>
         CurrentPage is RunDetailViewModel page && !IsStudyRun(page.Summary.WorkspaceDir) ? page.Summary : null;
 
-    private bool HasCurrentSidebarRun() => CurrentSidebarRun is not null;
+    private bool HasCurrentOwnRun() => CurrentOwnRun is not null;
 
-    [RelayCommand(CanExecute = nameof(HasCurrentSidebarRun))]
+    [RelayCommand(CanExecute = nameof(HasCurrentOwnRun))]
     private void HideCurrentRun()
     {
-        if (CurrentSidebarRun is { } run) HideRun(run);
+        if (CurrentOwnRun is { } run) HideRun(run);
     }
 
-    [RelayCommand(CanExecute = nameof(HasCurrentSidebarRun))]
+    [RelayCommand(CanExecute = nameof(HasCurrentOwnRun))]
     private async Task TrashCurrentRunAsync()
     {
-        if (CurrentSidebarRun is { } run) await MoveRunToTrashAsync(run);
+        if (CurrentOwnRun is { } run) await MoveRunToTrashAsync(run);
     }
 
     private bool HasHiddenRuns() => _settings.Current.HiddenRuns.Count > 0;
@@ -604,6 +736,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanRun() => !IsRunning && NewRun.Editor.IsValid;
 
+    // Runs New Run's configuration: the toolbar moves to Run, and to Analyze when it's done.
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {
@@ -612,6 +745,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RunError = null;
         ProgressFraction = 0;
         ProgressText = L.T("Starting…");
+        RunPage.Begin(NewRun.Editor.DisplayName);
+        Show(RunPage);
         _runCancellation = new CancellationTokenSource();
 
         // Progress<T> marshals reports back to the UI thread.
@@ -621,6 +756,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             ProgressText = p.Total > 0
                 ? L.P(p.Total, "{0} — {1} of {2} grains", L.T(p.Message), p.Completed, p.Total)
                 : L.F("{0} ({1} of {2})", L.T(p.Message), p.StageNumber, PipelineProgress.StageCount);
+            RunPage.Report(ProgressFraction, ProgressText, L.T(p.Message));
         });
 
         try
@@ -628,19 +764,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var result = await _simulation.RunAsync(config, null, NewRun.RunNeper, progress, _runCancellation.Token);
             ProgressText = L.F("Finished {0} in {1:0.0} s", result.RunId, result.Duration.TotalSeconds);
             ProgressFraction = 1;
+            RunPage.End(ProgressText);
             _settings.AddResultFolder(config.TargetPath);
             RefreshRuns();
-            SelectedItem = SidebarItems.OfType<SidebarItem>()
-                .FirstOrDefault(i => i.Run?.WorkspaceDir == result.Workspace.WorkspaceDir) ?? SelectedItem;
+            if (History.AllRuns.FirstOrDefault(r => r.Run.WorkspaceDir == result.Workspace.WorkspaceDir) is { } row)
+                OpenRun(row.Run);
+            else
+                OpenRun(result.Workspace.WorkspaceDir);
+            // Its Setup is the editor as it is (not reloaded from the run, which would replace
+            // an empty seed with the one drawn).
+            if (ContextRun is { } ran) _setupFor = ran.Summary.WorkspaceDir;
         }
         catch (OperationCanceledException)
         {
             ProgressText = L.T("Run stopped.");
+            RunPage.End(ProgressText);
         }
         catch (Exception ex)
         {
             ProgressText = null;
             RunError = ex.Message;
+            RunPage.End(ex.Message);
         }
         finally
         {
@@ -675,22 +819,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         switch (CurrentPage)
         {
             case RunDetailViewModel run: Shell.Reveal(run.Summary.WorkspaceDir); break;
+            case RunProgressViewModel when ContextRun is { } run: Shell.Reveal(run.Summary.WorkspaceDir); break;
             case NewRunViewModel { Editor.FilePath: { } path }: Shell.Reveal(path); break;
             case StudyViewModel study: Shell.Reveal(study.FilePath); break;
             case TessellationViewModel tess: Shell.Reveal(tess.FilePath); break;
         }
     }
 
-    // Opens the configuration of the current run in New Run (with its seed), to repeat or vary it.
+    // Opens the configuration of the run in context in Setup (with its seed), to repeat or vary it.
     [RelayCommand]
     private void RerunCurrent()
     {
-        if (CurrentPage is not RunDetailViewModel { Manifest: { } manifest } run) return;
-        if (manifest["config"] is JsonObject config)
-        {
-            NewRun.LoadFromRun(config, run.Summary.Name);
-            SelectedItem = NewRunItem;
-        }
+        if (ContextRun is not { HasManifest: true } || CurrentPage is not (RunDetailViewModel or RunProgressViewModel)) return;
+        _setupFor = null;
+        ShowMode(RunMode.Setup);
     }
 
     [RelayCommand]

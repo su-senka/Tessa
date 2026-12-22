@@ -4,10 +4,9 @@ using Avalonia.Platform;
 
 namespace Tessa.Desktop.Services;
 
-// The window buttons (close, minimise, zoom) inside the floating sidebar panel. macOS puts them
-// 9 pt from the left and 6 pt from the top of the window, on the rounded corner of the panel
-// (inset 8 pt); here they are centred on the 52-pt toolbar row and as far from the panel's
-// left edge as from its top, like Electron's trafficLightPosition. AppKit lays the title bar
+// The window buttons (close, minimise, zoom) in the top-left corner of the sidebar. macOS puts
+// them 9 pt from the left and 6 pt from the top of the window; here they are centred on the
+// 52-pt toolbar row, above the sidebar's first section, like Electron's trafficLightPosition. AppKit lays the title bar
 // out again on resizing, activation and full screen, so the window calls Place after those.
 // (An empty unified NSToolbar, the usual way to move them, has no effect on Avalonia's window.)
 public static class MacWindowChrome

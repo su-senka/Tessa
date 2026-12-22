@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Design.Localization"
+             x:Class="Tessa.Desktop.Views.HistoryToolbar"
+             x:DataType="vm:HistoryViewModel">
+  <!-- History's part of the window toolbar: the search field on the trailing edge. -->
+  <TextBox Classes="search" Width="260" HorizontalAlignment="Right" VerticalAlignment="Center"
+           Text="{Binding Search}" PlaceholderText="{l:T 'Search runs, studies, parameters'}"
+           AutomationProperties.Name="{l:T 'Search runs'}">
+    <TextBox.InnerLeftContent>
+      <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="8,0,0,0"
+                Foreground="{DynamicResource TextTertiaryBrush}" />
+    </TextBox.InnerLeftContent>
+  </TextBox>
+</UserControl>
