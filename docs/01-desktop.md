@@ -42,24 +42,28 @@ dotnet run --project src/Tessa.Desktop
   (…) menu and in the File menu.
 - **Section** — an exact planar cut through the run's nested tessellation
   (`artifacts/geometry/nested.tess`): every grain, matrix layer and twin lamella the plane
-  crosses, as polygons computed from the geometry (no mesh, no voxels). The plane is
-  perpendicular to x, y or z, or oblique (azimuth and elevation of its normal), and the slider
-  moves it through the cube. Colour by:
+  crosses, as polygons computed from the geometry (no mesh, no voxels), next to the 3D block
+  it cuts (below). One of the two fills the view, the other is a thumbnail in the top right
+  corner: click it (or *Section* | *3D*) to swap them. The plane is perpendicular to x, y or
+  z, or oblique (azimuth and elevation of its normal); the sliders move it through the cube,
+  or drag it in the 3D view. Colour by:
   - *Orientation* — cubic inverse pole figure colours (red [001], green [101], blue [111]) of
     the section normal or of x, y or z, with the colour key;
   - *Phase* — matrix or lamella;
   - *Grain* — one colour per grain, lamellae darker;
-  - *Twinning propensity*;
+  - *Twinning propensity* — viridis;
   - *Twin fraction error* — the grain's twin fraction inside the cube against the solver's
     target (`fraction_check.csv`), blue below, red above; untwinned grains grey.
 
-  *Twinned grains only* and *Propensity at least* fade the other grains. Clicking a polygon
+  The legend floats in the bottom left corner of the view, a few numbers in the bottom right
+  (grains, the share twinned, how many grains the section cuts and the lamellae's share of
+  its area). *Twinned grains only* and *Propensity at least* fade the other grains. Clicking a polygon
   selects its grain (outlined, with its details beside the map) and selects it in the Grains
   table; selecting a row in the table outlines the grain in the section. Runs made before
   Tessa wrote the geometry offer *Build Geometry*, which derives it from the run's
   configuration and results.
 
-  The share menu (top right of the section) also has **Export EBSD Map…**: the plane on screen
+  The share menu (top left of the view) also has **Export EBSD Map…**: the plane on screen
   as a virtual EBSD map, EDAX `.ang` or Oxford `.ctf` (from the file name's extension), on a
   square grid with step 0.0025 of the cube's edge, with the ground truth of every point
   (grain, lamella, phase, variant, exact orientation) in `<name>-truth.csv` beside it. The
@@ -67,10 +71,14 @@ dotnet run --project src/Tessa.Desktop
   `tessa ebsd` has the other options (step, hexagonal grid, noise, non-indexed points); see
   [ebsd.md](07-ebsd.md) for the formats and the Euler conventions.
 
-  **3D** shows the block instead: the plane cuts it (the part with n · p ≤ offset stays,
+  **3D** is the block: the plane cuts it (the part with n · p ≤ offset stays,
   capped by the exact section; *Cut at the plane* off shows the whole cube), with the same
-  colours. Drag to rotate, scroll to zoom, double-click to reset the view; clicking selects a
-  grain as in the section. In 3D the highlight filters hide the other grains. *Explode* moves
+  colours. The plane is drawn in the accent colour with a round handle: drag the handle to
+  move the plane along its normal, drag the plane's edge to tilt it (it becomes oblique); the
+  section follows as you drag. With the view focused the arrow keys move the plane (Shift:
+  bigger steps, Alt: tilt, Home/End: the ends, Escape cancels a drag). Elsewhere, drag to
+  rotate, scroll to zoom, double-click to reset the view; clicking selects a grain as in the
+  section. In 3D the highlight filters hide the other grains. *Explode* moves
   grains away from the cube's centre and spreads each grain's layers along its twin normal;
   *Only the selected grain* shows one grain and its lamellae. *Show the mesh* (after
   `tessa mesh`) draws the elements of `artifacts/mesh/2scale.inp` — the mesh Marc gets, after

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Tessa.Desktop.Localization;
 using Tessa.Desktop.Services;
@@ -7,17 +8,25 @@ namespace Tessa.Desktop.Views;
 
 public partial class SectionView : UserControl
 {
+    // Off when an inspector hosts the controls (SectionInspector): the view is then only the
+    // viewport.
+    public static readonly StyledProperty<bool> InspectorInlineProperty =
+        AvaloniaProperty.Register<SectionView, bool>(nameof(InspectorInline), true);
+
+    public bool InspectorInline { get => GetValue(InspectorInlineProperty); set => SetValue(InspectorInlineProperty, value); }
+
     public SectionView()
     {
         InitializeComponent();
         var button = ImageExport.Button(SuggestedName, (path, scale) =>
         {
-            SaveHost.Opacity = 0;
+            TopBar.Opacity = 0;
             try { ImageExport.SaveControl(ViewArea, path, scale); }
-            finally { SaveHost.Opacity = 1; }
+            finally { TopBar.Opacity = 1; }
             return Task.CompletedTask;
         });
         SaveHost.Content = button;
+        ViewArea.SizeChanged += (_, e) => FitInset(e.NewSize);
 
         // Runs (not tessellation files) can also be exported as a virtual EBSD map.
         if (button.Flyout is MenuFlyout menu)
@@ -31,6 +40,19 @@ public partial class SectionView : UserControl
             menu.Items.Add(item);
             DataContextChanged += (_, _) => separator.IsVisible = item.IsVisible = DataContext is SectionViewModel { IsRun: true };
         }
+    }
+
+    // The thumbnail takes about a quarter of the viewport's width (within limits); below
+    // CompactWidth the numbers are left out.
+    private const double CompactWidth = 600;
+
+    private void FitInset(Size size)
+    {
+        double width = Math.Clamp(Math.Round(size.Width * 0.26), 132, 248), height = Math.Round(width * 0.76);
+        Resources["InsetWidth"] = width;
+        Resources["InsetHeight"] = height;
+        Resources["BesideInsetMargin"] = new Thickness(16, 16, 16 + width + 16, 16);
+        ViewArea.Classes.Set("compact", size.Width < CompactWidth);
     }
 
     private string SuggestedName() => DataContext is SectionViewModel vm

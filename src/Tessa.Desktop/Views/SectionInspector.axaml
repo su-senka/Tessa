@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:views="using:Tessa.Desktop.Views"
+             xmlns:l="using:Tessa.Desktop.Localization"
+             x:Class="Tessa.Desktop.Views.SectionInspector"
+             x:DataType="vm:SectionViewModel">
+  <!-- The controls of the section view (plane, 3D, colour, highlight, the selected grain),
+       for an inspector to host: SectionView shows them in a column on its left unless its
+       InspectorInline is off. Width-agnostic; the host scrolls. -->
+  <StackPanel Spacing="6">
+    <Border Classes="segmentTrack" HorizontalAlignment="Left" Margin="0,0,0,6" IsVisible="{Binding Is3DGeometry}">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton Classes="segment" Content="{l:T 'Section'}" ToolTip.Tip="{l:T 'The section large, the 3D block in the corner'}"
+                     IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter=Section}" />
+        <RadioButton Classes="segment" Content="3D" ToolTip.Tip="{l:T 'The 3D block large, the section in the corner'}"
+                     IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter=ThreeD}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="headline" Text="{l:T 'Plane'}" Margin="4,0,4,0" IsVisible="{Binding Is3DGeometry}" />
+    <Border Classes="group" Padding="12,10" IsVisible="{Binding Is3DGeometry}">
+      <StackPanel Spacing="8">
+        <Border Classes="segmentTrack" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Classes="segment" Content="x" ToolTip.Tip="{l:T 'Plane perpendicular to x'}"
+                         IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=X}" />
+            <RadioButton Classes="segment" Content="y" ToolTip.Tip="{l:T 'Plane perpendicular to y'}"
+                         IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=Y}" />
+            <RadioButton Classes="segment" Content="z" ToolTip.Tip="{l:T 'Plane perpendicular to z'}"
+                         IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=Z}" />
+            <RadioButton Classes="segment" Content="{l:T 'Oblique'}" ToolTip.Tip="{l:T 'Any normal (azimuth, elevation)'}"
+                         IsChecked="{Binding Axis, Converter={StaticResource EnumEquals}, ConverterParameter=Oblique}" />
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="subheadline secondary" Text="{Binding PositionLabel}" />
+        <Slider Minimum="0" Maximum="1" Value="{Binding Position}" AutomationProperties.Name="{l:T 'Plane position'}" />
+        <StackPanel Spacing="2" IsVisible="{Binding IsOblique}">
+          <TextBlock Classes="subheadline secondary" Text="{l:T 'Azimuth of the normal'}" />
+          <Slider Minimum="0" Maximum="360" Value="{Binding Azimuth}" AutomationProperties.Name="{l:T 'Azimuth'}" />
+          <TextBlock Classes="subheadline secondary" Text="{l:T 'Elevation of the normal'}" />
+          <Slider Minimum="-90" Maximum="90" Value="{Binding Elevation}" AutomationProperties.Name="{l:T 'Elevation'}" />
+        </StackPanel>
+        <TextBlock Classes="subheadline secondary" Text="{Binding PlaneText}" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel Spacing="6" IsVisible="{Binding HasBlock}">
+      <TextBlock Classes="headline" Text="3D" Margin="4,8,4,0" />
+      <Border Classes="group" Padding="12,10">
+        <StackPanel Spacing="6">
+          <CheckBox Content="{l:T 'Cut at the plane'}" IsChecked="{Binding CutAtPlane}" />
+          <TextBlock Classes="subheadline secondary" Text="{Binding ExplodeLabel}" />
+          <Slider Minimum="0" Maximum="1" Value="{Binding Explode}" AutomationProperties.Name="{l:T 'Explode'}" />
+          <CheckBox Content="{Binding SelectedOnlyLabel}" IsChecked="{Binding SelectedOnly}" />
+          <CheckBox Content="{l:T 'Show the mesh'}" IsChecked="{Binding ShowMesh}" IsEnabled="{Binding HasMesh}" IsVisible="{Binding IsRun}" />
+          <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshCaption}" IsVisible="{Binding IsRun}" />
+          <StackPanel Spacing="6" IsVisible="{Binding ShowsMeshOptions}">
+            <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Text="{Binding MeshStats}" />
+            <CheckBox IsChecked="{Binding WorstOnly}">
+              <TextBlock Text="{Binding WorstText}" TextWrapping="Wrap" />
+            </CheckBox>
+            <Slider Minimum="1" Maximum="30" Value="{Binding WorstThreshold}" IsEnabled="{Binding WorstOnly}"
+                    TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{l:T 'Worst element threshold'}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <TextBlock Classes="headline" Text="{l:T 'Colour'}" Margin="4,8,4,0" />
+    <Border Classes="group" Padding="12,10">
+      <StackPanel Spacing="4">
+        <!-- A choice among up to seven: a pop-up button, not a column of radio buttons. -->
+        <ComboBox HorizontalAlignment="Stretch" SelectedValue="{Binding Coloring}" SelectedValueBinding="{ReflectionBinding Tag}"
+                  AutomationProperties.Name="{l:T 'Colour'}">
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.Orientation}" Content="{l:T 'Orientation (IPF)'}" IsEnabled="{Binding HasOrientations}"
+                        ToolTip.Tip="{l:T 'Needs the cells’ orientations (*ori in the file)'}" />
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.Phase}" Content="{l:T 'Phase (matrix, lamella)'}" IsVisible="{Binding IsRun}" />
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.Grain}" Content="{Binding GrainLabel}" />
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.Parent}" Content="{l:T 'Cell at the first scale'}" IsVisible="{Binding IsMultiscale}" />
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.Propensity}" Content="{l:T 'Twinning propensity'}" IsVisible="{Binding IsRun}" />
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.FractionError}" Content="{l:T 'Twin fraction error'}" IsVisible="{Binding IsRun}" />
+          <ComboBoxItem Tag="{x:Static vm:SectionColoring.ElementQuality}" Content="{l:T 'Element quality (mesh)'}" IsVisible="{Binding ShowsMeshOptions}"
+                        ToolTip.Tip="{l:T 'Smallest dihedral angle of each element'}" />
+        </ComboBox>
+        <TextBlock Classes="subheadline secondary" TextWrapping="Wrap" Margin="0,4,0,0"
+                   Text="{Binding SymmetryNote}" IsVisible="{Binding HasSymmetryNote}" />
+        <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding ShowsIpfReference}">
+          <TextBlock Classes="subheadline secondary" Text="{l:T 'Sample direction'}" />
+          <Border Classes="segmentTrack" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Classes="segment" Content="{l:T 'Normal'}" ToolTip.Tip="{l:T 'The section’s normal'}"
+                           IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=SectionNormal}" />
+              <RadioButton Classes="segment" Content="x"
+                           IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=X}" />
+              <RadioButton Classes="segment" Content="y"
+                           IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=Y}" />
+              <RadioButton Classes="segment" Content="z"
+                           IsChecked="{Binding IpfReference, Converter={StaticResource EnumEquals}, ConverterParameter=Z}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <StackPanel Spacing="6" IsVisible="{Binding IsRun}">
+    <TextBlock Classes="headline" Text="{l:T 'Highlight'}" Margin="4,8,4,0" />
+    <TextBlock Classes="subheadline secondary" Margin="4,0" TextWrapping="Wrap" IsVisible="{Binding HasBlock}"
+               Text="{l:T 'In 3D the other grains are hidden.'}" />
+    <Border Classes="group" Padding="12,10">
+      <StackPanel Spacing="6">
+        <CheckBox Content="{l:T 'Twinned grains only'}" IsChecked="{Binding TwinnedOnly}" />
+        <TextBlock Classes="subheadline secondary" Text="{l:T 'Propensity at least'}" />
+        <Slider Minimum="{Binding PropensityMinimum}" Maximum="{Binding PropensityMaximum}"
+                Value="{Binding PropensityThreshold}" AutomationProperties.Name="{l:T 'Propensity threshold'}" />
+      </StackPanel>
+    </Border>
+    </StackPanel>
+
+    <StackPanel Spacing="6" IsVisible="{Binding HasSelection}">
+      <Grid ColumnDefinitions="*,Auto" Margin="4,8,4,0">
+        <TextBlock Classes="headline" Text="{Binding SelectedTitle}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="{l:T 'Show in Grains'}" IsVisible="{Binding IsRun}"
+                Command="{Binding ShowInGrainsCommand}" />
+      </Grid>
+      <Border Classes="group" Padding="12,8">
+        <ItemsControl ItemsSource="{Binding SelectedRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:InfoRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                <TextBlock Classes="secondary" Text="{Binding Label}" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
