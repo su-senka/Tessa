@@ -763,9 +763,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var progress = new Progress<PipelineProgress>(p =>
         {
             ProgressFraction = p.OverallFraction;
-            ProgressText = p.Total > 0
-                ? L.P(p.Total, "{0} — {1} of {2} grains", L.T(p.Message), p.Completed, p.Total)
-                : L.F("{0} ({1} of {2})", L.T(p.Message), p.StageNumber, PipelineProgress.StageCount);
+            ProgressText = p.Total <= 0
+                ? L.F("{0} ({1} of {2})", L.T(p.Message), p.StageNumber, PipelineProgress.StageCount)
+                : p.Unit == ProgressUnit.Moves
+                    ? L.P(p.Total, "{0} — {1} of {2} moves", L.T(p.Message), p.Completed, p.Total)
+                    : L.P(p.Total, "{0} — {1} of {2} grains", L.T(p.Message), p.Completed, p.Total);
             RunPage.Report(ProgressFraction, ProgressText, L.T(p.Message));
         });
 
