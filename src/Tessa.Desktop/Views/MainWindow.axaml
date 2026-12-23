@@ -158,7 +158,7 @@
     </Border>
 
     <!-- Content: opaque; the toolbar spans the page and the inspector. -->
-    <Grid Grid.Column="1" RowDefinitions="52,Auto,*" ColumnDefinitions="*,Auto">
+    <Grid Grid.Column="1" Name="MainArea" RowDefinitions="52,Auto,*" ColumnDefinitions="*,Auto">
 
       <!-- Toolbar: the page or run title on the leading edge, the run's modes in the centre,
            the primary action and the inspector toggle on the trailing edge. The title and the

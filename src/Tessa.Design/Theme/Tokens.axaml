@@ -166,6 +166,8 @@
   <x:Double x:Key="SectionControlsWidth">270</x:Double>
   <x:Double x:Key="SettingsWidth">560</x:Double>
   <x:Double x:Key="AlertWidth">380</x:Double>
+  <!-- A NumericUpDown for a small count (Runs at a time). -->
+  <x:Double x:Key="StepperWidth">96</x:Double>
 
   <FontFamily x:Key="MonoFont">Menlo, SF Mono, Consolas, monospace</FontFamily>
 </ResourceDictionary>

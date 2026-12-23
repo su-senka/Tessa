@@ -42,6 +42,7 @@ public static class TextSize
         ["SectionControlsWidth"] = 270,
         ["SettingsWidth"] = 560,
         ["AlertWidth"] = 380,
+        ["StepperWidth"] = 96,
     };
 
     public static double Scale { get; private set; } = 1;

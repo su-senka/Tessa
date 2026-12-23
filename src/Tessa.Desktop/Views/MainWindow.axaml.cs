@@ -46,7 +46,8 @@ public partial class MainWindow : Window, IDialogs
             if (e.Source == Toolbar && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 BeginMoveDrag(e);
         };
-        TextSize.OnLookChanged(this, FitWidth);
+        TextSize.OnLookChanged(this, () => { FitToolbar(); FitWidth(); });
+        FitToolbar();
         Toolbar.DoubleTapped += (_, e) =>
         {
             if (e.Source == Toolbar) OnZoom(this, e);
@@ -77,6 +78,9 @@ public partial class MainWindow : Window, IDialogs
     // for the sidebar, the inspector and 616 of content, at the text size's panel widths.
     private static double NarrowWidth =>
         616 + (TextSize.Panels["SidebarWidth"] + TextSize.Panels["InspectorWidth"]) * TextSize.PanelScale;
+
+    // The toolbar grows with the text (52 px at 100 %) so the title's two lines fit.
+    private void FitToolbar() => MainArea.RowDefinitions[0].Height = new GridLength(Math.Round(52 * TextSize.PanelScale));
 
     private void FitWidth()
     {

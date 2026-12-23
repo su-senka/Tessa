@@ -61,7 +61,7 @@
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
           <TextBlock Text="{l:T 'Runs at a time'}" VerticalAlignment="Center" Classes="callout secondary" />
-          <NumericUpDown Value="{Binding Jobs}" Minimum="1" Maximum="64" Increment="1" FormatString="0" Width="96"
+          <NumericUpDown Value="{Binding Jobs}" Minimum="1" Maximum="64" Increment="1" FormatString="0" Width="{DynamicResource StepperWidth}"
                          IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{l:T 'Runs at a time'}"
                          ToolTip.Tip="{l:T 'Runs in parallel; each run also uses several cores in parts of its pipeline.'}" />
         </StackPanel>
