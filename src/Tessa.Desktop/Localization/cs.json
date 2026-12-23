@@ -146,6 +146,7 @@
   "Export Tables To": "Exportovat tabulky do",
   "Study · {0} of {1} runs done": "Studie · hotovo {0} z {1} běhu|Studie · hotovo {0} z {1} běhů",
   "{0} — {1} of {2} grains": "{0} — {1} z {2} zrna|{0} — {1} z {2} zrn",
+  "{0} — {1} of {2} moves": "{0} — {1} z {2} kroku|{0} — {1} z {2} kroků",
   "Status": "Stav",
   "Ready to run": "Připraveno ke spuštění",
   "Results": "Výsledky",

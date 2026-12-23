@@ -119,7 +119,7 @@ public static class Pipeline
                 cells, MismatchSearch.Energy(inputs, twinning, polyhedra, config.Model.MismatchFluctuationScale, cubeFaces), solver.Placement(cells, solverSettings),
                 config.Model.MismatchSearchSweeps, request.Seed,
                 progress is null ? null : new SyncProgress<(int Done, int Total)>(p => progress.Report(
-                    new PipelineProgress(PipelineStage.PlacingLamellae, "Lowering the boundary mismatch", p.Done, p.Total))),
+                    new PipelineProgress(PipelineStage.PlacingLamellae, "Lowering the boundary mismatch", p.Done, p.Total, ProgressUnit.Moves))),
                 constraint, cancellationToken);
             manifest.MismatchSearch = search.ToJson();
             RunnerLog.MismatchSearched(logger, search.InitialMismatch, search.FinalMismatch, search.Accepted, search.Moves);
@@ -140,7 +140,7 @@ public static class Pipeline
             var coupled = NeighbourCoupling.Run(kind, config.Model.NeighbourCouplingStrength, config.Model.NeighbourCouplingSweeps,
                 request.Seed, inputs, candidates, CellPolyhedra.Compute(inputs.Generators, inputs.Radii),
                 progress is null ? null : new SyncProgress<(int Done, int Total)>(p => progress.Report(
-                    new PipelineProgress(PipelineStage.PlacingLamellae, "Sampling neighbour-aware lamellae", p.Done, p.Total))),
+                    new PipelineProgress(PipelineStage.PlacingLamellae, "Sampling neighbour-aware lamellae", p.Done, p.Total, ProgressUnit.Moves))),
                 cancellationToken);
             manifest.NeighbourCoupling = coupled.ToJson();
             if (NeighbourCoupling.ChoosesVariants(kind))
