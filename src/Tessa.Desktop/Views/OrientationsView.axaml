@@ -55,7 +55,8 @@
 
       <Grid ColumnDefinitions="*,Auto" Margin="4,12,4,0">
         <TextBlock Classes="headline" Text="{l:T 'Texture'}" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="link" Content="{l:T 'Add Component'}" Command="{Binding AddComponentCommand}" />
+        <Button Grid.Column="1" Classes="link" Content="{l:T 'Add Component'}" Command="{Binding AddComponentCommand}"
+                VerticalAlignment="Center" />
       </Grid>
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding Components}">
@@ -69,7 +70,7 @@
                   <TextBox Width="100" Text="{Binding U}" AutomationProperties.Name="{l:T 'Crystal direction u'}" />
                   <TextBlock Text="v" VerticalAlignment="Center" Margin="8,0,0,0" />
                   <TextBox Width="100" Text="{Binding V}" AutomationProperties.Name="{l:T 'Sample direction v'}" />
-                  <Button Classes="link" Content="{l:T 'Remove'}" Margin="8,0,0,0" VerticalAlignment="Center"
+                  <Button Classes="removeRow" Content="{l:T 'Remove'}"
                           Command="{Binding $parent[UserControl].((vm:OrientationsViewModel)DataContext).RemoveComponentCommand}"
                           CommandParameter="{Binding}" />
                 </StackPanel>

@@ -5,15 +5,20 @@
              x:Class="Tessa.Desktop.Views.StudyView"
              x:DataType="vm:StudyViewModel">
   <UserControl.Styles>
-    <!-- Run matrix: one square per run; state by fill and, for failed runs, a mark. -->
+    <!-- Run matrix: one square per run; state by fill and, for failed runs, a mark. 20 px on a
+         24 px pitch (WCAG 2.5.8); a run still to do is an outlined slot (3:1 against the panel). -->
     <Style Selector="Button.runCell">
-      <Setter Property="Width" Value="18" />
-      <Setter Property="Height" Value="18" />
-      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="MinHeight" Value="20" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Margin" Value="0,0,3,0" />
+      <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Background" Value="{DynamicResource TrackBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource TextTertiaryBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.runCell.done, Button.runCell.running, Button.runCell.failed">
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="Button.runCell.done">
@@ -23,6 +28,20 @@
       <Setter Property="Background" Value="{DynamicResource InfoBrush}" />
     </Style>
     <Style Selector="Button.runCell.failed">
+      <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <!-- On the presenter as well, so the app's button hover doesn't paint over the state. -->
+    <Style Selector="Button.runCell /template/ ContentPresenter, Button.runCell:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource TextTertiaryBrush}" />
+    </Style>
+    <Style Selector="Button.runCell.done /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style Selector="Button.runCell.running /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style Selector="Button.runCell.failed /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
     </Style>
     <Style Selector="Button.runCell:pointerover /template/ ContentPresenter">
@@ -143,13 +162,14 @@
           </StackPanel>
         </Border>
 
-        <Grid ColumnDefinitions="*,Auto" Margin="4,14,0,0">
+        <Grid ColumnDefinitions="*,Auto" Margin="4,14,4,0">
           <StackPanel Spacing="1">
             <TextBlock Classes="headline" Text="{l:T 'Parameter grid'}" />
             <TextBlock Classes="help"
                        Text="{l:T 'Every combination of the values runs once per realization. The last parameter goes across the summary tables.'}" />
           </StackPanel>
-          <Button Grid.Column="1" Content="{l:T 'Add Parameter'}" Command="{Binding AddGridRowCommand}" VerticalAlignment="Bottom" />
+          <Button Grid.Column="1" Classes="link" Content="{l:T 'Add Parameter'}" Command="{Binding AddGridRowCommand}"
+                  VerticalAlignment="Bottom" Margin="12,0,-5,-2" />
         </Grid>
         <Border Classes="group">
           <StackPanel>
@@ -165,7 +185,7 @@
                                        AutomationProperties.Name="{l:T 'Parameter'}" />
                       <TextBox Grid.Column="1" Margin="8,0,0,0" Classes="mono" Text="{Binding Values}"
                                PlaceholderText="{l:T 'values, e.g. 0.15, 0.2, 0.25'}" AutomationProperties.Name="{l:T 'Values'}" />
-                      <Button Grid.Column="2" Classes="link" Content="{l:T 'Remove'}" Margin="8,0,0,0"
+                      <Button Grid.Column="2" Classes="removeRow" Content="{l:T 'Remove'}"
                               Command="{Binding Owner.RemoveGridRowCommand}" CommandParameter="{Binding}" />
                     </Grid>
                   </Border>
@@ -223,7 +243,7 @@
                 <TextBlock Classes="callout" Text="{l:T 'Failed'}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource TrackBrush}" />
+                <Border Width="10" Height="10" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource TextTertiaryBrush}" />
                 <TextBlock Classes="callout" Text="{l:T 'To run'}" />
               </StackPanel>
             </WrapPanel>
@@ -235,7 +255,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Width="21" Classes="help" Text="{Binding}" TextAlignment="Center" Padding="0,0,3,0" />
+                    <TextBlock Width="24" Classes="help" Text="{Binding}" TextAlignment="Center" Padding="0,0,4,0" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

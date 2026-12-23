@@ -66,6 +66,8 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="ZIndex" Value="3" />
+      <!-- Its own ring, drawn inside the thumbnail's corners. -->
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border Name="PART_Chrome" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"

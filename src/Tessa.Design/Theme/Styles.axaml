@@ -132,8 +132,11 @@
   <Style Selector="ToggleButton.disclosure:checked PathIcon.chevron">
     <Setter Property="RenderTransform" Value="rotate(90deg)" />
   </Style>
-  <Style Selector="ToggleButton.disclosure:focus-visible">
-    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+  <Style Selector="ToggleButton.disclosure:pointerover :is(TextBlock)">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.disclosure:pointerover PathIcon.chevron">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
   <Style Selector="Border.inspectorCard">
     <Setter Property="Background" Value="{DynamicResource GroupBrush}" />
@@ -196,7 +199,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
-  <Style Selector="Button:not(.toolbar):not(.link):not(.sortHeader):not(.runCell) /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button:not(.toolbar):not(.link):not(.sortHeader):not(.runCell):not(.removeRow) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="{DynamicResource ButtonShadow}" />
   </Style>
   <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -282,15 +285,45 @@
   <Style Selector="Button.link">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="0" />
+    <!-- Room for the hover plate, given back by the margin so the text sits where it did. -->
+    <Setter Property="Padding" Value="5,2" />
+    <Setter Property="Margin" Value="-5,-2" />
+    <Setter Property="CornerRadius" Value="5" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+  </Style>
+  <Style Selector="Button.link:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+
+  <!-- A row's own Remove: quiet text at the row's end, red only under the pointer (the row
+       comes back with the section's Add, so it doesn't ask). -->
+  <Style Selector="Button.removeRow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="Margin" Value="8,0,-6,0" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="Button.removeRow:pointerover /template/ ContentPresenter, Button.removeRow:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.removeRow:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.4" />
   </Style>
 
   <!-- Text fields. -->
@@ -365,9 +398,8 @@
   <Style Selector="RadioButton.segment:disabled">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
-  <Style Selector="RadioButton.segment:focus-visible /template/ Border#PART_Chrome">
-    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
-    <Setter Property="BorderThickness" Value="2" />
+  <Style Selector="RadioButton.segment:pointerover:not(:checked) /template/ Border#PART_Chrome">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
   </Style>
 
   <!-- Filter chips: pill toggles; the chosen one is filled like a segment's thumb. -->
@@ -399,10 +431,6 @@
   </Style>
   <Style Selector="RadioButton.chip:checked TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource OnThumbBrush}" />
-  </Style>
-  <Style Selector="RadioButton.chip:focus-visible /template/ Border#PART_Chrome">
-    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
-    <Setter Property="BorderThickness" Value="2" />
   </Style>
 
   <!-- Sidebar list: 32-pt rows, a quiet neutral selection, accent-tinted icon when selected. -->
@@ -596,6 +624,59 @@
   <Style Selector="Button.sortHeader:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+
+  <!-- Disabled: the same surface, dimmed (Fluent's own disabled fill would make a disabled
+       button look raised, and a borderless one look pressed). -->
+  <Style Selector="Button:not(.primary):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Button.destructive:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.toolbar:disabled /template/ ContentPresenter, Button.link:disabled /template/ ContentPresenter,
+                   Button.sortHeader:disabled /template/ ContentPresenter, Button.historyEntry:disabled /template/ ContentPresenter,
+                   Button.sidebarRow:disabled /template/ ContentPresenter, Button.removeRow:disabled /template/ ContentPresenter,
+                   ToggleButton.toolbar:disabled /template/ ContentPresenter, ToggleButton.toolbar:checked:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Button.link:disabled /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.toolbar:disabled /template/ ContentPresenter, ToggleButton.toolbar:checked:disabled /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="RadioButton.chip:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+
+  <!-- The keyboard focus ring: 2 px of FocusBrush just outside the control, following its
+       corners (controls 7, chips 14, text-like buttons 4). -->
+  <Style Selector=":is(Control)">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" CornerRadius="9" Margin="-3" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.chip">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" CornerRadius="17" Margin="-3" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.link, Button.sortHeader, ToggleButton.disclosure">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" CornerRadius="7" Margin="-2" />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
 
 </Styles>
