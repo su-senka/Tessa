@@ -651,7 +651,23 @@ public sealed class HistoryRemovalTests : IDisposable
         SimulationRunner.RunSimulation(config, runIdOverride: runId, runNeper: false);
         var settings = new SettingsStore(Path.Combine(_dir, "settings.json"));
         settings.AddResultFolder(_dir);
+        // New Run would otherwise open the repo's example, and History would list whatever
+        // runs are in examples/tiny/result on this machine.
+        settings.Update(s => s with { LastConfigPath = ConfigIn(_dir) });
         return settings;
+    }
+
+    // The tiny example's config, written into dir with absolute paths and dir as its target.
+    private static string ConfigIn(string dir)
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(TinyConfig))!.AsObject();
+        var example = Path.GetDirectoryName(TinyConfig)!;
+        foreach (var key in json.Select(p => p.Key).Where(k => k.EndsWith("_path", StringComparison.Ordinal)).ToList())
+            json[key] = Path.GetFullPath(Path.Combine(example, (string)json[key]!));
+        json["target_path"] = dir;
+        var file = Path.Combine(dir, "config.json");
+        File.WriteAllText(file, json.ToJsonString());
+        return file;
     }
 
     private static HistoryRun? Row(MainWindowViewModel shell, string name) => shell.History.AllRuns.SingleOrDefault(r => r.Name == name);
