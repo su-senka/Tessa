@@ -44,8 +44,8 @@ dotnet run --project src/Tessa.Desktop
   the Run mode (progress and each stage as it starts) and, when it's done, opens the new run
   in Analyze. *Run Again…* on a run loads that run's exact configuration (including its
   seed) here, as its Setup.
-- **Analyze** — *Overview* (the twinned volume fraction as the lead figure, then grains, twinned
-  grains and lamellae; model, placement and seed; time per stage), *Grains* (sortable table: click a column header, again to reverse — the accessible view of everything charted), *Section*
+- **Analyze** — *Overview* (the section picture first, with the twinned volume fraction, grains,
+  twinned grains and lamellae beside it; model, placement and seed; time per stage), *Grains* (sortable table: click a column header, again to reverse — the accessible view of everything charted), *Section*
   (see below), *Charts*
   (propensity and volume-fraction distributions, propensity against threshold, lamella
   position and width density; hover for values). *Details* opens a popover with the run's
@@ -54,8 +54,8 @@ dotnet run --project src/Tessa.Desktop
 - **Section** — an exact planar cut through the run's nested tessellation
   (`artifacts/geometry/nested.tess`): every grain, matrix layer and twin lamella the plane
   crosses, as polygons computed from the geometry (no mesh, no voxels), next to the 3D block
-  it cuts (below). One of the two fills the view, the other is a thumbnail in the top right
-  corner: click it (or *Section* | *3D*) to swap them. The plane is perpendicular to x, y or
+  it cuts (below). One of the two fills the view, the 3D block by default, and the other is a
+  thumbnail in the top right corner: click it (or *Section* | *3D*) to swap them. The plane is perpendicular to x, y or
   z, or oblique (azimuth and elevation of its normal); the sliders move it through the cube,
   or drag it in the 3D view. Colour by:
   - *Orientation* — cubic inverse pole figure colours (red [001], green [101], blue [111]) of
