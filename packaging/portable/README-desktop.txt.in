@@ -10,4 +10,4 @@ window; File → Open Study… opens a parameter study.
 Linux: the app needs an X11 or XWayland desktop with fontconfig (present on standard
 desktop installations).
 
-Documentation: Resources/Docs (README.md, docs/desktop.md).
+Documentation: Resources/Docs (README.md, docs/01-desktop.md).

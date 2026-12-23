@@ -13,7 +13,7 @@ run on Linux, or on Windows in Git Bash, builds into `artifacts/package/<rid>/`
 
 | Output | Content |
 | --- | --- |
-| `tessa-<version>-<rid>.tar.gz` / `.zip` | The command-line tool (`tessa`, the native library next to it), `QUICKSTART.txt`, and the tiny example with its parameter files, ready to run. Uses invariant globalization, so it needs no ICU. |
+| `tessa-cli-<version>-<rid>.tar.gz` / `.zip` | The command-line tool (`tessa`, the native library next to it), `QUICKSTART.txt`, and the tiny example with its parameter files, ready to run. Uses invariant globalization, so it needs no ICU. |
 | `Tessa-<version>-<rid>.tar.gz` / `.zip` | The desktop app: `bin/Tessa`, `Resources/Example` (copied to the data folder on first start) and `Resources/Docs`. Linux needs an X11 or XWayland desktop with fontconfig. |
 
 The native library links the C++ runtime statically (`native/CMakeLists.txt`): on Windows
@@ -43,7 +43,7 @@ builds, into `artifacts/package/<rid>/` (`osx-arm64` on Apple silicon, `osx-x64`
 | --- | --- |
 | `Tessa.app` | The desktop app, self-contained: no .NET installation needed. macOS 14 or later. |
 | `Tessa-<version>-<rid>.dmg` | Disk image with `Tessa.app` and a link to Applications. |
-| `tessa-<version>-<rid>.tar.gz` | The command-line tool: a single-file `tessa` and `libtessa_voro.dylib`, which must stay next to it. |
+| `tessa-cli-<version>-<rid>.tar.gz` | The command-line tool: a single-file `tessa` and `libtessa_voro.dylib`, which must stay next to it. |
 
 Requirements are those of the build (.NET 10 SDK, CMake, Xcode Command Line Tools). The
 native library is built for the Mac you package on, so the package has that Mac's

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux or Windows distribution of Tessa into artifacts/package/<rid>/:
 #
-#   tessa-<version>-<rid>.tar.gz | .zip   the command-line tool (tessa + the native library)
+#   tessa-cli-<version>-<rid>.tar.gz | .zip   the command-line tool (tessa + the native library)
 #                                          with the tiny example, ready to run
 #   Tessa-<version>-<rid>.tar.gz | .zip   the desktop app (bin/Tessa), its example and docs
 #
@@ -32,7 +32,7 @@ esac
 version="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' "$root/Directory.Build.props")"
 commit="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 out="$root/artifacts/package/$rid"
-cli="tessa-$version-$rid"
+cli="tessa-cli-$version-$rid"
 app="Tessa-$version-$rid"
 
 echo "==> Tessa $version ($commit), $rid"

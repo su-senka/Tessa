@@ -3,7 +3,7 @@
 #
 #   Tessa.app                          the desktop app (self-contained, no .NET install needed)
 #   Tessa-<version>-<rid>.dmg          disk image with Tessa.app and an Applications link
-#   tessa-<version>-<rid>.tar.gz       the command-line tool (tessa + libtessa_voro.dylib)
+#   tessa-cli-<version>-<rid>.tar.gz   the command-line tool (tessa + libtessa_voro.dylib)
 #
 # Usage: packaging/macos/package.sh [--sign <identity>] [--notarize <keychain profile>]
 #                                   [--bundle-id <id>] [--default-language cs|en] [--no-dmg]
@@ -113,7 +113,7 @@ sign "$app/Contents/MacOS/Tessa"
 sign "$app"
 codesign --verify --strict --deep "$app"
 
-cli="$out/tessa-$version-$rid"
+cli="$out/tessa-cli-$version-$rid"
 mkdir -p "$cli"
 cp "$out/cli/tessa" "$out/cli/libtessa_voro.dylib" "$cli/"
 for file in "$cli/tessa" "$cli/libtessa_voro.dylib"; do sign "$file"; done
