@@ -61,7 +61,7 @@
                           <Grid ColumnDefinitions="*,Auto" MinHeight="24">
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1" Margin="0,0,16,0">
                               <TextBlock Text="{Binding Label}" />
-                              <TextBlock Classes="subheadline secondary" Text="{Binding Help}" TextWrapping="Wrap"
+                              <TextBlock Classes="help" Text="{Binding Help}" TextWrapping="Wrap"
                                          IsVisible="{Binding Help, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </StackPanel>
                             <!-- Editor by kind. -->
@@ -107,7 +107,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Border>
-              <TextBlock Classes="subheadline secondary" Text="{Binding Footer}" TextWrapping="Wrap" Margin="4,0"
+              <TextBlock Classes="help" Text="{Binding Footer}" TextWrapping="Wrap" Margin="4,0"
                          IsVisible="{Binding Footer, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
           </DataTemplate>
@@ -121,7 +121,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="1">
                 <TextBlock Text="{l:T 'Run Neper'}" />
-                <TextBlock Classes="subheadline secondary" TextWrapping="Wrap"
+                <TextBlock Classes="help"
                            Text="{l:T 'Builds small.tess and 2scale.tess. When off, only Neper’s input files are written.'}" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding RunNeper}" OnContent="" OffContent=""

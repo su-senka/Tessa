@@ -10,34 +10,34 @@
       <Border Classes="group">
         <StackPanel>
           <Border Classes="row">
-            <Grid ColumnDefinitions="160,*,Auto">
-              <TextBlock Text="{l:T 'Data'}" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="2*,3*,Auto">
+              <TextBlock Text="{l:T 'Data'}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
               <TextBox Grid.Column="1" Text="{Binding DataPath}" PlaceholderText="{l:T 'CSV file with a header row'}"
                        AutomationProperties.Name="{l:T 'Data file'}" />
               <Button Grid.Column="2" Content="{l:T 'Choose…'}" Margin="6,0,0,0" Click="OnChooseData" />
             </Grid>
           </Border>
           <Border Classes="row">
-            <Grid ColumnDefinitions="160,*">
-              <TextBlock Text="{l:T 'Formula'}" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="2*,3*">
+              <TextBlock Text="{l:T 'Formula'}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
               <TextBox Grid.Column="1" Classes="mono" Text="{Binding Formula}" AutomationProperties.Name="{l:T 'Formula'}" />
             </Grid>
           </Border>
           <Border Classes="row">
-            <Grid ColumnDefinitions="160,*">
-              <StackPanel VerticalAlignment="Center" Spacing="1">
-                <TextBlock Text="{l:T 'Compare with'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Optional nested model (F-test)'}" />
+            <Grid ColumnDefinitions="2*,3*">
+              <StackPanel Margin="0,0,12,0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Compare with'}" />
+                <TextBlock Classes="help" Text="{l:T 'Optional nested model (F-test)'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="mono" Text="{Binding CompareFormula}" PlaceholderText="{l:T 'e.g. TSED ~ 0 + epsilon + I(epsilon^2)'}"
                        AutomationProperties.Name="{l:T 'Reduced model'}" />
             </Grid>
           </Border>
           <Border Classes="row last">
-            <Grid ColumnDefinitions="160,*">
-              <StackPanel VerticalAlignment="Center" Spacing="1">
-                <TextBlock Text="{l:T 'Curve variable'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'x axis of the fitted-curve chart'}" />
+            <Grid ColumnDefinitions="2*,3*">
+              <StackPanel Margin="0,0,12,0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Curve variable'}" />
+                <TextBlock Classes="help" Text="{l:T 'x axis of the fitted-curve chart'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Width="160" HorizontalAlignment="Left" Text="{Binding CurveVariable}"
                        AutomationProperties.Name="{l:T 'Curve variable'}" />

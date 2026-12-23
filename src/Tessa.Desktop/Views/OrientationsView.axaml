@@ -18,9 +18,9 @@
         <StackPanel>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Neighbour matrix'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'n × n integers; n is the number of grains.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Neighbour matrix'}" />
+                <TextBlock Classes="help" Text="{l:T 'n × n integers; n is the number of grains.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <TextBox Width="300" Text="{Binding NeighborsPath}" AutomationProperties.Name="{l:T 'Neighbour matrix'}" />
@@ -30,9 +30,9 @@
           </Border>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Average over neighbours'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Average over neighbours'}" />
+                <TextBlock Classes="help" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovingAverage}" OnContent="" OffContent=""
                             AutomationProperties.Name="{l:T 'Average over neighbours'}" />
@@ -40,9 +40,9 @@
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Average an existing sample'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Optional: average this orientation file instead of sampling.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Average an existing sample'}" />
+                <TextBlock Classes="help" Text="{l:T 'Optional: average this orientation file instead of sampling.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <TextBox Width="300" Text="{Binding InputPath}" PlaceholderText="{l:T 'None'}" AutomationProperties.Name="{l:T 'Existing sample'}" />
@@ -93,9 +93,9 @@
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Seed'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T '42 reproduces the original osamp.py.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Seed'}" />
+                <TextBlock Classes="help" Text="{l:T '42 reproduces the original osamp.py.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Seed}" AutomationProperties.Name="{l:T 'Seed'}" />
             </Grid>

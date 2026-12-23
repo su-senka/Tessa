@@ -18,36 +18,36 @@
         <StackPanel>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Intensity λ0'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Expected grains per unit volume; the box holds 8 units, so 100 gives about 800 grains.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Intensity λ0'}" />
+                <TextBlock Classes="help" Text="{l:T 'Expected grains per unit volume; the box holds 8 units, so 100 gives about 800 grains.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Intensity}" AutomationProperties.Name="{l:T 'Intensity'}" />
             </Grid>
           </Border>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Grain size µ0'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Mean of the truncated Gaussian whose cubes set the relative grain volumes.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Grain size µ0'}" />
+                <TextBlock Classes="help" Text="{l:T 'Mean of the truncated Gaussian whose cubes set the relative grain volumes.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Mu}" AutomationProperties.Name="{l:T 'Mu'}" />
             </Grid>
           </Border>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Grain size spread σ0'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Standard deviation of the truncated Gaussian.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Grain size spread σ0'}" />
+                <TextBlock Classes="help" Text="{l:T 'Standard deviation of the truncated Gaussian.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Sigma}" AutomationProperties.Name="{l:T 'Sigma'}" />
             </Grid>
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Volume tolerance'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Largest relative difference between a grain’s volume and its prescribed volume.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Volume tolerance'}" />
+                <TextBlock Classes="help" Text="{l:T 'Largest relative difference between a grain’s volume and its prescribed volume.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Tolerance}" AutomationProperties.Name="{l:T 'Volume tolerance'}" />
             </Grid>
@@ -82,9 +82,9 @@
           </ItemsControl>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Average over neighbours'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Average over neighbours'}" />
+                <TextBlock Classes="help" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovingAverage}" OnContent="" OffContent=""
                             AutomationProperties.Name="{l:T 'Average over neighbours'}" />
@@ -98,9 +98,9 @@
         <StackPanel>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Folder'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Receives the four input files and a record.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Folder'}" />
+                <TextBlock Classes="help" Text="{l:T 'Receives the four input files and a record.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <TextBox Width="300" Text="{Binding OutputFolder}" AutomationProperties.Name="{l:T 'Output folder'}" />
@@ -110,9 +110,9 @@
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Seed'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'The same seed and settings give the same grains and orientations.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Seed'}" />
+                <TextBlock Classes="help" Text="{l:T 'The same seed and settings give the same grains and orientations.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Seed}" AutomationProperties.Name="{l:T 'Seed'}" />
             </Grid>
@@ -155,7 +155,7 @@
                 <StackPanel Spacing="2">
                   <TextBlock Classes="callout secondary" Text="{Binding Label}" />
                   <TextBlock Classes="statValue" Text="{Binding Value}" />
-                  <TextBlock Classes="subheadline secondary" Text="{Binding Caption}" TextWrapping="Wrap"
+                  <TextBlock Classes="help" Text="{Binding Caption}" TextWrapping="Wrap"
                              IsVisible="{Binding Caption, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
               </Border>

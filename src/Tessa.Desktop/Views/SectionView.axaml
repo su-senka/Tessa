@@ -18,6 +18,7 @@
       <x:Double x:Key="InsetWidth">232</x:Double>
       <x:Double x:Key="InsetHeight">176</x:Double>
       <Thickness x:Key="BesideInsetMargin">16,16,264,16</Thickness>
+      <x:Double x:Key="LegendWidth">236</x:Double>
     </ResourceDictionary>
   </UserControl.Resources>
 
@@ -160,7 +161,7 @@
 
         <!-- Bottom left: the legend, from the colour map the picture uses. -->
         <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Bottom" Margin="16" ZIndex="4" IsVisible="{Binding HasGeometry}">
-          <Border Classes="hud" Width="236" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+          <Border Classes="hud" Width="{DynamicResource LegendWidth}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                   IsVisible="{Binding ShowsLegend}">
             <StackPanel Spacing="6">
               <Grid ColumnDefinitions="*,Auto">

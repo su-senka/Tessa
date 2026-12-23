@@ -28,6 +28,7 @@ public partial class SectionView : UserControl
         });
         SaveHost.Content = button;
         ViewArea.SizeChanged += (_, e) => FitInset(e.NewSize);
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, () => FitInset(ViewArea.Bounds.Size));
 
         // Runs (not tessellation files) can also be exported as a virtual EBSD map.
         if (button.Flyout is MenuFlyout menu)
@@ -53,7 +54,10 @@ public partial class SectionView : UserControl
         Resources["InsetWidth"] = width;
         Resources["InsetHeight"] = height;
         Resources["BesideInsetMargin"] = new Thickness(16, 16, 16 + width + 16, 16);
-        ViewArea.Classes.Set("compact", size.Width < CompactWidth);
+        // The legend narrows with the view (Compare's two views side by side) and widens with
+        // the text.
+        Resources["LegendWidth"] = Math.Max(120, Math.Min(236 * Tessa.Design.Theme.TextSize.PanelScale, size.Width - 32));
+        ViewArea.Classes.Set("compact", size.Width < CompactWidth * Tessa.Design.Theme.TextSize.PanelScale);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

@@ -6,7 +6,9 @@
              x:Class="Tessa.Desktop.Views.CompareView"
              x:DataType="vm:CompareViewModel">
   <!-- Two runs: choose them, read what differs, then look at both at the same plane. -->
-  <Grid RowDefinitions="Auto,Auto,*" Margin="24,0,24,16">
+  <!-- A short window scrolls; otherwise the views take the height left (Page.MinHeight). -->
+  <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+  <Grid Name="Page" RowDefinitions="Auto,Auto,*" Margin="24,0,24,16">
     <Grid ColumnDefinitions="*,Auto,*" Margin="0,0,0,10">
       <ComboBox ItemsSource="{Binding RunNames}" SelectedIndex="{Binding LeftIndex}" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="{l:T 'Left run'}" />
@@ -74,9 +76,10 @@
 
     <!-- The left view carries the controls (286 px); the right one follows it, so both views
          get the same width. -->
-    <Grid Grid.Row="2" ColumnDefinitions="286,*,12,*" MinHeight="360" IsVisible="{Binding HasBoth}">
+    <Grid Grid.Row="2" Name="Views" ColumnDefinitions="286,*,12,*" MinHeight="360" IsVisible="{Binding HasBoth}">
       <views:SectionView Grid.ColumnSpan="2" DataContext="{Binding LeftSection}" />
       <views:SectionView Grid.Column="3" DataContext="{Binding RightSection}" />
     </Grid>
   </Grid>
+  </ScrollViewer>
 </UserControl>
