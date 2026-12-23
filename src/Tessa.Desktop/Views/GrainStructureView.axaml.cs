@@ -28,8 +28,23 @@ public partial class GrainStructureView : UserControl
     {
         base.OnDataContextChanged(e);
         if (Vm is { } vm)
-            vm.PropertyChanged += (_, a) => { if (a.PropertyName == nameof(GrainStructureViewModel.Result)) ShowPreview(); };
+            vm.PropertyChanged += async (_, a) =>
+            {
+                if (a.PropertyName == nameof(GrainStructureViewModel.Result)) ShowPreview();
+                else if (a.PropertyName == nameof(GrainStructureViewModel.ConfirmReplace) && vm.ConfirmReplace) await AskReplaceAsync(vm);
+            };
         ShowPreview();
+    }
+
+    // Generate is in the toolbar, so its question is a dialog rather than a line further down
+    // the page. Without a window (tests) the view model's state stays as it is.
+    private async Task AskReplaceAsync(GrainStructureViewModel vm)
+    {
+        if (Dialogs is not { } dialogs) return;
+        bool replace = await dialogs.ConfirmAsync(L.T("Replace the simulation inputs?"),
+            L.F("{0} already contains simulation inputs. Generating replaces them.", vm.OutputFolder), L.T("Replace Inputs"));
+        if (replace) vm.ReplaceCommand.Execute(null);
+        else vm.CancelReplaceCommand.Execute(null);
     }
 
     // Grain size distribution: volume-equivalent diameters of the inner grains (the grains

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Tessa.Design.Theme;
@@ -83,6 +84,28 @@ public sealed class LayoutTests : IDisposable
             finally
             {
                 window.Close();
+            }
+        });
+    }
+
+    // A confirmation's action comes after Cancel on the Mac and before it on Windows.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConfirmButtonsFollowThePlatformOrder(bool mac)
+    {
+        await Headless.Run(() =>
+        {
+            PlatformUi.OverrideIsMac = mac;
+            try
+            {
+                var window = new ConfirmWindow("Move to Trash?", "", "Move to Trash");
+                var row = window.GetLogicalDescendants().OfType<StackPanel>().Single(p => p.Classes.Contains("dialogButtons"));
+                Assert.Equal(mac ? "CancelButton" : "ConfirmButton", ((Control)row.Children[0]).Name);
+            }
+            finally
+            {
+                PlatformUi.OverrideIsMac = null;
             }
         });
     }

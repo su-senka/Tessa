@@ -195,6 +195,27 @@
           <ContentControl.DataTemplates>
             <DataTemplate DataType="vm:StudyViewModel"><views:StudyToolbar /></DataTemplate>
             <DataTemplate DataType="vm:HistoryViewModel"><views:HistoryToolbar /></DataTemplate>
+            <!-- A tool's action on the trailing edge, where Run is on the New Run page. After
+                 generating, Use in New Run (on the page) is the primary and Generate is plain. -->
+            <DataTemplate DataType="vm:GrainStructureViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <ProgressBar IsIndeterminate="True" Width="96" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+                <Button Classes.primary="{Binding !HasResult}" MinHeight="30" Content="{l:T 'Generate'}"
+                        Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}"
+                        ToolTip.Tip="{l:T 'Write the tessellation, neighbours, inner cells and orientations to the output folder'}" />
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:OrientationsViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <ProgressBar IsIndeterminate="True" Width="96" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+                <Button Classes="primary" MinHeight="30" Content="{l:T 'Generate'}" Command="{Binding GenerateCommand}"
+                        IsEnabled="{Binding !IsBusy}" ToolTip.Tip="{l:T 'Write the orientation sample to the output file'}" />
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:RegressionViewModel">
+              <Button Classes="primary" MinHeight="30" HorizontalAlignment="Right" Content="{l:T 'Fit'}" Command="{Binding FitCommand}"
+                      ToolTip.Tip="{l:T 'Fit the model to the data'}" />
+            </DataTemplate>
           </ContentControl.DataTemplates>
         </ContentControl>
         <!-- The run's progress, on every page while a run is going. -->

@@ -17,11 +17,12 @@ public partial class MainWindow : Window, IDialogs
     public static readonly IValueConverter ToolbarInset =
         new FuncValueConverter<bool, Thickness>(sidebar => new Thickness(sidebar || !PlatformUi.IsMac ? 0 : 84, 0, 0, 0));
 
-    // The current page when it puts items in the toolbar (a study's tabs, History's search),
-    // otherwise nothing. (A catch-all DataTemplate would also be inherited by the controls
+    // The current page when it puts items in the toolbar (a study's tabs, History's search, a
+    // tool's Generate or Fit), otherwise nothing. (A catch-all DataTemplate would also be inherited by the controls
     // inside the toolbar items.)
     public static readonly IValueConverter ToolbarItems =
-        new FuncValueConverter<object?, object?>(page => page is StudyViewModel or HistoryViewModel ? page : null);
+        new FuncValueConverter<object?, object?>(page => page is StudyViewModel or HistoryViewModel
+            or GrainStructureViewModel or OrientationsViewModel or RegressionViewModel ? page : null);
 
     public MainWindow()
     {

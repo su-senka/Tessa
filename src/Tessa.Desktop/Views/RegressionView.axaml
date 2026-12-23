@@ -46,9 +46,7 @@
         </StackPanel>
       </Border>
 
-      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
-        <Button Classes="primary" Content="{l:T 'Fit'}" Command="{Binding FitCommand}" />
-      </StackPanel>
+      <!-- Fit is in the window toolbar. -->
       <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
       </Border>

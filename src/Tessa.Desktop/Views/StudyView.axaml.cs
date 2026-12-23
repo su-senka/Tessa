@@ -79,4 +79,13 @@ public partial class StudyView : UserControl
         var relative = Path.GetRelativePath(vm.Directory, path).Replace('\\', '/');
         vm.BaseConfig = relative.StartsWith("..", StringComparison.Ordinal) && relative.Count(c => c == '/') > 2 ? path : relative;
     }
+
+    private async void OnRevert(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not StudyViewModel vm || TopLevel.GetTopLevel(this)?.DataContext is not MainWindowViewModel { Dialogs: { } dialogs })
+            return;
+        if (await dialogs.ConfirmAsync(L.T("Revert to the saved study?"),
+                L.T("The changes to the definition since it was last saved are lost."), L.T("Revert")))
+            vm.RevertCommand.Execute(null);
+    }
 }

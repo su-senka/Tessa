@@ -121,18 +121,9 @@
         </StackPanel>
       </Border>
 
-      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
-        <Button Classes="primary" Content="{l:T 'Generate'}" Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}" />
-        <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
-        <TextBlock Classes="secondary num" Text="{Binding ProgressText}" VerticalAlignment="Center" />
-      </StackPanel>
-      <Border Classes="message warning" IsVisible="{Binding ConfirmReplace}">
-        <Grid ColumnDefinitions="*,Auto,Auto">
-          <TextBlock Text="{l:T 'The folder already contains simulation inputs. Replace them?'}" TextWrapping="Wrap" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="{l:T 'Cancel'}" Margin="12,0,0,0" Command="{Binding CancelReplaceCommand}" />
-          <Button Grid.Column="2" Content="{l:T 'Replace'}" Margin="8,0,0,0" Command="{Binding ReplaceCommand}" />
-        </Grid>
-      </Border>
+      <!-- Generate is in the window toolbar. -->
+      <TextBlock Classes="secondary num" Text="{Binding ProgressText}" TextWrapping="Wrap" Margin="4,8,4,0"
+                 IsVisible="{Binding ProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
       </Border>
