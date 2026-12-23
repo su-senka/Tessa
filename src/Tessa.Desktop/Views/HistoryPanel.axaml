@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tessa.Desktop.ViewModels"
+             xmlns:l="using:Tessa.Design.Localization"
+             x:Class="Tessa.Desktop.Views.HistoryPanel"
+             x:DataType="vm:HistoryViewModel">
+  <!-- History's inspector: the studies and the tessellation files; click one to open it. In the
+       inspector column, so it closes on narrow windows and toggles with ⌥⌘I. -->
+  <StackPanel Margin="0,8,0,0" Spacing="4">
+    <TextBlock Classes="sectionHeader" Text="{Binding Source={l:T 'Studies'}, Converter={StaticResource Upper}}" Margin="0,0,0,4" />
+    <TextBlock Classes="callout secondary" IsVisible="{Binding !HasStudies}" TextWrapping="Wrap"
+               Text="{l:T 'No studies. File ▸ New Study… or Open Study…'}" />
+    <ItemsControl ItemsSource="{Binding Studies}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="vm:HistoryStudy">
+          <Button Classes="historyEntry" Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenStudyCommand}"
+                  CommandParameter="{Binding}" ToolTip.Tip="{Binding File}">
+            <Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{l:T 'Remove from History'}" Click="OnRemoveEntry" />
+                <MenuItem Header="{l:T 'Show in Finder'}" Click="OnRevealEntry" />
+              </ContextMenu>
+            </Button.ContextMenu>
+            <StackPanel Spacing="1">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="subheadline secondary num" Text="{Binding Progress}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Classes="sectionHeader" Text="{Binding Source={l:T 'Tessellations'}, Converter={StaticResource Upper}}"
+               Margin="0,18,0,4" IsVisible="{Binding HasTessellations}" />
+    <ItemsControl ItemsSource="{Binding Tessellations}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="vm:HistoryTessellation">
+          <Button Classes="historyEntry" Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenTessellationCommand}"
+                  CommandParameter="{Binding}" ToolTip.Tip="{Binding File}">
+            <Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{l:T 'Remove from History'}" Click="OnRemoveEntry" />
+                <MenuItem Header="{l:T 'Show in Finder'}" Click="OnRevealEntry" />
+              </ContextMenu>
+            </Button.ContextMenu>
+            <StackPanel Spacing="1">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="subheadline secondary num" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

@@ -57,4 +57,33 @@ public sealed class LayoutTests : IDisposable
             }
         });
     }
+
+    // History at the minimum width: the run names keep their column; the studies are in the
+    // inspector, closed on a narrow window and opened with its toggle.
+    [Fact]
+    public async Task HistoryKeepsRunNamesOnANarrowWindow()
+    {
+        await Headless.Run(() =>
+        {
+            var settings = new SettingsStore(Path.Combine(_dir, "history.json"));
+            using var vm = new MainWindowViewModel(settings);
+            var window = new MainWindow { DataContext = vm, Width = 900, Height = 560 };
+            window.Show();
+            try
+            {
+                vm.SelectedItem = vm.HistoryItem;
+                Dispatcher.UIThread.RunJobs();
+                var table = window.GetVisualDescendants().OfType<TableView>().First(t => t.IsEffectivelyVisible);
+                Assert.True(table.Columns[0].ActualWidth >= 180, $"Run column {table.Columns[0].ActualWidth}");
+                Assert.False(vm.InspectorShown);
+                vm.ToggleInspectorCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Contains(window.GetVisualDescendants(), v => v is HistoryPanel { IsEffectivelyVisible: true });
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
 }

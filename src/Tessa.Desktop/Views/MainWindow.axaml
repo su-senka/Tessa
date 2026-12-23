@@ -270,7 +270,12 @@
                 </DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
-            <views:InspectorView DataContext="{Binding Inspector}" />
+            <views:InspectorView DataContext="{Binding InspectorSections}" />
+            <ContentControl Content="{Binding InspectorPanel}">
+              <ContentControl.DataTemplates>
+                <DataTemplate DataType="vm:HistoryViewModel"><views:HistoryPanel /></DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
           </StackPanel>
         </ScrollViewer>
       </Border>

@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dc="using:Tessa.Design.Controls">
 
   <!-- Inter (DesignFonts.cs). The type ramp: title 22/600, headline 15/600, body 13/400,
        label 12/500, caps 11/600, numbers tabular (.num). -->
@@ -10,6 +11,14 @@
 
   <Style Selector="TextBlock, SelectableTextBlock">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <!-- Text cut with an ellipsis shows all of itself as a tooltip (TrimTip). -->
+  <Style Selector="TextBlock">
+    <Setter Property="dc:TrimTip.IsEnabled" Value="True" />
+  </Style>
+  <!-- Table cells never wrap: they trim, and the tooltip has the whole value. -->
+  <Style Selector="TableViewCell TextBlock">
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector=":is(TextBlock).largeTitle">
     <Setter Property="FontSize" Value="{DynamicResource LargeTitleFontSize}" />

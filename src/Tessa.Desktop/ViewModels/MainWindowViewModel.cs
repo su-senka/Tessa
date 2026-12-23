@@ -97,7 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private SidebarItem? _selectedFooter;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(SectionControls), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
+    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorSections), nameof(InspectorPanel), nameof(InspectorShown), nameof(SectionControls), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
         nameof(Mode), nameof(ShowModes), nameof(ShowRunAgainButton), nameof(ShowProgress))]
     [NotifyCanExecuteChangedFor(nameof(HideCurrentRunCommand), nameof(TrashCurrentRunCommand))]
     private IPage? _currentPage;
@@ -119,6 +119,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _runError;
 
     public object? Inspector => CurrentPage?.Inspector;
+
+    // The inspector shows label/value sections, or a page's own panel (History's studies and
+    // tessellations), which then also closes on narrow windows and toggles with ⌥⌘I.
+    public IEnumerable<InfoSection>? InspectorSections => Inspector as IEnumerable<InfoSection>;
+    public object? InspectorPanel => Inspector is IEnumerable<InfoSection> ? null : Inspector;
 
     // The section and 3D controls, shown at the top of the inspector while a section is on
     // screen (a run's Section tab, a tessellation); the viewport keeps all the width.
@@ -213,6 +218,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (e.PropertyName == nameof(IPage.Inspector))
         {
             OnPropertyChanged(nameof(Inspector));
+            OnPropertyChanged(nameof(InspectorSections));
+            OnPropertyChanged(nameof(InspectorPanel));
             OnPropertyChanged(nameof(InspectorShown));
         }
     }
