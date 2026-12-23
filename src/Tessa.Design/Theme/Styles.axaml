@@ -4,7 +4,7 @@
   <!-- Inter (DesignFonts.cs). The type ramp: title 22/600, headline 15/600, body 13/400,
        label 12/500, caps 11/600, numbers tabular (.num). -->
   <Style Selector="Window">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
 
@@ -12,42 +12,42 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
   <Style Selector=":is(TextBlock).largeTitle">
-    <Setter Property="FontSize" Value="26" />
+    <Setter Property="FontSize" Value="{DynamicResource LargeTitleFontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector=":is(TextBlock).title1">
-    <Setter Property="FontSize" Value="22" />
+    <Setter Property="FontSize" Value="{DynamicResource Title1FontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector=":is(TextBlock).title2">
-    <Setter Property="FontSize" Value="17" />
+    <Setter Property="FontSize" Value="{DynamicResource Title2FontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector=":is(TextBlock).title3">
-    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontSize" Value="{DynamicResource Title3FontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector=":is(TextBlock).headline">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector=":is(TextBlock).label">
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
     <Setter Property="FontWeight" Value="Medium" />
   </Style>
   <Style Selector=":is(TextBlock).callout">
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
   </Style>
   <Style Selector=":is(TextBlock).subheadline">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{DynamicResource SubheadlineFontSize}" />
   </Style>
   <!-- Legend ticks and other small labels under a figure. -->
   <Style Selector=":is(TextBlock).caption">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{DynamicResource SubheadlineFontSize}" />
     <Setter Property="TextElement.FontFeatures" Value="tnum" />
   </Style>
   <Style Selector=":is(TextBlock).footnote">
-    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontSize" Value="{DynamicResource FootnoteFontSize}" />
   </Style>
   <Style Selector=":is(TextBlock).secondary">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -68,16 +68,16 @@
   </Style>
   <Style Selector=":is(TextBlock).mono">
     <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
   </Style>
   <Style Selector="TextBox.mono">
     <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
   </Style>
   <!-- Section headers in sidebars, inspectors and grouped forms: caps, 11/600, tertiary ink
        (the text is upper-cased by the Upper converter where it is written in caps). -->
   <Style Selector=":is(TextBlock).sectionHeader">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{DynamicResource SubheadlineFontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="0.44" />
     <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
@@ -176,7 +176,7 @@
     <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="12,4" />
     <Setter Property="MinHeight" Value="26" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
@@ -283,7 +283,7 @@
     <Setter Property="MinHeight" Value="26" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBox.number">
@@ -300,7 +300,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
     <Setter Property="MinHeight" Value="30" />
     <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}" />
   </Style>
 
   <!-- Segmented control: a RadioButton group in a track; the thumb is raised grey. -->
@@ -322,7 +322,7 @@
       </ControlTemplate>
     </Setter>
     <Setter Property="Padding" Value="10,3" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource TextControlBrush}" />
     <Setter Property="Cursor" Value="Hand" />
@@ -330,7 +330,7 @@
   <!-- The larger segment of a window's mode switch (Setup | Run | Analyze). -->
   <Style Selector="RadioButton.segment.mode">
     <Setter Property="Padding" Value="16,4" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}" />
   </Style>
   <Style Selector="RadioButton.segment:checked /template/ Border#PART_Chrome">
     <Setter Property="Background" Value="{DynamicResource ThumbBrush}" />
@@ -364,7 +364,7 @@
         </Border>
       </ControlTemplate>
     </Setter>
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource TextControlBrush}" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
@@ -471,7 +471,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.count TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{DynamicResource SubheadlineFontSize}" />
     <Setter Property="TextElement.FontFeatures" Value="tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
@@ -485,7 +485,7 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="Border.badge TextBlock">
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
     <Setter Property="FontWeight" Value="Medium" />
   </Style>
   <Style Selector="Border.badge.warning">
@@ -509,13 +509,13 @@
 
   <!-- Summary: one lead figure, the rest secondary. -->
   <Style Selector=":is(TextBlock).leadValue">
-    <Setter Property="FontSize" Value="34" />
+    <Setter Property="FontSize" Value="{DynamicResource LeadFontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="-0.6" />
     <Setter Property="TextElement.FontFeatures" Value="tnum" />
   </Style>
   <Style Selector=":is(TextBlock).statValue">
-    <Setter Property="FontSize" Value="17" />
+    <Setter Property="FontSize" Value="{DynamicResource Title2FontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="TextElement.FontFeatures" Value="tnum" />
   </Style>
@@ -540,7 +540,7 @@
 
   <!-- Tables: tabular figures throughout, quiet zebra rows, caps-style headers. -->
   <Style Selector="TableView">
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="{DynamicResource ControlFontSize}" />
     <Setter Property="TextElement.FontFeatures" Value="tnum" />
     <Setter Property="Background" Value="{DynamicResource GroupBrush}" />
     <Setter Property="BorderThickness" Value="0" />
@@ -558,7 +558,7 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -574,7 +574,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>
   <Style Selector="TextBlock.sortArrow">
-    <Setter Property="FontSize" Value="9" />
+    <Setter Property="FontSize" Value="{DynamicResource TinyFontSize}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.sortHeader:pointerover /template/ ContentPresenter">

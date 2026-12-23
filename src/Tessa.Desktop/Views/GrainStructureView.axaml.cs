@@ -18,7 +18,7 @@ public partial class GrainStructureView : UserControl
     {
         InitializeComponent();
         Services.PlatformUi.Adapt(this);
-        ActualThemeVariantChanged += (_, _) => ShowPreview();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, ShowPreview);
     }
 
     private GrainStructureViewModel? Vm => DataContext as GrainStructureViewModel;

@@ -83,6 +83,10 @@
           <NativeMenuItem Header="{l:T 'Files'}" Gesture="Cmd+D5" Click="OnTab" CommandParameter="Files" />
           <NativeMenuItem Header="{l:T 'Log'}" Gesture="Cmd+D6" Click="OnTab" CommandParameter="Log" />
           <NativeMenuItemSeparator />
+          <NativeMenuItem Header="{l:T 'Bigger'}" Gesture="Cmd+OemPlus" Command="{Binding BiggerTextCommand}" />
+          <NativeMenuItem Header="{l:T 'Smaller'}" Gesture="Cmd+OemMinus" Command="{Binding SmallerTextCommand}" />
+          <NativeMenuItem Header="{l:T 'Actual Size'}" Gesture="Cmd+D0" Command="{Binding ActualSizeTextCommand}" />
+          <NativeMenuItemSeparator />
           <NativeMenuItem Header="{l:T 'Enter Full Screen'}" Gesture="Ctrl+Cmd+F" Click="OnFullScreen" />
         </NativeMenu>
       </NativeMenuItem>
@@ -110,7 +114,7 @@
 
     <!-- Sidebar: tools only; History and Settings at its foot. The traffic lights sit in its
          top-left corner. -->
-    <Border Grid.Column="0" Name="SidebarPanel" Width="216" IsVisible="{Binding SidebarVisible}"
+    <Border Grid.Column="0" Name="SidebarPanel" Width="{DynamicResource SidebarWidth}" IsVisible="{Binding SidebarVisible}"
             Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0">
       <DockPanel Name="SidebarContent" Margin="10,44,10,12">
@@ -251,7 +255,7 @@
       </ContentControl>
 
       <!-- Inspector: the trailing column, below the toolbar. -->
-      <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="288" IsVisible="{Binding InspectorShown}"
+      <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="{DynamicResource InspectorWidth}" IsVisible="{Binding InspectorShown}"
               Background="{DynamicResource InspectorBrush}"
               BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1,0,0,0">
         <ScrollViewer>

@@ -559,6 +559,37 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleSidebar() => SidebarVisible = !SidebarVisible;
 
+    // ── Text size (View ▸ Bigger, Smaller, Actual Size; Settings ▸ General) ────
+
+    public int TextSizePercent
+    {
+        get => Tessa.Design.Theme.TextSize.Clamp(_settings.Current.TextSize);
+        set
+        {
+            value = Tessa.Design.Theme.TextSize.Clamp(value);
+            if (value == TextSizePercent) return;
+            _settings.Update(s => s with { TextSize = value });
+            if (Avalonia.Application.Current is { } app) Tessa.Design.Theme.TextSize.Apply(app, value);
+            OnPropertyChanged();
+            BiggerTextCommand.NotifyCanExecuteChanged();
+            SmallerTextCommand.NotifyCanExecuteChanged();
+            ActualSizeTextCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool CanBiggerText() => TextSizePercent < Tessa.Design.Theme.TextSize.Steps[^1];
+    private bool CanSmallerText() => TextSizePercent > Tessa.Design.Theme.TextSize.Steps[0];
+    private bool CanActualSizeText() => TextSizePercent != 100;
+
+    [RelayCommand(CanExecute = nameof(CanBiggerText))]
+    private void BiggerText() => TextSizePercent = Tessa.Design.Theme.TextSize.Bigger(TextSizePercent);
+
+    [RelayCommand(CanExecute = nameof(CanSmallerText))]
+    private void SmallerText() => TextSizePercent = Tessa.Design.Theme.TextSize.Smaller(TextSizePercent);
+
+    [RelayCommand(CanExecute = nameof(CanActualSizeText))]
+    private void ActualSizeText() => TextSizePercent = 100;
+
     [RelayCommand]
     private void ToggleInspector()
     {

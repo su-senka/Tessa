@@ -181,12 +181,15 @@ same for the command-line figures.
 | Study: Definition, Runs, Results | ⌘1 … ⌘3 |
 | Open Study… | ⌥⌘O |
 | Settings… | ⌘, |
+| Bigger / Smaller / Actual Size (text) | ⌘+ / ⌘− / ⌘0 |
 | Enter Full Screen | ⌃⌘F |
 
 ## Settings
 
 *General*: the interface language; the appearance (*Dark*, the default, *Light* or *System*,
-applied at once); and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
+applied at once); the text size (100 % to 200 %, applied at once, also *View ▸ Bigger*,
+*Smaller* and *Actual Size*: every font of the interface, the charts and the labels in the views
+grows, and the sidebar and inspector widen with it); and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
 path to the Neper executable. Settings are stored in
 `~/Library/Application Support/Tessa/settings.json`.
 

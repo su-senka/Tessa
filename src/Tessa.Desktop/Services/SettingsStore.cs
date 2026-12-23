@@ -27,6 +27,9 @@ public sealed record AppSettings
     // Settings ▸ General ▸ Appearance.
     public Tessa.Design.Theme.AppAppearance Appearance { get; init; } = Tessa.Design.Theme.AppAppearance.Dark;
 
+    // Settings ▸ General ▸ Text size, in percent (Tessa.Design.Theme.TextSize.Steps).
+    public int TextSize { get; init; } = 100;
+
     public bool SidebarVisible { get; init; } = true;
     public bool InspectorVisible { get; init; } = true;
 

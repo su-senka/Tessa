@@ -14,7 +14,7 @@ public partial class OrientationsView : UserControl
     public OrientationsView()
     {
         InitializeComponent();
-        ActualThemeVariantChanged += (_, _) => ShowPreview();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, ShowPreview);
     }
 
     private OrientationsViewModel? Vm => DataContext as OrientationsViewModel;

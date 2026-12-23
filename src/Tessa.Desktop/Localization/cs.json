@@ -775,5 +775,12 @@
   "Today": "Dnes",
   "With warnings": "S upozorněním",
   "{0} run|{0} runs|{0} runs": "{0} běh|{0} běhy|{0} běhů",
-  "{0} study|{0} studies|{0} studies": "{0} studie|{0} studie|{0} studií"
+  "{0} study|{0} studies|{0} studies": "{0} studie|{0} studie|{0} studií",
+  "Bigger": "Zvětšit",
+  "Smaller": "Zmenšit",
+  "Actual Size": "Skutečná velikost",
+  "Text size": "Velikost textu",
+  "{0} % (default)": "{0} % (výchozí)",
+  "{0} %": "{0} %",
+  "Also View ▸ Bigger (⌘+), Smaller (⌘−) and Actual Size (⌘0).": "Také Zobrazení ▸ Zvětšit (⌘+), Zmenšit (⌘−) a Skutečná velikost (⌘0)."
 }

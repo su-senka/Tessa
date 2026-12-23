@@ -32,7 +32,7 @@ public sealed class SectionCanvas : Control
     public SectionCanvas()
     {
         ClipToBounds = true;
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, InvalidateVisual);
     }
 
     public IReadOnlyList<SectionShape> Shapes { get => GetValue(ShapesProperty); set => SetValue(ShapesProperty, value); }

@@ -88,7 +88,7 @@ public sealed partial class SceneView : Control
     {
         ClipToBounds = true;
         Focusable = true;
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, InvalidateVisual);
         DoubleTapped += (_, _) =>
         {
             if (_hoverPart != PlanePart.None) return; // a double click on the plane is not for the camera
@@ -217,7 +217,7 @@ public sealed partial class SceneView : Control
             var tip = origin + new Point(Vector3.Dot(axis, r) * 22, -Vector3.Dot(axis, u) * 22);
             context.DrawLine(new Pen(new SolidColorBrush(color), 2, lineCap: PenLineCap.Round), origin, tip);
             var text = new FormattedText(label, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                Typeface.Default, 11, new SolidColorBrush(color));
+                Typeface.Default, Tessa.Design.Theme.TextSize.Of(11), new SolidColorBrush(color));
             var away = tip - origin;
             double len = Math.Max(1e-6, Math.Sqrt(away.X * away.X + away.Y * away.Y));
             context.DrawText(text, tip + new Point(away.X / len * 7 - 3, away.Y / len * 7 - 7));

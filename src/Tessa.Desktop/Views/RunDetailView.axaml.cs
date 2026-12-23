@@ -19,7 +19,7 @@ public partial class RunDetailView : UserControl
     {
         InitializeComponent();
         Services.PlatformUi.Adapt(this);
-        ActualThemeVariantChanged += (_, _) => { if (_chartsBuilt) BuildCharts(); };
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, () => { if (_chartsBuilt) BuildCharts(); });
     }
 
     protected override void OnDataContextChanged(EventArgs e)

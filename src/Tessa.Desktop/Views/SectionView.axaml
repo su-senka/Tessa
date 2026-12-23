@@ -93,11 +93,11 @@
       <Setter Property="ZIndex" Value="4" />
     </Style>
     <Style Selector="Border.hud TextBlock">
-      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
       <Setter Property="Foreground" Value="{DynamicResource HudSecondaryBrush}" />
     </Style>
     <Style Selector="Border.hud TextBlock.value">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="{DynamicResource CalloutFontSize}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource HudTextBrush}" />
     </Style>
@@ -122,7 +122,7 @@
 
   <Grid ColumnDefinitions="Auto,*">
     <Panel Grid.Column="0" IsVisible="{Binding $parent[views:SectionView].InspectorInline}">
-      <ScrollViewer Margin="0,0,16,0" Width="270" Name="InlineInspector" IsVisible="{Binding ShowsControls}">
+      <ScrollViewer Margin="0,0,16,0" Width="{DynamicResource SectionControlsWidth}" Name="InlineInspector" IsVisible="{Binding ShowsControls}">
         <views:SectionInspector Margin="0,0,14,0" />
       </ScrollViewer>
     </Panel>
@@ -145,7 +145,7 @@
         </Border>
         <Button Classes="insetSwap" IsVisible="{Binding ShowsInset}" Command="{Binding SwapViewsCommand}"
                 ToolTip.Tip="{Binding SwapText}" AutomationProperties.Name="{Binding SwapText}">
-          <TextBlock Classes="num" Text="{Binding PlaneText}" FontSize="10.5" Foreground="{DynamicResource HudSecondaryBrush}"
+          <TextBlock Classes="num" Text="{Binding PlaneText}" FontSize="{DynamicResource MiniFontSize}" Foreground="{DynamicResource HudSecondaryBrush}"
                      HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,10,5" TextTrimming="CharacterEllipsis" />
         </Button>
 

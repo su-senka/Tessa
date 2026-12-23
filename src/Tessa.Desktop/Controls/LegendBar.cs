@@ -18,7 +18,8 @@ public sealed class LegendBar : Control
     public static readonly StyledProperty<IReadOnlyList<LegendTick>> TicksProperty =
         AvaloniaProperty.Register<LegendBar, IReadOnlyList<LegendTick>>(nameof(Ticks), []);
 
-    private const double BarHeight = 8, Gap = 4, LabelSize = 11;
+    private const double BarHeight = 8, Gap = 4;
+    private static double LabelSize => Tessa.Design.Theme.TextSize.Of(11);
 
     static LegendBar()
     {
@@ -28,7 +29,7 @@ public sealed class LegendBar : Control
 
     public LegendBar()
     {
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, () => { InvalidateMeasure(); InvalidateVisual(); });
     }
 
     public IReadOnlyList<ColorStop> Stops { get => GetValue(StopsProperty); set => SetValue(StopsProperty, value); }

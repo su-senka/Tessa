@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Tessa.Desktop.Services;
 using Tessa.Desktop.ViewModels;
 using Tessa.Design.Localization;
+using Tessa.Design.Theme;
 
 namespace Tessa.Desktop.Views;
 
@@ -44,6 +45,7 @@ public partial class MainWindow : Window, IDialogs
             if (e.Source == Toolbar && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 BeginMoveDrag(e);
         };
+        TextSize.OnLookChanged(this, FitWidth);
         Toolbar.DoubleTapped += (_, e) =>
         {
             if (e.Source == Toolbar) OnZoom(this, e);
@@ -70,13 +72,20 @@ public partial class MainWindow : Window, IDialogs
         if (PlatformUi.IsMac && IsVisible) MacWindowChrome.Place(this);
     }
 
-    // Below this width the inspector closes (it comes back when the window is widened).
-    private const double NarrowWidth = 1120;
+    // Below this width the inspector closes (it comes back when the window is widened): room
+    // for the sidebar, the inspector and 616 of content, at the text size's panel widths.
+    private static double NarrowWidth =>
+        616 + (TextSize.Panels["SidebarWidth"] + TextSize.Panels["InspectorWidth"]) * TextSize.PanelScale;
+
+    private void FitWidth()
+    {
+        if (DataContext is MainWindowViewModel vm) vm.FitWidth(Bounds.Width < NarrowWidth);
+    }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (DataContext is MainWindowViewModel vm && e.WidthChanged) vm.FitWidth(e.NewSize.Width < NarrowWidth);
+        if (e.WidthChanged) FitWidth();
         PlaceWindowButtons();
     }
 

@@ -6,7 +6,7 @@
         x:Class="Tessa.Desktop.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="{Binding WindowTitle}"
-        Width="560" SizeToContent="Height" CanResize="False"
+        Width="{DynamicResource SettingsWidth}" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBrush}">
   <StackPanel>
@@ -44,6 +44,17 @@
                        IsChecked="{Binding Appearance, Converter={StaticResource EnumEquals}, ConverterParameter=System}" />
         </StackPanel>
       </Border>
+      <TextBlock Classes="headline" Text="{l:T 'Text size'}" Margin="0,10,0,0" />
+      <ComboBox ItemsSource="{Binding TextSizes}" SelectedItem="{Binding SelectedTextSize}" MinWidth="200"
+                AutomationProperties.Name="{l:T 'Text size'}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate DataType="vm:SettingsViewModel+TextSizeOption">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Classes="callout secondary" TextWrapping="Wrap"
+                 Text="{Binding TextSizeHint}" />
       <TextBlock Classes="headline" Text="{l:T 'Colour map'}" Margin="0,10,0,0" />
       <TextBlock Classes="callout secondary" TextWrapping="Wrap"
                  Text="{l:T 'For propensity, twin fractions, energy and other scalars, in sections and charts.'}" />

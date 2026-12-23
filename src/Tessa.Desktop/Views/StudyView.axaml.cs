@@ -15,7 +15,7 @@ public partial class StudyView : UserControl
     {
         InitializeComponent();
         Services.PlatformUi.Adapt(this);
-        ActualThemeVariantChanged += (_, _) => ShowChart();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, ShowChart);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

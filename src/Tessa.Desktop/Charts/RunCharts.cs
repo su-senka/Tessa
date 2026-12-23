@@ -90,7 +90,7 @@ public static class RunCharts
             bar.Label = L.T("Density");
             bar.Axis.Label.ForeColor = theme.TextSecondary;
             bar.Axis.Label.Bold = false;
-            bar.Axis.Label.FontSize = 12;
+            bar.Axis.Label.FontSize = (float)Tessa.Design.Theme.TextSize.Of(12);
             bar.Axis.TickLabelStyle.ForeColor = theme.TextSecondary;
         }
         catch (ArgumentException)
