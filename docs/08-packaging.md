@@ -43,11 +43,16 @@ builds, into `artifacts/package/<rid>/` (`osx-arm64` on Apple silicon, `osx-x64`
 | --- | --- |
 | `Tessa.app` | The desktop app, self-contained: no .NET installation needed. macOS 14 or later. |
 | `Tessa-<version>-<rid>.dmg` | Disk image with `Tessa.app` and a link to Applications. |
-| `tessa-cli-<version>-<rid>.tar.gz` | The command-line tool: a single-file `tessa` and `libtessa_voro.dylib`, which must stay next to it. |
+| `tessa-cli-<version>-<rid>.tar.gz` | The command-line tool: a single-file `tessa` and `libtessa_voro.dylib`, which must stay next to it, with `QUICKSTART.txt` and the tiny example, as in the Linux and Windows archives. |
 
 Requirements are those of the build (.NET 10 SDK, CMake, Xcode Command Line Tools). The
 native library is built for the Mac you package on, so the package has that Mac's
-architecture.
+architecture. `--smoke` then unpacks the CLI archive and runs, exports and checks its
+example.
+
+The packages carry no paths of the checkout: the script publishes with deterministic
+source paths and without PDBs (rebuilding `src/*/obj/Release`), and stops if the
+checkout's path still turns up in a packaged file.
 
 ## Signing and notarization
 

@@ -62,7 +62,13 @@ mkdir -p "$out/$app/Resources/Docs"
 cp "$root/README.md" "$out/$app/Resources/Docs/"
 cp -R "$root/docs" "$out/$app/Resources/Docs/"
 cp "$root/README.md" "$out/$cli/"
+if [[ "$rid" == win-* ]]; then
+  requirements="Windows 10 or 11, 64-bit."
+else
+  requirements="Linux: glibc 2.35 or newer (Ubuntu 22.04, Debian 12, RHEL 9 and later) and OpenSSL (libssl), as on any standard installation."
+fi
 sed -e "s/@VERSION@/$version/g" -e "s/@COMMIT@/$commit/g" -e "s/@RID@/$rid/g" -e "s/@EXE@/$exe/g" \
+    -e "s/@LIB@/$lib/g" -e "s/@REQUIREMENTS@/$requirements/g" \
   "$root/packaging/portable/QUICKSTART.txt.in" > "$out/$cli/QUICKSTART.txt"
 sed -e "s/@VERSION@/$version/g" -e "s/@COMMIT@/$commit/g" -e "s/@RID@/$rid/g" -e "s/@EXE@/$exe/g" \
   "$root/packaging/portable/README-desktop.txt.in" > "$out/$app/README.txt"
