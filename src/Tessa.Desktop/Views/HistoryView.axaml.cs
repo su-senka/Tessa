@@ -18,6 +18,8 @@ public partial class HistoryView : UserControl
             if (DataContext is HistoryViewModel vm)
                 vm.Selected = vm.Runs.Where(r => RunTable.SelectedItems?.Contains(r) == true).ToList();
         };
+        RunTable.SizeChanged += (_, _) => FitColumns();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, FitColumns);
         RunTable.DoubleTapped += (_, e) =>
         {
             if (e.Source is Control { DataContext: HistoryRun run } && DataContext is HistoryViewModel vm) vm.OpenCommand.Execute(run);
@@ -26,6 +28,26 @@ public partial class HistoryView : UserControl
         {
             if (e.Key == Key.Enter && DataContext is HistoryViewModel vm) vm.OpenCommand.Execute(null);
         };
+    }
+
+    // Column widths at 100 % text (Run, Study, κ, ε, Grains, Lamellae, Time, Finished, Status):
+    // the Run column takes the rest of the width but never less than its minimum, so names
+    // stay readable on a narrow window (the table scrolls sideways instead).
+    private static readonly double[] BaseWidths = [180, 80, 56, 60, 64, 76, 72, 140, 96];
+
+    private void FitColumns()
+    {
+        double k = Tessa.Design.Theme.TextSize.Scale;
+        var columns = RunTable.Columns;
+        if (columns.Count != BaseWidths.Length) return;
+        double others = 0;
+        for (int i = 1; i < columns.Count; i++)
+        {
+            columns[i].Width = new GridLength(Math.Round(BaseWidths[i] * k));
+            others += columns[i].Width.Value;
+        }
+        double available = RunTable.Bounds.Width - 16; // the vertical scroll bar
+        columns[0].Width = new GridLength(Math.Max(Math.Round(BaseWidths[0] * k), available - others));
     }
 
     private MainWindowViewModel? Shell => TopLevel.GetTopLevel(this)?.DataContext as MainWindowViewModel;
@@ -60,20 +82,5 @@ public partial class HistoryView : UserControl
     private void OnReveal(object? sender, RoutedEventArgs e)
     {
         if (Selected is [var run, ..]) Services.Shell.Reveal(run.Run.WorkspaceDir);
-    }
-
-    // Studies and tessellations: right-click on the entry.
-    private void OnRemoveEntry(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is { } entry) Shell?.RemoveFromHistory(entry);
-    }
-
-    private void OnRevealEntry(object? sender, RoutedEventArgs e)
-    {
-        switch ((sender as Control)?.DataContext)
-        {
-            case HistoryStudy study: Services.Shell.Reveal(study.File); break;
-            case HistoryTessellation tess: Services.Shell.Reveal(tess.File); break;
-        }
     }
 }

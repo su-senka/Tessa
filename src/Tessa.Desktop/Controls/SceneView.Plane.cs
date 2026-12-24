@@ -357,7 +357,7 @@ public sealed partial class SceneView
 
         // The value beside the handle, digits of fixed width so it doesn't jitter.
         string label = PlaneLabel(plane);
-        var text = TabularText.Create(label, this, 11.5, new SolidColorBrush(ring));
+        var text = TabularText.Create(label, this, Tessa.Design.Theme.TextSize.Of(11.5), new SolidColorBrush(ring));
         var box = new Rect(at.X + r + 8, at.Y - text.Height / 2 - 3, text.Width + 14, text.Height + 6);
         if (box.Right > Bounds.Width - 4) box = box.WithX(at.X - r - 8 - box.Width);
         context.DrawRectangle(new SolidColorBrush(ResourceColor("HudBrush", Color.Parse("#E01C1D20"))),

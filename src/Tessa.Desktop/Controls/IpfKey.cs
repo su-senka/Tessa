@@ -18,10 +18,17 @@ public sealed class IpfKey : Control
     private static readonly double Edge = Math.Sqrt(2) - 1;                 // [101]
     private static readonly double Top = 1 / (Math.Sqrt(3) + 1);            // [111] = (Top, Top)
 
+    // Its size follows the text size, so the corner labels keep their place.
     public IpfKey()
     {
-        Width = 130;
-        Height = 104;
+        Resize();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, () => { Resize(); InvalidateVisual(); });
+    }
+
+    private void Resize()
+    {
+        Width = 130 * Tessa.Design.Theme.TextSize.Scale;
+        Height = 104 * Tessa.Design.Theme.TextSize.Scale;
     }
 
     private static WriteableBitmap Bitmap()
@@ -57,17 +64,18 @@ public sealed class IpfKey : Control
 
     public override void Render(DrawingContext context)
     {
-        const double size = 84, left = 14, top = 6;
+        double k = Tessa.Design.Theme.TextSize.Scale;
+        double size = 84 * k, left = 14 * k, top = 6 * k;
         context.DrawImage(Bitmap(), new Rect(0, 0, Pixels, Pixels), new Rect(left, top, size, size));
         var brush = this.TryFindResource("TextSecondaryBrush", ActualThemeVariant, out var value) && value is IBrush b ? b : Brushes.Gray;
         void Label(string text, double x, double y)
         {
             var formatted = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                Typeface.Default, 10, brush);
+                Typeface.Default, 10 * k, brush);
             context.DrawText(formatted, new Point(x, y));
         }
         Label("001", 0, top + size + 1);
-        Label("101", left + size - 10, top + size + 1);
-        Label("111", left + size * Top / Edge + 2, top + size * (1 - Top / Edge) - 12);
+        Label("101", left + size - 10 * k, top + size + 1);
+        Label("111", left + size * Top / Edge + 2 * k, top + size * (1 - Top / Edge) - 12 * k);
     }
 }

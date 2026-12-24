@@ -21,14 +21,14 @@
       <Button Classes="primary" Command="{Binding RunCommand}" IsVisible="{Binding IsIdle}"
               ToolTip.Tip="{l:T 'Save the study and run the runs that aren’t done'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="{DynamicResource OnAccentBrush}" />
+          <PathIcon Data="{StaticResource IconPlay}" Width="{DynamicResource Icon10Size}" Height="{DynamicResource Icon10Size}" Foreground="{DynamicResource OnAccentBrush}" />
           <TextBlock Text="{Binding RunButtonText}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
         </StackPanel>
       </Button>
       <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
               ToolTip.Tip="{l:T 'Stop; runs in progress stop at their next step and run again when you continue'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
+          <PathIcon Data="{StaticResource IconStop}" Width="{DynamicResource Icon10Size}" Height="{DynamicResource Icon10Size}" />
           <TextBlock Text="{l:T 'Stop'}" />
         </StackPanel>
       </Button>

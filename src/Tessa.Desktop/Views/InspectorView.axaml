@@ -12,7 +12,7 @@
                         AutomationProperties.Name="{Binding Title}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="sectionHeader" Text="{Binding Title}" />
-              <PathIcon Grid.Column="1" Classes="chevron" Data="{StaticResource IconChevron}" Width="9" Height="9" />
+              <PathIcon Grid.Column="1" Classes="chevron" Data="{StaticResource IconChevron}" Width="{DynamicResource Icon9Size}" Height="{DynamicResource Icon9Size}" />
             </Grid>
           </ToggleButton>
           <Border Classes="inspectorCard" IsVisible="{Binding #Disclosure.IsChecked}">

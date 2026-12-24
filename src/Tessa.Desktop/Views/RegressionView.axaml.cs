@@ -15,7 +15,7 @@ public partial class RegressionView : UserControl
     public RegressionView()
     {
         InitializeComponent();
-        ActualThemeVariantChanged += (_, _) => ShowCharts();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, ShowCharts);
     }
 
     private RegressionViewModel? Vm => DataContext as RegressionViewModel;

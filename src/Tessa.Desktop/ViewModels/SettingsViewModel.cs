@@ -30,6 +30,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _pane = s_lastPane;
         _neperPath = store.Current.NeperPath ?? "";
         foreach (var f in store.Current.ResultFolders) ResultFolders.Add(f);
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.TextSizePercent)) OnPropertyChanged(nameof(SelectedTextSize));
+        };
         RefreshChecks();
     }
 
@@ -66,6 +70,24 @@ public sealed partial class SettingsViewModel : ObservableObject
             _store.Update(s => s with { Appearance = value });
             if (Avalonia.Application.Current is { } app) DesignTheme.ApplyAppearance(app, value);
             OnPropertyChanged();
+        }
+    }
+
+    // Text size: applied at once (also View ▸ Bigger ⌘+, Smaller ⌘−, Actual Size ⌘0).
+    public sealed record TextSizeOption(int Percent, string Name);
+
+    public IReadOnlyList<TextSizeOption> TextSizes { get; } = TextSize.Steps
+        .Select(p => new TextSizeOption(p, p == 100 ? L.F("{0} % (default)", p) : L.F("{0} %", p))).ToList();
+
+    public string TextSizeHint => Services.PlatformUi.Text(L.T("Also View ▸ Bigger (⌘+), Smaller (⌘−) and Actual Size (⌘0)."));
+
+    public TextSizeOption SelectedTextSize
+    {
+        get => TextSizes.First(t => t.Percent == _main.TextSizePercent);
+        set
+        {
+            if (value is null) return;
+            _main.TextSizePercent = value.Percent;
         }
     }
 

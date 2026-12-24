@@ -6,7 +6,11 @@ namespace Tessa.Desktop.Views;
 // A destructive action's confirmation; ShowDialog returns true when confirmed.
 public partial class ConfirmWindow : Window
 {
-    public ConfirmWindow() => InitializeComponent();
+    public ConfirmWindow()
+    {
+        InitializeComponent();
+        Services.PlatformUi.Adapt(this);
+    }
 
     public ConfirmWindow(string title, string message, string confirmLabel) : this()
     {

@@ -97,7 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private SidebarItem? _selectedFooter;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorShown), nameof(SectionControls), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
+    [NotifyPropertyChangedFor(nameof(Inspector), nameof(InspectorSections), nameof(InspectorPanel), nameof(InspectorShown), nameof(SectionControls), nameof(IsRunPage), nameof(IsStudyPage), nameof(ShowRunButton),
         nameof(Mode), nameof(ShowModes), nameof(ShowRunAgainButton), nameof(ShowProgress))]
     [NotifyCanExecuteChangedFor(nameof(HideCurrentRunCommand), nameof(TrashCurrentRunCommand))]
     private IPage? _currentPage;
@@ -119,6 +119,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _runError;
 
     public object? Inspector => CurrentPage?.Inspector;
+
+    // The inspector shows label/value sections, or a page's own panel (History's studies and
+    // tessellations), which then also closes on narrow windows and toggles with ⌥⌘I.
+    public IEnumerable<InfoSection>? InspectorSections => Inspector as IEnumerable<InfoSection>;
+    public object? InspectorPanel => Inspector is IEnumerable<InfoSection> ? null : Inspector;
 
     // The section and 3D controls, shown at the top of the inspector while a section is on
     // screen (a run's Section tab, a tessellation); the viewport keeps all the width.
@@ -213,6 +218,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (e.PropertyName == nameof(IPage.Inspector))
         {
             OnPropertyChanged(nameof(Inspector));
+            OnPropertyChanged(nameof(InspectorSections));
+            OnPropertyChanged(nameof(InspectorPanel));
             OnPropertyChanged(nameof(InspectorShown));
         }
     }
@@ -558,6 +565,37 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ToggleSidebar() => SidebarVisible = !SidebarVisible;
+
+    // ── Text size (View ▸ Bigger, Smaller, Actual Size; Settings ▸ General) ────
+
+    public int TextSizePercent
+    {
+        get => Tessa.Design.Theme.TextSize.Clamp(_settings.Current.TextSize);
+        set
+        {
+            value = Tessa.Design.Theme.TextSize.Clamp(value);
+            if (value == TextSizePercent) return;
+            _settings.Update(s => s with { TextSize = value });
+            if (Avalonia.Application.Current is { } app) Tessa.Design.Theme.TextSize.Apply(app, value);
+            OnPropertyChanged();
+            BiggerTextCommand.NotifyCanExecuteChanged();
+            SmallerTextCommand.NotifyCanExecuteChanged();
+            ActualSizeTextCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool CanBiggerText() => TextSizePercent < Tessa.Design.Theme.TextSize.Steps[^1];
+    private bool CanSmallerText() => TextSizePercent > Tessa.Design.Theme.TextSize.Steps[0];
+    private bool CanActualSizeText() => TextSizePercent != 100;
+
+    [RelayCommand(CanExecute = nameof(CanBiggerText))]
+    private void BiggerText() => TextSizePercent = Tessa.Design.Theme.TextSize.Bigger(TextSizePercent);
+
+    [RelayCommand(CanExecute = nameof(CanSmallerText))]
+    private void SmallerText() => TextSizePercent = Tessa.Design.Theme.TextSize.Smaller(TextSizePercent);
+
+    [RelayCommand(CanExecute = nameof(CanActualSizeText))]
+    private void ActualSizeText() => TextSizePercent = 100;
 
     [RelayCommand]
     private void ToggleInspector()

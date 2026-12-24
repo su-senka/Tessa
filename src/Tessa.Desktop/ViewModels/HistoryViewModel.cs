@@ -15,16 +15,16 @@ public enum RunStatus { Done, Modified, Warning }
 public sealed record HistoryRun(RunSummary Run, string? Study)
 {
     private static string Number(double? value, string format) =>
-        value is { } v ? v.ToString(format, CultureInfo.InvariantCulture) : "–";
+        value is { } v ? Numbers.Fixed(v, format) : "–";
 
     public string Name => Run.Name;
     public string StudyText => Study ?? "–";
     public bool IsStudyRun => Study is not null;
     public string KappaText => Number(Run.Kappa, "0.##");
     public string StrainText => Number(Run.MacroscopicStrain, "0.00#");
-    public string GrainsText => Run.Cells?.ToString(CultureInfo.InvariantCulture) ?? "–";
-    public string LamellaeText => Run.Lamellae?.ToString(CultureInfo.InvariantCulture) ?? "–";
-    public string TimeText => Run.DurationSeconds is { } s ? string.Create(CultureInfo.InvariantCulture, $"{s:0.0} s") : "–";
+    public string GrainsText => Run.Cells is { } n ? Numbers.Count(n) : "–";
+    public string LamellaeText => Run.Lamellae is { } n ? Numbers.Count(n) : "–";
+    public string TimeText => Run.DurationSeconds is { } s ? Numbers.Duration(s) : "–";
     public string FinishedText => Run.CreatedText;
     public bool IsToday => Run.Created.ToLocalTime().Date == DateTime.Today;
 
@@ -64,7 +64,8 @@ public sealed partial class HistoryViewModel : ObservableObject, IPage
 
     public string Title => L.T("History");
     public string? Subtitle => L.P(_all.Count, "{0} run|{0} runs|{0} runs") + " · " + L.P(Studies.Count, "{0} study|{0} studies|{0} studies");
-    public object? Inspector => null;
+    // Its inspector is the list of studies and tessellations (HistoryPanel).
+    public object? Inspector => this;
 
     public ObservableCollection<HistoryRun> Runs { get; } = [];
     public ObservableCollection<HistoryStudy> Studies { get; } = [];

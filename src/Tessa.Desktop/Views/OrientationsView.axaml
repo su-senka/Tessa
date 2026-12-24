@@ -18,9 +18,9 @@
         <StackPanel>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Neighbour matrix'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'n × n integers; n is the number of grains.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Neighbour matrix'}" />
+                <TextBlock Classes="help" Text="{l:T 'n × n integers; n is the number of grains.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <TextBox Width="300" Text="{Binding NeighborsPath}" AutomationProperties.Name="{l:T 'Neighbour matrix'}" />
@@ -30,9 +30,9 @@
           </Border>
           <Border Classes="row">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Average over neighbours'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Average over neighbours'}" />
+                <TextBlock Classes="help" Text="{l:T 'Smooths orientations between neighbouring grains (moving average).'}" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding MovingAverage}" OnContent="" OffContent=""
                             AutomationProperties.Name="{l:T 'Average over neighbours'}" />
@@ -40,9 +40,9 @@
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Average an existing sample'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T 'Optional: average this orientation file instead of sampling.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Average an existing sample'}" />
+                <TextBlock Classes="help" Text="{l:T 'Optional: average this orientation file instead of sampling.'}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <TextBox Width="300" Text="{Binding InputPath}" PlaceholderText="{l:T 'None'}" AutomationProperties.Name="{l:T 'Existing sample'}" />
@@ -55,7 +55,8 @@
 
       <Grid ColumnDefinitions="*,Auto" Margin="4,12,4,0">
         <TextBlock Classes="headline" Text="{l:T 'Texture'}" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="link" Content="{l:T 'Add Component'}" Command="{Binding AddComponentCommand}" />
+        <Button Grid.Column="1" Classes="link" Content="{l:T 'Add Component'}" Command="{Binding AddComponentCommand}"
+                VerticalAlignment="Center" />
       </Grid>
       <Border Classes="group">
         <ItemsControl ItemsSource="{Binding Components}">
@@ -69,7 +70,7 @@
                   <TextBox Width="100" Text="{Binding U}" AutomationProperties.Name="{l:T 'Crystal direction u'}" />
                   <TextBlock Text="v" VerticalAlignment="Center" Margin="8,0,0,0" />
                   <TextBox Width="100" Text="{Binding V}" AutomationProperties.Name="{l:T 'Sample direction v'}" />
-                  <Button Classes="link" Content="{l:T 'Remove'}" Margin="8,0,0,0" VerticalAlignment="Center"
+                  <Button Classes="removeRow" Content="{l:T 'Remove'}"
                           Command="{Binding $parent[UserControl].((vm:OrientationsViewModel)DataContext).RemoveComponentCommand}"
                           CommandParameter="{Binding}" />
                 </StackPanel>
@@ -93,9 +94,9 @@
           </Border>
           <Border Classes="row last">
             <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Text="{l:T 'Seed'}" />
-                <TextBlock Classes="subheadline secondary" Text="{l:T '42 reproduces the original osamp.py.'}" />
+              <StackPanel Margin="0,0,12,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock TextWrapping="Wrap" Text="{l:T 'Seed'}" />
+                <TextBlock Classes="help" Text="{l:T '42 reproduces the original osamp.py.'}" />
               </StackPanel>
               <TextBox Grid.Column="1" Classes="number" Text="{Binding Seed}" AutomationProperties.Name="{l:T 'Seed'}" />
             </Grid>
@@ -103,11 +104,9 @@
         </StackPanel>
       </Border>
 
-      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
-        <Button Classes="primary" Content="{l:T 'Generate'}" Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}" />
-        <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
-        <TextBlock Classes="success" Text="{Binding Status}" VerticalAlignment="Center" />
-      </StackPanel>
+      <!-- Generate is in the window toolbar. -->
+      <TextBlock Classes="success" Text="{Binding Status}" TextWrapping="Wrap" Margin="4,8,4,0"
+                 IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
       </Border>

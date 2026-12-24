@@ -23,12 +23,12 @@
       <ToggleButton Name="DetailsButton" Classes="toolbar" IsChecked="{Binding DetailsOpen}"
                     ToolTip.Tip="{l:T 'The run’s files and log (⌘5, ⌘6)'}" AutomationProperties.Name="{l:T 'Details'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
-          <PathIcon Data="{StaticResource IconDetails}" Width="15" Height="15" />
+          <PathIcon Data="{StaticResource IconDetails}" Width="{DynamicResource Icon15Size}" Height="{DynamicResource Icon15Size}" />
           <TextBlock Classes="callout" Text="{l:T 'Details'}" VerticalAlignment="Center" />
         </StackPanel>
       </ToggleButton>
       <Button Classes="toolbar" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
-        <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16" />
+        <PathIcon Data="{StaticResource IconMore}" Width="{DynamicResource Icon16Size}" Height="{DynamicResource Icon16Size}" />
         <Button.Flyout>
           <MenuFlyout Placement="BottomEdgeAlignedRight">
             <MenuItem Header="{l:T 'Run Again with These Settings'}" InputGesture="Alt+Cmd+R" IsEnabled="{Binding HasManifest}"

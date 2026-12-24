@@ -48,16 +48,17 @@ public sealed record ChartTheme(
         plot.Grid.MajorLineWidth = 1;
         foreach (var axis in new IAxis[] { plot.Axes.Bottom, plot.Axes.Left })
         {
-            axis.Label.FontSize = 12;
+            axis.Label.FontSize = (float)Tessa.Design.Theme.TextSize.Of(12);
             axis.Label.Bold = false;
             axis.Label.ForeColor = TextSecondary;
-            axis.TickLabelStyle.FontSize = 11;
+            axis.TickLabelStyle.FontSize = (float)Tessa.Design.Theme.TextSize.Of(11);
             axis.TickLabelStyle.ForeColor = TextSecondary;
         }
         plot.Axes.Top.IsVisible = false;
         plot.Axes.Right.IsVisible = false;
         plot.Legend.BackgroundColor = Surface;
         plot.Legend.FontColor = TextPrimary;
+        plot.Legend.FontSize = (float)Tessa.Design.Theme.TextSize.Of(12);
         plot.Legend.OutlineColor = Axis;
     }
 

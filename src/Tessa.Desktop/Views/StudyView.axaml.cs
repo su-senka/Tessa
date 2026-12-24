@@ -15,7 +15,7 @@ public partial class StudyView : UserControl
     {
         InitializeComponent();
         Services.PlatformUi.Adapt(this);
-        ActualThemeVariantChanged += (_, _) => ShowChart();
+        Tessa.Design.Theme.TextSize.OnLookChanged(this, ShowChart);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -78,5 +78,14 @@ public partial class StudyView : UserControl
         if (_vm is not { } vm || dialogs is null || await dialogs.OpenFileAsync(L.T("Base Configuration"), ["*.json"]) is not { } path) return;
         var relative = Path.GetRelativePath(vm.Directory, path).Replace('\\', '/');
         vm.BaseConfig = relative.StartsWith("..", StringComparison.Ordinal) && relative.Count(c => c == '/') > 2 ? path : relative;
+    }
+
+    private async void OnRevert(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not StudyViewModel vm || TopLevel.GetTopLevel(this)?.DataContext is not MainWindowViewModel { Dialogs: { } dialogs })
+            return;
+        if (await dialogs.ConfirmAsync(L.T("Revert to the saved study?"),
+                L.T("The changes to the definition since it was last saved are lost."), L.T("Revert")))
+            vm.RevertCommand.Execute(null);
     }
 }

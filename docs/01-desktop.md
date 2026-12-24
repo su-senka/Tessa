@@ -21,8 +21,9 @@ dotnet run --project src/Tessa.Desktop
   that used non-reference model options; the solver's status if it wasn't ok). Search by
   name, study or parameter value in the toolbar; the chips show all runs, only runs of their
   own, only study runs, today's, or those with warnings. Double-click a run (or press Return)
-  to open it in Analyze; select two and click *Compare*. Beside the table are the studies,
-  with their progress, and the tessellation files you opened; click one to open it.
+  to open it in Analyze; select two and click *Compare*. The inspector (⌥⌘I) lists the
+  studies, with their progress, and the tessellation files you opened; click one to open it.
+  On a narrow window the inspector closes and the table keeps the run names readable.
   Right-click a run, study or tessellation to *Remove from History*. Removing never deletes
   files: a run is hidden (*Simulation ▸ Show Hidden Runs* lists them again), a study or
   tessellation is taken off the list. A run's right-click menu also has *Move to Trash…*,
@@ -123,7 +124,8 @@ dotnet run --project src/Tessa.Desktop
     recorded), fixed or regenerated geometry, Neper, and the parameter grid: a config key
     (suggestions from the base configuration and the `model.` options) and its values,
     comma-separated (numbers, `true`/`false`, `[0,0,1]` vectors or words). Problems show as you
-    type; *Save* writes study.json, and running saves first.
+    type; *Save* writes study.json, and running saves first. *Revert to Saved…* (at the other
+    end of the row) asks, then discards the changes.
   - *Runs* — one square per run, grid points down and realizations across: done (click to
     open the run), running, failed (with its error below) or still to run. *Run Study* /
     *Continue* runs what isn't done, *Runs at a time* in parallel; *Stop* stops the runs in
@@ -142,16 +144,18 @@ dotnet run --project src/Tessa.Desktop
     code as `tessa plot`: propensity and lamella-volume-fraction histograms (one panel per grid
     point), the share of grains with 1, 2, 3 lamellae against a numeric grid key with 95%
     intervals, and the positions of two lamellae (one figure per grid point).
-- **Grain Structure** — `tessa generate-inputs`: generates a tessellation, inner cells,
-  neighbour matrix and orientations from the thesis model, shows the grain-size distribution,
-  and **Use in New Run** points the configuration at the new files. Replacing existing inputs
-  asks first.
-- **Orientation Sampling** — `tessa sample-orientations` with a preview of the sample.
+- **Grain Structure** — `tessa generate-inputs`: *Generate* (in the toolbar, where *Run* is
+  on New Run) writes a tessellation, inner cells, neighbour matrix and orientations from the
+  thesis model and shows the grain-size distribution; then **Use in New Run** points the
+  configuration at the new files. Replacing existing inputs asks first.
+- **Orientation Sampling** — `tessa sample-orientations` (*Generate* in the toolbar) with a
+  preview of the sample.
 - **Compare** — two runs side by side (pick them on the page, or select two in History): their results (twinned volume fraction and
   share, lamellae per grain, mean thickness, fraction error, thinnest layer, mismatch) with the
   difference, the settings that differ (config and model options), and both runs' sections or
   3D views. The right view follows the left one's controls (plane, mode, colouring).
-- **Regression** — `tessa fit`: R-style formulas, the summary and F-test, and diagnostics.
+- **Regression** — `tessa fit`: R-style formulas, the summary and F-test, and diagnostics
+  (*Fit* in the toolbar).
 
 ## Saving images
 
@@ -181,12 +185,15 @@ same for the command-line figures.
 | Study: Definition, Runs, Results | ⌘1 … ⌘3 |
 | Open Study… | ⌥⌘O |
 | Settings… | ⌘, |
+| Bigger / Smaller / Actual Size (text) | ⌘+ / ⌘− / ⌘0 |
 | Enter Full Screen | ⌃⌘F |
 
 ## Settings
 
 *General*: the interface language; the appearance (*Dark*, the default, *Light* or *System*,
-applied at once); and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
+applied at once); the text size (100 % to 200 %, applied at once, also *View ▸ Bigger*,
+*Smaller* and *Actual Size*: every font of the interface, the charts and the labels in the views
+grows, and the sidebar and inspector widen with it); and the folders searched for runs (folders you run into are added automatically). *Tools*: status of the voro++ library and Neper (with its version, and whether its inputs are written for Neper 7 or for Neper 6 and older), and an optional
 path to the Neper executable. Settings are stored in
 `~/Library/Application Support/Tessa/settings.json`.
 

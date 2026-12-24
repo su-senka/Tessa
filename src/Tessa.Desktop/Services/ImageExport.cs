@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Tessa.Desktop.Controls;
@@ -30,11 +31,10 @@ public static class ImageExport
     // A small "Save Image" button with the scale menu.
     public static Button Button(Func<string> suggestedName, Func<string, double, Task> save)
     {
-        var button = new Button
-        {
-            Classes = { "more" },
-            Content = new PathIcon { Data = (Avalonia.Media.Geometry)Application.Current!.FindResource("IconShare")!, Width = 14, Height = 14 },
-        };
+        var icon = new PathIcon { Data = (Avalonia.Media.Geometry)Application.Current!.FindResource("IconShare")! };
+        icon.Bind(Layoutable.WidthProperty, icon.GetResourceObservable("Icon14Size"));
+        icon.Bind(Layoutable.HeightProperty, icon.GetResourceObservable("Icon14Size"));
+        var button = new Button { Classes = { "more" }, Content = icon };
         ToolTip.SetTip(button, L.T("Save Image"));
         Avalonia.Automation.AutomationProperties.SetName(button, L.T("Save Image"));
         button.Flyout = Flyout(button, suggestedName, save);

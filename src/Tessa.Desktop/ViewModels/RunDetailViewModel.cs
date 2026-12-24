@@ -377,7 +377,7 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
             new(L.T("Run"),
             [
                 new InfoRow(L.T("Started"), Summary.CreatedText),
-                new InfoRow(L.T("Duration"), Invariant($"{m["duration_seconds"]!.GetValue<double>():0.00} s")),
+                new InfoRow(L.T("Duration"), Numbers.Duration(m["duration_seconds"]!.GetValue<double>())),
                 new InfoRow(L.T("Seed"), SeedLabel.Replace(L.F("Seed {0}", ""), "", StringComparison.Ordinal)),
                 // The version with a short commit; the full one in the tooltip.
                 new InfoRow("Tessa", version.Length > 14 && version.IndexOf('+') is int plus and > 0 && version.Length > plus + 8

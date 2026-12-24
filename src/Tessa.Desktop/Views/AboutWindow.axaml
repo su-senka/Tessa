@@ -3,7 +3,7 @@
              xmlns:l="using:Tessa.Design.Localization"
         x:Class="Tessa.Desktop.Views.AboutWindow"
         Title="{l:T 'About Tessa'}"
-        Width="380" SizeToContent="Height" CanResize="False"
+        Width="{DynamicResource AlertWidth}" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBrush}">
   <StackPanel Margin="28,24" Spacing="10" HorizontalAlignment="Center">

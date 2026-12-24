@@ -83,6 +83,10 @@
           <NativeMenuItem Header="{l:T 'Files'}" Gesture="Cmd+D5" Click="OnTab" CommandParameter="Files" />
           <NativeMenuItem Header="{l:T 'Log'}" Gesture="Cmd+D6" Click="OnTab" CommandParameter="Log" />
           <NativeMenuItemSeparator />
+          <NativeMenuItem Header="{l:T 'Bigger'}" Gesture="Cmd+OemPlus" Command="{Binding BiggerTextCommand}" />
+          <NativeMenuItem Header="{l:T 'Smaller'}" Gesture="Cmd+OemMinus" Command="{Binding SmallerTextCommand}" />
+          <NativeMenuItem Header="{l:T 'Actual Size'}" Gesture="Cmd+D0" Command="{Binding ActualSizeTextCommand}" />
+          <NativeMenuItemSeparator />
           <NativeMenuItem Header="{l:T 'Enter Full Screen'}" Gesture="Ctrl+Cmd+F" Click="OnFullScreen" />
         </NativeMenu>
       </NativeMenuItem>
@@ -110,7 +114,7 @@
 
     <!-- Sidebar: tools only; History and Settings at its foot. The traffic lights sit in its
          top-left corner. -->
-    <Border Grid.Column="0" Name="SidebarPanel" Width="216" IsVisible="{Binding SidebarVisible}"
+    <Border Grid.Column="0" Name="SidebarPanel" Width="{DynamicResource SidebarWidth}" IsVisible="{Binding SidebarVisible}"
             Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0">
       <DockPanel Name="SidebarContent" Margin="10,44,10,12">
@@ -133,20 +137,21 @@
           </ListBox>
           <Button Classes="sidebarRow" Command="{Binding ShowSettingsCommand}" Margin="0,1"
                   ToolTip.Tip="{l:T 'Settings (⌘,)'}">
-            <StackPanel Orientation="Horizontal">
+            <Grid ColumnDefinitions="Auto,*">
               <PathIcon Data="{StaticResource IconSettings}" VerticalAlignment="Center" Margin="0,0,10,0" />
-              <TextBlock Text="{l:T 'Settings'}" VerticalAlignment="Center" />
-            </StackPanel>
+              <TextBlock Grid.Column="1" Text="{l:T 'Settings'}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
           </Button>
         </StackPanel>
         <ListBox Name="SidebarList" Classes="sidebar" ItemsSource="{Binding ToolItems}" SelectedItem="{Binding SelectedTool}"
                  AutomationProperties.Name="{l:T 'Sidebar'}">
           <ListBox.ItemTemplate>
             <DataTemplate DataType="vm:SidebarItem">
-              <StackPanel Orientation="Horizontal" Background="Transparent">
+              <!-- A Grid, not a StackPanel, so a long title trims (with its tooltip) at large text. -->
+              <Grid ColumnDefinitions="Auto,*" Background="Transparent">
                 <PathIcon Data="{Binding IconKey, Converter={StaticResource Icon}}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
@@ -154,25 +159,27 @@
     </Border>
 
     <!-- Content: opaque; the toolbar spans the page and the inspector. -->
-    <Grid Grid.Column="1" RowDefinitions="52,Auto,*" ColumnDefinitions="*,Auto">
+    <Grid Grid.Column="1" Name="MainArea" RowDefinitions="52,Auto,*" ColumnDefinitions="*,Auto">
 
       <!-- Toolbar: the page or run title on the leading edge, the run's modes in the centre,
-           the primary action and the inspector toggle on the trailing edge. -->
+           the primary action and the inspector toggle on the trailing edge. The title and the
+           progress give way when there is no room (ToolbarLayout); nothing overlaps. -->
       <Border Grid.Row="0" Grid.ColumnSpan="2" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" />
-      <Grid Grid.Row="0" Grid.ColumnSpan="2" Name="Toolbar" ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent"
+      <c:ToolbarLayout Grid.Row="0" Grid.ColumnSpan="2" Name="Toolbar" Background="Transparent"
             Margin="{Binding SidebarVisible, Converter={x:Static views:MainWindow.ToolbarInset}}">
-        <ToggleButton Grid.Column="0" Classes="toolbar" Margin="8,0,4,0"
+        <ToggleButton c:ToolbarLayout.Role="Leading" Classes="toolbar" Margin="8,0,4,0" VerticalAlignment="Center"
                       IsChecked="{Binding SidebarVisible}"
                       ToolTip.Tip="{l:T 'Show or hide the sidebar (⌃⌘S)'}"
                       AutomationProperties.Name="{l:T 'Sidebar'}">
-          <PathIcon Data="{StaticResource IconSidebar}" Width="16" Height="16" />
+          <PathIcon Data="{StaticResource IconSidebar}" Width="{DynamicResource Icon16Size}" Height="{DynamicResource Icon16Size}" />
         </ToggleButton>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,16,0" Spacing="0" MaxWidth="260">
+        <StackPanel c:ToolbarLayout.Role="Title" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="6,0,16,0" Spacing="0" MaxWidth="260"
+                    ToolTip.Tip="{Binding CurrentPage.Title}">
           <TextBlock Classes="headline" Text="{Binding CurrentPage.Title}" TextTrimming="CharacterEllipsis" />
           <TextBlock Classes="subheadline secondary num" Text="{Binding CurrentPage.Subtitle}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
         <!-- Setup | Run | Analyze on a run's pages; otherwise the page's own toolbar items. -->
-        <Border Grid.Column="2" Classes="segmentTrack" HorizontalAlignment="Center" VerticalAlignment="Center"
+        <Border c:ToolbarLayout.Role="Center" Classes="segmentTrack" HorizontalAlignment="Center" VerticalAlignment="Center"
                 IsVisible="{Binding ShowModes}">
           <StackPanel Orientation="Horizontal" Spacing="2">
             <RadioButton Classes="segment mode" GroupName="mode" Content="{l:T 'Setup'}" ToolTip.Tip="⌃⌘1"
@@ -184,54 +191,76 @@
                          IsChecked="{Binding Mode, Converter={StaticResource EnumEquals}, ConverterParameter=Analyze}" />
           </StackPanel>
         </Border>
-        <ContentControl Grid.Column="2" Content="{Binding CurrentPage, Converter={x:Static views:MainWindow.ToolbarItems}}"
+        <ContentControl c:ToolbarLayout.Role="Fill" VerticalAlignment="Center" Content="{Binding CurrentPage, Converter={x:Static views:MainWindow.ToolbarItems}}"
                         IsVisible="{Binding !ShowModes}">
           <ContentControl.DataTemplates>
             <DataTemplate DataType="vm:StudyViewModel"><views:StudyToolbar /></DataTemplate>
             <DataTemplate DataType="vm:HistoryViewModel"><views:HistoryToolbar /></DataTemplate>
+            <!-- A tool's action on the trailing edge, where Run is on the New Run page. After
+                 generating, Use in New Run (on the page) is the primary and Generate is plain. -->
+            <DataTemplate DataType="vm:GrainStructureViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <ProgressBar IsIndeterminate="True" Width="96" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+                <Button Classes.primary="{Binding !HasResult}" MinHeight="30" Content="{l:T 'Generate'}"
+                        Command="{Binding GenerateCommand}" IsEnabled="{Binding !IsBusy}"
+                        ToolTip.Tip="{l:T 'Write the tessellation, neighbours, inner cells and orientations to the output folder'}" />
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:OrientationsViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <ProgressBar IsIndeterminate="True" Width="96" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+                <Button Classes="primary" MinHeight="30" Content="{l:T 'Generate'}" Command="{Binding GenerateCommand}"
+                        IsEnabled="{Binding !IsBusy}" ToolTip.Tip="{l:T 'Write the orientation sample to the output file'}" />
+              </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:RegressionViewModel">
+              <Button Classes="primary" MinHeight="30" HorizontalAlignment="Right" Content="{l:T 'Fit'}" Command="{Binding FitCommand}"
+                      ToolTip.Tip="{l:T 'Fit the model to the data'}" />
+            </DataTemplate>
           </ContentControl.DataTemplates>
         </ContentControl>
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,10,0" VerticalAlignment="Center">
-          <StackPanel Orientation="Vertical" Spacing="4" Width="220" VerticalAlignment="Center"
-                      IsVisible="{Binding ShowProgress}">
-            <TextBlock Classes="subheadline secondary num" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" />
-            <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" IsVisible="{Binding IsRunning}" />
-          </StackPanel>
+        <!-- The run's progress, on every page while a run is going. -->
+        <StackPanel c:ToolbarLayout.Role="Flexible" Orientation="Vertical" Spacing="4" MaxWidth="220" VerticalAlignment="Center"
+                    IsVisible="{Binding ShowProgress}" ToolTip.Tip="{Binding ProgressText}">
+          <TextBlock Classes="subheadline secondary num" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" />
+          <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" IsVisible="{Binding IsRunning}" />
+        </StackPanel>
+        <StackPanel c:ToolbarLayout.Role="Trailing" Orientation="Horizontal" Spacing="8" Margin="12,0,10,0" VerticalAlignment="Center">
           <Button Classes="primary" MinHeight="30" Command="{Binding RunCommand}" IsVisible="{Binding ShowRunButton}"
                   ToolTip.Tip="{l:T 'Run the simulation (⌘R)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="{DynamicResource OnAccentBrush}" />
+              <PathIcon Data="{StaticResource IconPlay}" Width="{DynamicResource Icon10Size}" Height="{DynamicResource Icon10Size}" Foreground="{DynamicResource OnAccentBrush}" />
               <TextBlock Text="{l:T 'Run', Context=verb}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
           <Button Classes="primary" MinHeight="30" Command="{Binding RerunCurrentCommand}" IsVisible="{Binding ShowRunAgainButton}"
                   ToolTip.Tip="{l:T 'Open this run’s settings in Setup to run it again (⌥⌘R)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" Foreground="{DynamicResource OnAccentBrush}" />
+              <PathIcon Data="{StaticResource IconRefresh}" Width="{DynamicResource Icon12Size}" Height="{DynamicResource Icon12Size}" Foreground="{DynamicResource OnAccentBrush}" />
               <TextBlock Text="{l:T 'Run Again…'}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
           <Button MinHeight="30" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="{l:T 'Stop the run (⌘.)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
+              <PathIcon Data="{StaticResource IconStop}" Width="{DynamicResource Icon10Size}" Height="{DynamicResource Icon10Size}" />
               <TextBlock Text="{l:T 'Stop'}" />
             </StackPanel>
           </Button>
           <ToggleButton Classes="toolbar" IsChecked="{Binding InspectorVisible}" IsEnabled="{Binding Inspector, Converter={x:Static ObjectConverters.IsNotNull}}"
                         ToolTip.Tip="{l:T 'Show or hide the inspector (⌥⌘I)'}" AutomationProperties.Name="{l:T 'Inspector'}">
-            <PathIcon Data="{StaticResource IconInspector}" Width="16" Height="16" />
+            <PathIcon Data="{StaticResource IconInspector}" Width="{DynamicResource Icon16Size}" Height="{DynamicResource Icon16Size}" />
           </ToggleButton>
         </StackPanel>
-      </Grid>
+      </c:ToolbarLayout>
 
       <!-- Run errors: shown in the window, dismissible. -->
       <Border Grid.Row="1" Classes="message error" Margin="16,8,16,0"
               IsVisible="{Binding RunError, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}"
-                    Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+                    Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" VerticalAlignment="Top" Margin="0,2,8,0" />
           <SelectableTextBlock Grid.Column="1" Text="{Binding RunError}" TextWrapping="Wrap" />
-          <Button Grid.Column="2" Classes="link" Content="{l:T 'Dismiss'}" Command="{Binding DismissErrorCommand}" Margin="12,0,0,0" />
+          <Button Grid.Column="2" Classes="link" Content="{l:T 'Dismiss'}" Command="{Binding DismissErrorCommand}" Margin="7,-2,-5,-2" />
         </Grid>
       </Border>
 
@@ -251,7 +280,7 @@
       </ContentControl>
 
       <!-- Inspector: the trailing column, below the toolbar. -->
-      <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="288" IsVisible="{Binding InspectorShown}"
+      <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="{DynamicResource InspectorWidth}" IsVisible="{Binding InspectorShown}"
               Background="{DynamicResource InspectorBrush}"
               BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1,0,0,0">
         <ScrollViewer>
@@ -263,7 +292,12 @@
                 </DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
-            <views:InspectorView DataContext="{Binding Inspector}" />
+            <views:InspectorView DataContext="{Binding InspectorSections}" />
+            <ContentControl Content="{Binding InspectorPanel}">
+              <ContentControl.DataTemplates>
+                <DataTemplate DataType="vm:HistoryViewModel"><views:HistoryPanel /></DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
           </StackPanel>
         </ScrollViewer>
       </Border>

@@ -9,7 +9,7 @@
            Text="{Binding Search}" PlaceholderText="{l:T 'Search runs, studies, parameters'}"
            AutomationProperties.Name="{l:T 'Search runs'}">
     <TextBox.InnerLeftContent>
-      <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" Margin="8,0,0,0"
+      <PathIcon Data="{StaticResource IconSearch}" Width="{DynamicResource Icon13Size}" Height="{DynamicResource Icon13Size}" Margin="8,0,0,0"
                 Foreground="{DynamicResource TextTertiaryBrush}" />
     </TextBox.InnerLeftContent>
   </TextBox>

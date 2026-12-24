@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Tessa.Design.Localization;
@@ -50,11 +51,23 @@ public static partial class PlatformUi
     private static partial Regex Shortcut();
 
     // Tooltips, button labels and accessible names of a view's controls.
+    // Windows (and KDE) put a dialog's action before Cancel; macOS and GNOME after it.
+    public static bool ActionFirst => !IsMac && (OverrideIsMac is not null || OperatingSystem.IsWindows()
+        || (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP")?.Contains("KDE", StringComparison.OrdinalIgnoreCase) ?? false));
+
     public static void Adapt(Control root)
     {
         if (IsMac) return;
         foreach (var control in root.GetSelfAndLogicalDescendants().OfType<Control>())
         {
+            // A row of Cancel then the action (class dialogButtons), written in macOS order.
+            if (ActionFirst && control is StackPanel { Orientation: Orientation.Horizontal } buttons
+                && buttons.Classes.Contains("dialogButtons") && buttons.Children.Count == 2)
+            {
+                var cancel = buttons.Children[0];
+                buttons.Children.RemoveAt(0);
+                buttons.Children.Add(cancel);
+            }
             if (ToolTip.GetTip(control) is string tip) ToolTip.SetTip(control, Text(tip));
             if (control is ContentControl { Content: string content } cc && content.Contains("Finder", StringComparison.Ordinal))
                 cc.Content = Text(content);

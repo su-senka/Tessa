@@ -24,8 +24,8 @@ public sealed record RunSummary(
         get
         {
             var parts = new List<string> { CreatedText };
-            if (MacroscopicStrain is { } eps) parts.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ε = {eps:0.###}"));
-            if (Lamellae is { } n) parts.Add(L.P(n, "{0} lamella|{0} lamellae"));
+            if (MacroscopicStrain is { } eps) parts.Add("ε = " + Numbers.Fixed(eps, "0.###"));
+            if (Lamellae is { } n) parts.Add(L.P(n, "{0} lamella|{0} lamellae", Numbers.Count(n)));
             return string.Join(" · ", parts);
         }
     }
