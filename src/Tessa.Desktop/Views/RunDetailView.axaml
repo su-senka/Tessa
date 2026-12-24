@@ -65,7 +65,7 @@
               </ItemsControl>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconWarning}" Width="12" Height="12" Foreground="{DynamicResource WarningBrush}"
+              <PathIcon Data="{StaticResource IconWarning}" Width="{DynamicResource Icon12Size}" Height="{DynamicResource Icon12Size}" Foreground="{DynamicResource WarningBrush}"
                         IsVisible="{Binding !IsReferenceModel}" VerticalAlignment="Top" Margin="0,2,0,0" />
               <TextBlock Classes="callout secondary" Text="{Binding RunFacts}" TextWrapping="Wrap" />
             </StackPanel>
@@ -76,7 +76,7 @@
           <ToggleButton Name="StagesDisclosure" Classes="disclosure" HorizontalAlignment="Left"
                         AutomationProperties.Name="{l:T 'Time per stage'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Classes="chevron" Data="{StaticResource IconChevron}" Width="9" Height="9" VerticalAlignment="Center" />
+              <PathIcon Classes="chevron" Data="{StaticResource IconChevron}" Width="{DynamicResource Icon9Size}" Height="{DynamicResource Icon9Size}" VerticalAlignment="Center" />
               <TextBlock Classes="headline" Text="{l:T 'Time per stage'}" />
             </StackPanel>
           </ToggleButton>

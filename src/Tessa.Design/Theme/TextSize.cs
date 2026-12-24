@@ -33,6 +33,9 @@ public static class TextSize
         ["ToolTipContentThemeFontSize"] = 12,
     };
 
+    // Icon sizes at 100 % (IconNSize, N px); they grow with the text they sit beside.
+    public static readonly IReadOnlyList<int> Icons = [9, 10, 12, 13, 14, 15, 16];
+
     // Panel widths at 100 %; they follow the text at half its growth (200 % text: 150 %).
     public static readonly IReadOnlyDictionary<string, double> Panels = new Dictionary<string, double>
     {
@@ -63,6 +66,7 @@ public static class TextSize
         Scale = Clamp(percent) / 100.0;
         foreach (var (key, size) in Ramp) app.Resources[key] = Math.Round(size * Scale * 2) / 2;
         foreach (var (key, width) in Panels) app.Resources[key] = Math.Round(width * PanelScale);
+        foreach (var size in Icons) app.Resources[$"Icon{size}Size"] = Math.Round(size * Scale * 2) / 2;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 

@@ -82,7 +82,7 @@
             <DataTemplate DataType="vm:ToolCheck">
               <Border Classes="row">
                 <Grid ColumnDefinitions="Auto,*">
-                  <PathIcon Data="{Binding IconKey, Converter={StaticResource Icon}}" Width="14" Height="14"
+                  <PathIcon Data="{Binding IconKey, Converter={StaticResource Icon}}" Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}"
                             VerticalAlignment="Top" Margin="0,2,10,0"
                             Classes.ok="{Binding Ok}" />
                   <StackPanel Grid.Column="1" Spacing="1">

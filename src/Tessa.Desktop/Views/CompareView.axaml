@@ -14,7 +14,7 @@
                 AutomationProperties.Name="{l:T 'Left run'}" />
       <Button Grid.Column="1" Classes="more" Margin="8,0" Click="OnSwap" ToolTip.Tip="{l:T 'Swap the runs'}"
               AutomationProperties.Name="{l:T 'Swap the runs'}">
-        <PathIcon Data="{StaticResource IconCompare}" Width="14" Height="14" />
+        <PathIcon Data="{StaticResource IconCompare}" Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" />
       </Button>
       <ComboBox Grid.Column="2" ItemsSource="{Binding RunNames}" SelectedIndex="{Binding RightIndex}" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="{l:T 'Right run'}" />

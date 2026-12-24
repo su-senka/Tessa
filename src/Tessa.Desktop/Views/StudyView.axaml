@@ -69,7 +69,7 @@
       <Border Classes="message error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid ColumnDefinitions="Auto,*">
           <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}"
-                    Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+                    Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" VerticalAlignment="Top" Margin="0,2,8,0" />
           <SelectableTextBlock Grid.Column="1" Text="{Binding Error}" TextWrapping="Wrap" />
         </Grid>
       </Border>
@@ -199,7 +199,7 @@
                 IsVisible="{Binding DefinitionErrors, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="Auto,*">
             <PathIcon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}"
-                      Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+                      Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" VerticalAlignment="Top" Margin="0,2,8,0" />
             <SelectableTextBlock Grid.Column="1" Text="{Binding DefinitionErrors}" TextWrapping="Wrap" />
           </Grid>
         </Border>
@@ -324,7 +324,7 @@
           <Button Content="{l:T 'Update Tables'}" Command="{Binding WriteTablesCommand}"
                   ToolTip.Tip="{l:T 'Read the finished runs again and write study.csv, summary.csv and summary.md'}" />
           <Button Classes="more" ToolTip.Tip="{l:T 'More'}" AutomationProperties.Name="{l:T 'More'}">
-            <PathIcon Data="{StaticResource IconMore}" Width="14" Height="14" />
+            <PathIcon Data="{StaticResource IconMore}" Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
                 <MenuItem Header="{l:T 'Open summary.md'}" Command="{Binding OpenSummaryCommand}" />
@@ -418,7 +418,7 @@
                       <TextBlock Classes="callout" Text="{Binding Label}" IsVisible="{Binding HasLabel}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Classes="more" Click="OnSaveFigure" ToolTip.Tip="{l:T 'Save Image'}"
                               AutomationProperties.Name="{l:T 'Save Image'}">
-                        <PathIcon Data="{StaticResource IconShare}" Width="14" Height="14" />
+                        <PathIcon Data="{StaticResource IconShare}" Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" />
                       </Button>
                     </Grid>
                     <!-- Figures are drawn on white, as in the article. -->

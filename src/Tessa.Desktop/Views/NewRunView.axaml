@@ -22,7 +22,7 @@
 
       <Border Classes="message error" IsVisible="{Binding !Editor.IsValid}">
         <Grid ColumnDefinitions="Auto,*">
-          <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}" Width="14" Height="14"
+          <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}" Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}"
                     VerticalAlignment="Top" Margin="0,2,8,0" />
           <StackPanel Grid.Column="1" Spacing="3">
             <TextBlock FontWeight="SemiBold" Text="{l:T 'Fix the highlighted settings to run.'}" />
@@ -39,7 +39,7 @@
           <DataTemplate x:DataType="x:String">
             <Border Classes="message warning" Margin="0,0,0,6">
               <Grid ColumnDefinitions="Auto,*">
-                <PathIcon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}" Width="14" Height="14" Margin="0,1,8,0" VerticalAlignment="Top" />
+                <PathIcon Data="{StaticResource IconWarning}" Foreground="{DynamicResource WarningBrush}" Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" Margin="0,1,8,0" VerticalAlignment="Top" />
                 <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" />
               </Grid>
             </Border>
@@ -98,7 +98,7 @@
                             </Panel>
                           </Grid>
                           <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasError}" HorizontalAlignment="Right">
-                            <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}" Width="12" Height="12" />
+                            <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}" Width="{DynamicResource Icon12Size}" Height="{DynamicResource Icon12Size}" />
                             <TextBlock Classes="callout danger" Text="{Binding Error}" TextWrapping="Wrap" MaxWidth="420" />
                           </StackPanel>
                         </StackPanel>

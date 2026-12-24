@@ -29,6 +29,20 @@ public sealed partial class TextSizeTests : IDisposable
         Assert.Empty(offenders);
     }
 
+    // Icons grow with the text too (IconNSize); only the mark inside a run cell, whose square
+    // keeps its size, is a number.
+    [Fact]
+    public void IconsTakeTheirSizeFromTheTextSize()
+    {
+        var offenders = Directory.EnumerateFiles(Path.Combine(Headless.RepoRoot, "src"), "*.axaml", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"<PathIcon\b[^>]*>")
+                .Where(m => System.Text.RegularExpressions.Regex.IsMatch(m.Value, @"(Width|Height)=""[0-9.]+""") && !m.Value.Contains("IsFailed"))
+                .Select(m => $"{Path.GetFileName(f)}: {m.Value}"))
+            .ToList();
+        Assert.Empty(offenders);
+    }
+
     [Fact]
     public void StepsGoFrom100To200()
     {

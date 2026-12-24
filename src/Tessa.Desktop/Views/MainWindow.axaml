@@ -137,20 +137,21 @@
           </ListBox>
           <Button Classes="sidebarRow" Command="{Binding ShowSettingsCommand}" Margin="0,1"
                   ToolTip.Tip="{l:T 'Settings (⌘,)'}">
-            <StackPanel Orientation="Horizontal">
+            <Grid ColumnDefinitions="Auto,*">
               <PathIcon Data="{StaticResource IconSettings}" VerticalAlignment="Center" Margin="0,0,10,0" />
-              <TextBlock Text="{l:T 'Settings'}" VerticalAlignment="Center" />
-            </StackPanel>
+              <TextBlock Grid.Column="1" Text="{l:T 'Settings'}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
           </Button>
         </StackPanel>
         <ListBox Name="SidebarList" Classes="sidebar" ItemsSource="{Binding ToolItems}" SelectedItem="{Binding SelectedTool}"
                  AutomationProperties.Name="{l:T 'Sidebar'}">
           <ListBox.ItemTemplate>
             <DataTemplate DataType="vm:SidebarItem">
-              <StackPanel Orientation="Horizontal" Background="Transparent">
+              <!-- A Grid, not a StackPanel, so a long title trims (with its tooltip) at large text. -->
+              <Grid ColumnDefinitions="Auto,*" Background="Transparent">
                 <PathIcon Data="{Binding IconKey, Converter={StaticResource Icon}}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
@@ -170,7 +171,7 @@
                       IsChecked="{Binding SidebarVisible}"
                       ToolTip.Tip="{l:T 'Show or hide the sidebar (⌃⌘S)'}"
                       AutomationProperties.Name="{l:T 'Sidebar'}">
-          <PathIcon Data="{StaticResource IconSidebar}" Width="16" Height="16" />
+          <PathIcon Data="{StaticResource IconSidebar}" Width="{DynamicResource Icon16Size}" Height="{DynamicResource Icon16Size}" />
         </ToggleButton>
         <StackPanel c:ToolbarLayout.Role="Title" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="6,0,16,0" Spacing="0" MaxWidth="260"
                     ToolTip.Tip="{Binding CurrentPage.Title}">
@@ -228,26 +229,26 @@
           <Button Classes="primary" MinHeight="30" Command="{Binding RunCommand}" IsVisible="{Binding ShowRunButton}"
                   ToolTip.Tip="{l:T 'Run the simulation (⌘R)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconPlay}" Width="10" Height="10" Foreground="{DynamicResource OnAccentBrush}" />
+              <PathIcon Data="{StaticResource IconPlay}" Width="{DynamicResource Icon10Size}" Height="{DynamicResource Icon10Size}" Foreground="{DynamicResource OnAccentBrush}" />
               <TextBlock Text="{l:T 'Run', Context=verb}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
           <Button Classes="primary" MinHeight="30" Command="{Binding RerunCurrentCommand}" IsVisible="{Binding ShowRunAgainButton}"
                   ToolTip.Tip="{l:T 'Open this run’s settings in Setup to run it again (⌥⌘R)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" Foreground="{DynamicResource OnAccentBrush}" />
+              <PathIcon Data="{StaticResource IconRefresh}" Width="{DynamicResource Icon12Size}" Height="{DynamicResource Icon12Size}" Foreground="{DynamicResource OnAccentBrush}" />
               <TextBlock Text="{l:T 'Run Again…'}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
           <Button MinHeight="30" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="{l:T 'Stop the run (⌘.)'}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource IconStop}" Width="10" Height="10" />
+              <PathIcon Data="{StaticResource IconStop}" Width="{DynamicResource Icon10Size}" Height="{DynamicResource Icon10Size}" />
               <TextBlock Text="{l:T 'Stop'}" />
             </StackPanel>
           </Button>
           <ToggleButton Classes="toolbar" IsChecked="{Binding InspectorVisible}" IsEnabled="{Binding Inspector, Converter={x:Static ObjectConverters.IsNotNull}}"
                         ToolTip.Tip="{l:T 'Show or hide the inspector (⌥⌘I)'}" AutomationProperties.Name="{l:T 'Inspector'}">
-            <PathIcon Data="{StaticResource IconInspector}" Width="16" Height="16" />
+            <PathIcon Data="{StaticResource IconInspector}" Width="{DynamicResource Icon16Size}" Height="{DynamicResource Icon16Size}" />
           </ToggleButton>
         </StackPanel>
       </c:ToolbarLayout>
@@ -257,7 +258,7 @@
               IsVisible="{Binding RunError, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <PathIcon Data="{StaticResource IconError}" Foreground="{DynamicResource DangerBrush}"
-                    Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+                    Width="{DynamicResource Icon14Size}" Height="{DynamicResource Icon14Size}" VerticalAlignment="Top" Margin="0,2,8,0" />
           <SelectableTextBlock Grid.Column="1" Text="{Binding RunError}" TextWrapping="Wrap" />
           <Button Grid.Column="2" Classes="link" Content="{l:T 'Dismiss'}" Command="{Binding DismissErrorCommand}" Margin="7,-2,-5,-2" />
         </Grid>
