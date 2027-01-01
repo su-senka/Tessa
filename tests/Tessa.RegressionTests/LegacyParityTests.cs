@@ -5,7 +5,8 @@ using Tessa.RegressionTests.Support;
 namespace Tessa.RegressionTests;
 
 // Documents how far the C# port agrees with the original Python code (Lamella-2.2_,
-// run with the shared xoshiro256** RNG, seed 42, tiny example).
+// run with the shared xoshiro256** RNG, seed 42, tiny example). The C# side runs with the
+// options that restore the original model (OriginalCode); the defaults follow the paper.
 //
 // Known, explained divergences (the twin variant order; see docs/03-model-options.md):
 //   * Cells 3 and 5: Tessa lists the B2 symmetry operations in another order than the
@@ -19,14 +20,29 @@ public class LegacyParityTests
 {
     private static readonly HashSet<int> SignFlippedCells = [3, 5];
 
+    // The options that give the original code's model (the Tessa defaults follow the paper).
+    private static readonly ModelOptions OriginalCode = new()
+    {
+        PlacementRules = PlacementRules.Lamella22,
+        ThresholdCells = ThresholdCells.All,
+    };
+
     private static JsonArray Load(string name) =>
         JsonNode.Parse(File.ReadAllText(RepoPaths.Fixture("parity", name)))!.AsArray();
+
+    private static JsonArray Run(ModelOptions model)
+    {
+        var config = FixtureCase.BaseConfig() with { Model = model };
+        var cells = FixtureCase.Tiny.BuildCells(config);
+        FixtureCase.Solve(config, cells, seed: 42);
+        return FixtureCase.ToSnapshot(cells).AsArray();
+    }
 
     [Fact]
     public void CSharpAgreesWithLegacyPythonUpToKnownDivergences()
     {
         var python = Load("python_seed42_tiny.json");
-        var csharp = Load("csharp_seed42_tiny.json");
+        var csharp = Run(OriginalCode);
         Assert.Equal(python.Count, csharp.Count);
 
         for (int i = 0; i < python.Count; i++)
@@ -72,13 +88,7 @@ public class LegacyParityTests
     public void OriginalVariantOrderAgreesWithLegacyPythonEverywhere()
     {
         var python = Load("python_seed42_tiny.json");
-        var config = FixtureCase.BaseConfig() with
-        {
-            Model = new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22, ThresholdCells = ThresholdCells.All },
-        };
-        var cells = FixtureCase.Tiny.BuildCells(config);
-        FixtureCase.Solve(config, cells, seed: 42);
-        var csharp = FixtureCase.ToSnapshot(cells).AsArray();
+        var csharp = Run(OriginalCode with { TwinVariantOrder = TwinVariantOrder.Lamella22 });
         Assert.Equal(python.Count, csharp.Count);
 
         for (int i = 0; i < python.Count; i++)

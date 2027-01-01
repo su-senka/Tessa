@@ -62,9 +62,11 @@ models can't be mixed up silently.
 - **`twin_variant_order`.** `"lamella-2.2"` enumerates the {114} variants in the order of the
   Python `crystals` package, which reproduces the original code's normals, Schmid factors and
   volume fractions exactly.
-- **`placement_rules`.** `"lamella-2.2"` restores three placement details of the original code
-  (the half-width bound at the interval ends, the number of placement attempts, and what
-  happens when only the single-lamella fallback finds candidates).
+- **`placement_rules`.** `"lamella-2.2"` restores four placement details of the original code:
+  the half-width bound at the interval ends and the reachable-volume check, both without the
+  growth rates θ_j (so with θ ≠ 1 end lamellae could come closer than ξ and accepted placements
+  could miss the 5 % tolerance), the number of placement attempts, and what happens when only
+  the single-lamella fallback finds candidates.
 - **`threshold_cells`.** The Hall–Petch threshold (paper, Eq. 4.3) interpolates between V_min
   and V_max. The paper takes them over the inner grains, the ones that may twin; the original
   code took them over every grain of the window, so V_min came from a tiny grain cut by the

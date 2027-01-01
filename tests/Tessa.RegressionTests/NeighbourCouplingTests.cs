@@ -89,20 +89,27 @@ public sealed class NeighbourCouplingTests : IDisposable
     }
 
     // θ > 0 on continuation raises the meeting area above its chance value (which positions
-    // can't do by piling lamellae onto boundaries); variants may change.
+    // can't do by piling lamellae onto boundaries); variants may change. One seed's gain
+    // varies a lot (0.02–0.16 on seeds 1–10), so the gain is averaged over five.
     [Fact]
     public void ContinuationMeetsAboveChance()
     {
-        NeighbourCoupling.Result Sample(double theta)
+        NeighbourCoupling.Result Sample(double theta, int seed)
         {
             var (_, inputs, candidates) = Setup(NeighbourCoupling.VariantCount);
-            return NeighbourCoupling.Run(NeighbourCouplingKind.Continuation, theta, sweeps: 10, seed: 7, inputs, candidates, Polyhedra(inputs));
+            return NeighbourCoupling.Run(NeighbourCouplingKind.Continuation, theta, sweeps: 10, seed, inputs, candidates, Polyhedra(inputs));
         }
-        var free = Sample(0);
-        var coupled = Sample(30);
-        Assert.True(coupled.FinalMeetingVsChance > free.FinalMeetingVsChance + 0.1, $"{free.FinalMeetingVsChance} -> {coupled.FinalMeetingVsChance}");
-        Assert.Contains(coupled.Variants, v => v != 0);
-        Assert.True(coupled.FinalScore > free.FinalScore);
+        var gains = new List<double>();
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            var free = Sample(0, seed);
+            var coupled = Sample(30, seed);
+            Assert.True(coupled.FinalMeetingVsChance > 1, $"seed {seed}: {coupled.FinalMeetingVsChance}");
+            Assert.Contains(coupled.Variants, v => v != 0);
+            Assert.True(coupled.FinalScore > free.FinalScore, $"seed {seed}");
+            gains.Add(coupled.FinalMeetingVsChance - free.FinalMeetingVsChance);
+        }
+        Assert.True(gains.Average() > 0.05, string.Join(", ", gains));
     }
 
     // A run with the variant coupling records its variants; rebuilding the run from run.json

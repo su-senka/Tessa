@@ -178,12 +178,14 @@ public enum ThresholdCells
 
 public enum PlacementRules
 {
-    // Reference behaviour: max-width bound (p0 − a − ξ)/θ₀ and (b − ξ − p_last)/θ_last,
+    // Reference behaviour: max-width bound (p0 − a − ξ)/θ₀ and (b − ξ − p_last)/θ_last, the
+    // reachable-volume check on the half-widths θ_j·w,
     // 100 × max_lamellae_per_cell placement attempts with 100 000 point draws each, and the
     // best single-lamella fallback is kept even outside the tolerance.
     Tessa,
 
-    // The original Lamella-2.2 code: max-width bound p0 − a − ξ and b − ξ − p_last,
+    // The original Lamella-2.2 code: max-width bound p0 − a − ξ and b − ξ − p_last, the
+    // reachable-volume check on w alone (not θ_j·w),
     // 10 000 attempts with 10 000 point draws each, and no lamellae unless the
     // single-lamella fallback meets the tolerance.
     Lamella22,

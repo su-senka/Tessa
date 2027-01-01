@@ -13,7 +13,8 @@ namespace Tessa.RegressionTests;
 //       (b − ξ − p_last)/θ_last (original: p0 − a − ξ and b − ξ − p_last). python-legacy
 //       had p0 − a − ξ/θ₀ and b − ξ − p_last/θ_last, an operator-precedence slip fixed on
 //       2026-12-31. Pinned by D1_EndLamellaeKeepTheMinimumDistance and the "variant"
-//       snapshots, which use θ₀ = 1.3 and θ_last = 1.2.
+//       snapshots, which use θ₀ = 1.3 and θ_last = 1.2. The reachable-volume check likewise uses
+//       the half-widths θ_j·w (original: w), pinned by D1_ReachableVolumeUsesTheGrowthRates.
 //   D2  attempt budgets: 100 × max_lamellae_per_cell outer attempts and 100 000 point
 //       placement attempts (original: 10 000 and 10 000). Pinned below and by snapshots.
 //   D3  when only the single-lamella fallback finds candidates, the best one is returned
@@ -55,6 +56,50 @@ public class LegacyDivergenceTests
                 $"seed {seed}: first lamella starts at {first.Center - first.Width}, below {a + xi}");
             Assert.True(last.Center + last.Width <= b - xi + 1e-12,
                 $"seed {seed}: last lamella ends at {last.Center + last.Width}, above {b - xi}");
+        }
+    }
+
+    // Three lamellae with θ = 1.5 need at least 3 · 2 · 1.5 · 0.03 = 0.27 of the grain, more
+    // than the 0.2 target. Checked on w alone (Lamella-2.2) the range seems to reach 0.18, so
+    // the attempt is accepted and its best width misses the target by 35 %; checked on θ·w it
+    // is rejected and the single-lamella fallback meets the tolerance.
+    [Theory]
+    [InlineData(PlacementRules.Tessa)]
+    [InlineData(PlacementRules.Lamella22)]
+    public void D1_ReachableVolumeUsesTheGrowthRates(PlacementRules rules)
+    {
+        var values = Enumerable.Range(0, 1000).Select(i => i / 999.0).ToArray();
+        for (int seed = 1; seed <= 10; seed++)
+        {
+            var cell = new Cell(
+                cid: 1, generator: [0.5, 0.5, 0.5], radius: 0.1, a: 0.0, b: 1.0,
+                volumeFraction: 0.2, twinningNormal: [1, 0, 0], twinningPropensity: 1.0,
+                volumeFunction: values)
+            {
+                MinDistanceFromEndpoints = 0.05,
+                MinLamellaWidth = 0.03,
+                MinDistanceAmongLamellae = 0.05,
+                MaxLamellaWidth = 0.3,
+                GrowthRates = [1.5, 1.5, 1.5],
+                IsInner = true,
+            };
+
+            var lamellae = DeterministicHelpers.Grow(
+                cell, new Xoshiro256StarStar(seed), maxAttempts: 20, maxLamellae: 3,
+                maxFeret: 1.0, solutionTolerance: 0.05, rules: rules, countLaw: (_, _) => 3);
+
+            double volume = DeterministicHelpers.VolumeOfLamellae(
+                cell, lamellae.Select(l => l.Center).ToList(), lamellae.Select(l => l.Width).ToList());
+            if (rules == PlacementRules.Tessa)
+            {
+                Assert.Single(lamellae);
+                Assert.InRange(volume, 0.2 * 0.95, 0.2 * 1.05);
+            }
+            else
+            {
+                Assert.Equal(3, lamellae.Count);
+                Assert.True(volume > 0.2 * 1.3, $"seed {seed}: {volume}");
+            }
         }
     }
 
