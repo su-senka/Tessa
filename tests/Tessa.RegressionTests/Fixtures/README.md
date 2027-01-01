@@ -31,6 +31,8 @@ solver, seed 42. They were written by the original Python functions (extracted v
 `Lamella-2.2_/core/tools.py`: `process_feret_data`, `write_auxiliary_files`,
 `recompute_lamellae`, `write_additional_files_for_neper`) from the same grains and lamellae;
 `TwoScaleExportTests` requires the C# export to reproduce every file byte for byte.
+Only `cell<i>` and `lam_wid` depend on the lamellae; after a change in the placed lamellae
+they were rewritten by the same Python functions from the new lamellae.
 
 ## `texture/`
 

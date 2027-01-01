@@ -1,3 +1,4 @@
+using Tessa.Config;
 using Tessa.Infra;
 using Tessa.Solver;
 
@@ -55,6 +56,28 @@ public class LegacyDivergenceTests
             Assert.True(last.Center + last.Width <= b - xi + 1e-12,
                 $"seed {seed}: last lamella ends at {last.Center + last.Width}, above {b - xi}");
         }
+    }
+
+    [Theory]
+    [InlineData(1, 1.0)] // a single lamella is the first one: θ₁ = 1, not the list's last 1.2
+    [InlineData(2, 1.2)]
+    [InlineData(3, 1.2)]
+    public void D1_EndBoundsUseTheRatesOfTheOuterLamellae(int m, double thetaLast)
+    {
+        var cell = new Cell(
+            cid: 1, generator: [0.5, 0.5, 0.5], radius: 0.1, a: 0.0, b: 1.0,
+            volumeFraction: 0.3, twinningNormal: [1, 0, 0], twinningPropensity: 1.0,
+            volumeFunction: Enumerable.Range(0, 101).Select(i => i / 100.0).ToArray())
+        {
+            MinDistanceFromEndpoints = 0.05,
+            GrowthRates = [1.0, 1.2, 1.2],
+        };
+        var points = Enumerable.Range(0, m).Select(i => 0.2 + 0.3 * i).ToList();
+
+        Assert.Equal((points[0] - 0.05) / 1.0,
+            DeterministicHelpers.FirstLamellaBound(cell, points, PlacementRules.Tessa), 12);
+        Assert.Equal((1.0 - 0.05 - points[^1]) / thetaLast,
+            DeterministicHelpers.LastLamellaBound(cell, points, PlacementRules.Tessa), 12);
     }
 
     [Fact]

@@ -305,14 +305,14 @@ internal static class DeterministicHelpers
     // lamellae have half-widths θ₀·w and θ_last·w, so keeping them ξ from the ends needs
     // w ≤ (p0 − a − ξ)/θ₀ and w ≤ (b − ξ − p_last)/θ_last. Lamella-2.2 does not divide by
     // the growth rates, so with θ > 1 its end lamellae can come closer than ξ.
-    private static double FirstLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
+    internal static double FirstLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
         rules == PlacementRules.Tessa
             ? (points[0] - cell.A - cell.MinDistanceFromEndpoints) / cell.GrowthRates[0]
             : points[0] - cell.A - cell.MinDistanceFromEndpoints;
 
-    private static double LastLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
+    internal static double LastLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
         rules == PlacementRules.Tessa
-            ? (cell.B - cell.MinDistanceFromEndpoints - points[^1]) / cell.GrowthRates[^1]
+            ? (cell.B - cell.MinDistanceFromEndpoints - points[^1]) / cell.GrowthRates[points.Count - 1]
             : cell.B - cell.MinDistanceFromEndpoints - points[^1];
 
     // ── Private utilities ────────────────────────────────────────────────────
