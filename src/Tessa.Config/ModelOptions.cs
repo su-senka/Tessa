@@ -163,7 +163,7 @@ public enum TwinVariantOrder
 
 public enum PlacementRules
 {
-    // Reference behaviour: max-width bound p0 − a − ξ/θ₀ and b − ξ − p_last/θ_last,
+    // Reference behaviour: max-width bound (p0 − a − ξ)/θ₀ and (b − ξ − p_last)/θ_last,
     // 100 × max_lamellae_per_cell placement attempts with 100 000 point draws each, and the
     // best single-lamella fallback is kept even outside the tolerance.
     Tessa,

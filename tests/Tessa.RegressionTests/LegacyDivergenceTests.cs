@@ -8,15 +8,55 @@ namespace Tessa.RegressionTests;
 // current C# behaviour is the reference). These tests pin each one explicitly so they
 // can only change on purpose.
 //
-//   D1  max-width bound divides by growth rates: p0 − a − ξ/θ₀ and b − ξ − p_last/θ_last
-//       (original: p0 − a − ξ and b − ξ − p_last). Pinned by the "variant" snapshots,
-//       which use θ₀ = 1.3 and θ_last = 1.2.
+//   D1  max-width bound divides the end distances by the growth rates: (p0 − a − ξ)/θ₀ and
+//       (b − ξ − p_last)/θ_last (original: p0 − a − ξ and b − ξ − p_last). python-legacy
+//       had p0 − a − ξ/θ₀ and b − ξ − p_last/θ_last, an operator-precedence slip fixed on
+//       2026-12-31. Pinned by D1_EndLamellaeKeepTheMinimumDistance and the "variant"
+//       snapshots, which use θ₀ = 1.3 and θ_last = 1.2.
 //   D2  attempt budgets: 100 × max_lamellae_per_cell outer attempts and 100 000 point
 //       placement attempts (original: 10 000 and 10 000). Pinned below and by snapshots.
 //   D3  when only the single-lamella fallback finds candidates, the best one is returned
 //       even outside the tolerance (original: returns no lamellae).
 public class LegacyDivergenceTests
 {
+    [Fact]
+    public void D1_EndLamellaeKeepTheMinimumDistance()
+    {
+        // Linear volume function on a Feret interval away from the origin, as in a real
+        // tessellation: the python-legacy bound b − ξ − p_last/θ_last depends on where the
+        // interval lies and here lets the last lamella reach the cell end.
+        var values = Enumerable.Range(0, 1000).Select(i => i / 999.0).ToArray();
+        const double a = 2.0, b = 3.0, xi = 0.05;
+
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            var cell = new Cell(
+                cid: 1, generator: [2.5, 0.5, 0.5], radius: 0.1, a: a, b: b,
+                volumeFraction: 0.3, twinningNormal: [1, 0, 0], twinningPropensity: 1.0,
+                volumeFunction: values)
+            {
+                MinDistanceFromEndpoints = xi,
+                MinLamellaWidth = 0.01,
+                MinDistanceAmongLamellae = 0.05,
+                MaxLamellaWidth = 0.3,
+                GrowthRates = [1.3, 1.0, 1.2],
+                IsInner = true,
+            };
+
+            var lamellae = DeterministicHelpers.Grow(
+                cell, new Xoshiro256StarStar(seed), maxAttempts: 50, maxLamellae: 3,
+                maxFeret: 0.3, solutionTolerance: 0.05, fixedNumPoints: true);
+
+            Assert.NotEmpty(lamellae);
+            var first = lamellae.MinBy(l => l.Center)!;
+            var last = lamellae.MaxBy(l => l.Center)!;
+            Assert.True(first.Center - first.Width >= a + xi - 1e-12,
+                $"seed {seed}: first lamella starts at {first.Center - first.Width}, below {a + xi}");
+            Assert.True(last.Center + last.Width <= b - xi + 1e-12,
+                $"seed {seed}: last lamella ends at {last.Center + last.Width}, above {b - xi}");
+        }
+    }
+
     [Fact]
     public void D2_PointPlacementBudgetIs100000()
     {
