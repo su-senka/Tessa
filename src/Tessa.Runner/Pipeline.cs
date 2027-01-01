@@ -567,7 +567,8 @@ public static class Pipeline
             cells.Add(cell);
         }
 
-        ComputeTwinningThresholds(cells, config.CriticalPropensitySmallestCell, config.CriticalPropensityLargestCell);
+        ComputeTwinningThresholds(cells, config.CriticalPropensitySmallestCell, config.CriticalPropensityLargestCell,
+            config.Model.ThresholdCells);
         if (config.Model.Lamellae.Nucleation != LamellaNucleation.Uniform)
             NucleationSites.Assign(inputs, cells, config.Model.Lamellae.Nucleation);
         return cells;
@@ -667,19 +668,25 @@ public static class Pipeline
 
     // Mirrors _compute_twinning_thresholds(): Hall-Petch relation, linear interpolation.
     // minLoc is the threshold for the smallest cell; maxLoc for the largest (config
-    // critical_propensity_smallest_cell / _largest_cell).
+    // critical_propensity_smallest_cell / _largest_cell). V_min and V_max come from the inner
+    // cells (ThresholdCells.Inner, or all cells if none is inner) or from all cells (All, the
+    // original code).
     internal static void ComputeTwinningThresholds(
         IReadOnlyList<Cell> cells,
         double minLoc = 0.4,
-        double maxLoc = 0.2)
+        double maxLoc = 0.2,
+        ThresholdCells thresholdCells = ThresholdCells.Inner)
     {
         if (cells.Count == 0) return;
 
         static double HallPetch(double volume) =>
             1.0 / Math.Pow(6.0 * volume / Math.PI, 1.0 / 6.0);
 
-        double vmin = cells.Min(c => c.Volume);
-        double vmax = cells.Max(c => c.Volume);
+        var reference = thresholdCells == ThresholdCells.Inner && cells.Any(c => c.IsInner)
+            ? cells.Where(c => c.IsInner).ToList()
+            : cells;
+        double vmin = reference.Min(c => c.Volume);
+        double vmax = reference.Max(c => c.Volume);
 
         if (Math.Abs(vmax - vmin) < 1e-12)
         {
@@ -699,9 +706,12 @@ public static class Pipeline
             return;
         }
 
+        // With V_min and V_max from the inner cells, a boundary cell can lie outside
+        // [V_min, V_max]; it gets the nearer extreme threshold (it can't twin anyway).
+        double lo = Math.Min(minLoc, maxLoc), hi = Math.Max(minLoc, maxLoc);
         foreach (var cell in cells)
-            cell.TwinningThreshold = minLoc +
-                (HallPetch(cell.Volume) - hpMin) / denom * (maxLoc - minLoc);
+            cell.TwinningThreshold = Math.Clamp(minLoc +
+                (HallPetch(cell.Volume) - hpMin) / denom * (maxLoc - minLoc), lo, hi);
     }
 
     // Mirrors _cells_to_serializable(): builds list of plain-dict representations for JSON output.

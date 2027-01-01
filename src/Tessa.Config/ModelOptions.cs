@@ -16,6 +16,12 @@ public sealed record ModelOptions
     // cell volume is the exact voro++ volume.
     public bool ExactCellVolume { get; init; }
 
+    // Which grains give V_min and V_max of the Hall–Petch twinning threshold. Inner (default):
+    // the inner grains, the ones that may twin, as in the paper (V_min = 0.0005 there). All:
+    // every grain of the window, as the original code did, so V_min comes from a grain cut by
+    // the window boundary.
+    public ThresholdCells ThresholdCells { get; init; } = ThresholdCells.Inner;
+
     // S2. By default Feret intervals, volumes and volume functions are rounded to 6
     // significant digits, as the former Feret tool's text files were. When set, the
     // full-precision voro++ values are used.
@@ -159,6 +165,15 @@ public enum TwinVariantOrder
 
     // The original Lamella-2.2 code: the order of the `crystals` package.
     Lamella22,
+}
+
+public enum ThresholdCells
+{
+    // V_min and V_max over the inner grains (the reference).
+    Inner,
+
+    // V_min and V_max over every grain of the window (the original Lamella-2.2 code).
+    All,
 }
 
 public enum PlacementRules

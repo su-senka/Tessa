@@ -13,6 +13,7 @@ models can't be mixed up silently.
   "canonical_normal_sign": false,
   "twin_variant_order": "tessa",
   "placement_rules": "tessa",
+  "threshold_cells": "inner",
   "random_streams": "shared",
   "consistent_neper_export": false,
   "neper_regularization": false,
@@ -32,6 +33,7 @@ models can't be mixed up silently.
 | `canonical_normal_sign` | `false` | Give each grain's twinning normal a canonical sign. |
 | `twin_variant_order` | `"tessa"` | `"lamella-2.2"` gives the twinning normals the original code's signs. |
 | `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
+| `threshold_cells` | `"inner"` | `"all"` takes V_min and V_max of the twinning threshold over all grains, as the original code did. |
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
 | `consistent_neper_export` | `false` | Keep the two Neper segment files consistent; the original export can crash Neper. |
 | `neper_regularization` | `false` | Run Neper's lamellar pass with `-regularization 1`, as the original code did. |
@@ -63,6 +65,11 @@ models can't be mixed up silently.
 - **`placement_rules`.** `"lamella-2.2"` restores three placement details of the original code
   (the half-width bound at the interval ends, the number of placement attempts, and what
   happens when only the single-lamella fallback finds candidates).
+- **`threshold_cells`.** The Hall–Petch threshold (paper, Eq. 4.3) interpolates between V_min
+  and V_max. The paper takes them over the inner grains, the ones that may twin; the original
+  code took them over every grain of the window, so V_min came from a tiny grain cut by the
+  window boundary and every inner grain's threshold was too high. `"all"` restores that.
+  Boundary grains outside [V_min, V_max] get the nearer extreme threshold.
 
 ## Speed
 

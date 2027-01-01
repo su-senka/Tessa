@@ -48,6 +48,7 @@ public static class ConfigWriter
         ["canonical_normal_sign"] = model.CanonicalNormalSign,
         ["twin_variant_order"] = ConfigLoader.TwinVariantOrderToString(model.TwinVariantOrder),
         ["placement_rules"] = ConfigLoader.PlacementRulesToString(model.PlacementRules),
+        ["threshold_cells"] = ConfigLoader.ThresholdCellsToString(model.ThresholdCells),
         ["random_streams"] = ConfigLoader.RandomStreamsToString(model.RandomStreams),
         ["consistent_neper_export"] = model.ConsistentNeperExport,
         ["neper_regularization"] = model.NeperRegularization,

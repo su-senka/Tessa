@@ -324,6 +324,10 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         Option(new(L.T("Twin variant order"), Choice(order)), order == "tessa");
         var placement = model["placement_rules"]!.GetValue<string>();
         Option(new(L.T("Placement rules"), Choice(placement)), placement == "tessa");
+        // Runs without a threshold_cells entry predate the option: they used all grains.
+        var thresholdCells = model["threshold_cells"]?.GetValue<string>() ?? "all";
+        Option(new(L.T("Threshold volumes"), thresholdCells == "inner" ? L.T("Inner grains (reference)") : L.T("All grains (original Lamella 2.2)")),
+            thresholdCells == "inner");
         // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
         bool perGrain = model["random_streams"]?.GetValue<string>() == "per-grain";
         Option(new(L.T("Random numbers"), perGrain ? L.T("One stream per grain") : L.T("One stream")), !perGrain);

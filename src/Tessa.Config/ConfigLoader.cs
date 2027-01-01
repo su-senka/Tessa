@@ -357,6 +357,7 @@ public static class ConfigLoader
             var known = new[]
             {
                 "exact_cell_volume", "full_precision_geometry", "canonical_normal_sign", "twin_variant_order", "placement_rules",
+                "threshold_cells",
                 "random_streams", "consistent_neper_export", "neper_regularization", "mismatch_search_sweeps", "mismatch_fluctuation_scale",
                 "mismatch_cube_faces", "neighbour_coupling", "neighbour_coupling_strength", "neighbour_coupling_sweeps",
                 "lamella_width_exponent", "lamellae",
@@ -369,12 +370,12 @@ public static class ConfigLoader
             if (unknownModelKeys.Count > 0)
                 errors.Add("model: unknown keys: " + string.Join(", ", unknownModelKeys));
 
-            bool Flag(string key)
+            bool Flag(string key, bool absent = false)
             {
-                if (!el.TryGetProperty(key, out var v)) return false;
+                if (!el.TryGetProperty(key, out var v)) return absent;
                 if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
                 errors.Add($"model.{key}: expected bool, got {KindName(v.ValueKind)}");
-                return false;
+                return absent;
             }
 
             var variantOrder = TwinVariantOrder.Tessa;
@@ -396,6 +397,17 @@ public static class ConfigLoader
                     case "tessa": rules = PlacementRules.Tessa; break;
                     case "lamella-2.2": rules = PlacementRules.Lamella22; break;
                     default: errors.Add("model.placement_rules: expected one of tessa, lamella-2.2"); break;
+                }
+            }
+
+            var thresholdCells = ThresholdCells.Inner;
+            if (el.TryGetProperty("threshold_cells", out var thresholdEl))
+            {
+                switch (thresholdEl.ValueKind == JsonValueKind.String ? thresholdEl.GetString()!.Trim() : null)
+                {
+                    case "inner": thresholdCells = ThresholdCells.Inner; break;
+                    case "all": thresholdCells = ThresholdCells.All; break;
+                    default: errors.Add("model.threshold_cells: expected one of inner, all"); break;
                 }
             }
 
@@ -493,7 +505,8 @@ public static class ConfigLoader
                 MismatchSearchSweeps = sweeps,
                 MismatchCubeFaces = cubeFaces,
                 MismatchFluctuationScale = fluctuationScale,
-                ExactCellVolume = Flag("exact_cell_volume"),
+                ExactCellVolume = Flag("exact_cell_volume", absent: ModelOptions.Default.ExactCellVolume),
+                ThresholdCells = thresholdCells,
                 FullPrecisionGeometry = Flag("full_precision_geometry"),
                 CanonicalNormalSign = Flag("canonical_normal_sign"),
                 TwinVariantOrder = variantOrder,
@@ -601,6 +614,13 @@ public static class ConfigLoader
         TwinVariantOrder.Tessa => "tessa",
         TwinVariantOrder.Lamella22 => "lamella-2.2",
         _ => throw new ArgumentOutOfRangeException(nameof(order))
+    };
+
+    public static string ThresholdCellsToString(ThresholdCells cells) => cells switch
+    {
+        ThresholdCells.Inner => "inner",
+        ThresholdCells.All => "all",
+        _ => throw new ArgumentOutOfRangeException(nameof(cells))
     };
 
     public static string PlacementRulesToString(PlacementRules rules) => rules switch

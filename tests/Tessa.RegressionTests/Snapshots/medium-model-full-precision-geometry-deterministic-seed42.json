@@ -36,7 +36,7 @@
     "volume": 0.053275085360436264,
     "volume_fraction": 0.4093388423584613,
     "twinning_propensity": 0.49390677251244325,
-    "twinning_threshold": 0.2704672142202511,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.5347111506270839,
       -0.39584366445747493,
@@ -65,7 +65,7 @@
     "volume": 0.012777382753817729,
     "volume_fraction": 0.41210891033227576,
     "twinning_propensity": 0.4922789181902297,
-    "twinning_threshold": 0.33671616195876886,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.08467844207603292,
       0.6663108811206138,
@@ -94,7 +94,7 @@
     "volume": 0.20475786855810163,
     "volume_fraction": 0.5797738516797221,
     "twinning_propensity": 0.391836837586952,
-    "twinning_threshold": 0.2209037503514303,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.7481260625420139,
       -0.4107809290980017,
@@ -123,7 +123,7 @@
     "volume": 0.28585308998967873,
     "volume_fraction": 0.6225792234697425,
     "twinning_propensity": 0.38056019665538154,
-    "twinning_threshold": 0.21024674425931342,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.7710630661737796,
       0.4437020433050776,
@@ -152,7 +152,7 @@
     "volume": 0.06960965106210545,
     "volume_fraction": 0.48393773678278895,
     "twinning_propensity": 0.4527960422999891,
-    "twinning_threshold": 0.25971765237820504,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.4236292352800779,
       0.669427857665506,
@@ -181,7 +181,7 @@
     "volume": 0.08107601646994574,
     "volume_fraction": 0.5506516356139086,
     "twinning_propensity": 0.4261992543254951,
-    "twinning_threshold": 0.2537996383526574,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.5147914391742481,
       0.6983116392895625,
@@ -210,7 +210,7 @@
     "volume": 0.012493615446459966,
     "volume_fraction": 0.4021025705221092,
     "twinning_propensity": 0.48721523988156074,
-    "twinning_threshold": 0.33788934174477925,
+    "twinning_threshold": 0.20024526305947954,
     "twinning_normal": [
       0.3657953451919973,
       -0.5046825210303881,
@@ -239,7 +239,7 @@
     "volume": 0.0950387871279311,
     "volume_fraction": 0.8701289896332796,
     "twinning_propensity": 0.27073095509932465,
-    "twinning_threshold": 0.24779064539032059,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.48404602422186227,
       0.7823287722652582,
@@ -268,7 +268,7 @@
     "volume": 0.06484224377603004,
     "volume_fraction": 0.64098378785615,
     "twinning_propensity": 0.3384293401381542,
-    "twinning_threshold": 0.2625228036151295,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.3596904731108934,
       -0.7614223536191295,
@@ -297,7 +297,7 @@
     "volume": 0.03313054850590394,
     "volume_fraction": 0.4037649453481968,
     "twinning_propensity": 0.48301994749617805,
-    "twinning_threshold": 0.2907826647635007,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.42782836214441883,
       0.4492202217056861,
@@ -326,7 +326,7 @@
     "volume": 0.015327954877982415,
     "volume_fraction": 0.6833844643499976,
     "twinning_propensity": 0.35205449496567387,
-    "twinning_threshold": 0.327369244917742,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.04962169910210626,
       0.9070027878041514,
@@ -355,7 +355,7 @@
     "volume": 0.03577012123046088,
     "volume_fraction": 0.5525145764060035,
     "twinning_propensity": 0.40848000564636044,
-    "twinning_threshold": 0.28739437722496664,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.3140505743578471,
       0.7802580110580358,
@@ -384,7 +384,7 @@
     "volume": 0.03439372193337468,
     "volume_fraction": 0.412507042623798,
     "twinning_propensity": 0.49924873095188516,
-    "twinning_threshold": 0.2891233488687359,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.4959214211028373,
       0.47622449336144795,
@@ -413,7 +413,7 @@
     "volume": 0.08519793580100256,
     "volume_fraction": 1,
     "twinning_propensity": 0.21796415205633907,
-    "twinning_threshold": 0.2519071975353945,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.9008622235404256,
       0.28268436001784225,
@@ -442,7 +442,7 @@
     "volume": 0.1697848126605978,
     "volume_fraction": 0.4227533989890144,
     "twinning_propensity": 0.4891900286229639,
-    "twinning_threshold": 0.22715100022659396,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.5597413853400434,
       0.4218669987857554,
@@ -471,7 +471,7 @@
     "volume": 0.013637295320580445,
     "volume_fraction": 0.758450206267317,
     "twinning_propensity": 0.32210475311839515,
-    "twinning_threshold": 0.3333386205049291,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.8770782317090056,
       -0.29495949277562417,
@@ -500,7 +500,7 @@
     "volume": 0.016943720028156313,
     "volume_fraction": 0.47517621708290936,
     "twinning_propensity": 0.47331243497841313,
-    "twinning_threshold": 0.32234214417949403,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.6498212663935037,
       -0.48257238557911075,
@@ -529,7 +529,7 @@
     "volume": 0.024250064499450625,
     "volume_fraction": 0.6635426397107815,
     "twinning_propensity": 0.3676626087571914,
-    "twinning_threshold": 0.3050304102033929,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.4843614066358496,
       -0.7743714869317339,
@@ -558,7 +558,7 @@
     "volume": 0.08595599538126049,
     "volume_fraction": 0.9352882874884139,
     "twinning_propensity": 0.24576474176282317,
-    "twinning_threshold": 0.25157079377506464,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.3423399248575807,
       0.8500469363350053,
@@ -587,7 +587,7 @@
     "volume": 0.3774229308041013,
     "volume_fraction": 0.8172918107957409,
     "twinning_propensity": 0.27075128355939615,
-    "twinning_threshold": 0.20181213013595686,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.5129929688151892,
       -0.7237374790886604,
@@ -616,7 +616,7 @@
     "volume": 0.025804454148983094,
     "volume_fraction": 0.4347851681879737,
     "twinning_propensity": 0.4898039430682602,
-    "twinning_threshold": 0.3021342371071289,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.6835087224843803,
       0.2796451615483777,
@@ -645,7 +645,7 @@
     "volume": 0.14653205571632022,
     "volume_fraction": 0.692353750684487,
     "twinning_propensity": 0.3431502724982948,
-    "twinning_threshold": 0.23220259042514046,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.8651329445221336,
       0.25815081622300884,
@@ -674,7 +674,7 @@
     "volume": 0.03584440984253507,
     "volume_fraction": 0.509807506882318,
     "twinning_propensity": 0.4298534315929233,
-    "twinning_threshold": 0.2873032755488959,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.7681563099757135,
       -0.23775040630076263,
@@ -703,7 +703,7 @@
     "volume": 0.3786575506972128,
     "volume_fraction": 0.5346177019975479,
     "twinning_propensity": 0.431392418003095,
-    "twinning_threshold": 0.2017153076273617,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.08285650148202515,
       -0.8466997256059338,
@@ -732,7 +732,7 @@
     "volume": 0.11363211123399782,
     "volume_fraction": 0.5993121524886155,
     "twinning_propensity": 0.39602155066747674,
-    "twinning_threshold": 0.24122090861398807,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.8664799041294047,
       0.18565299327805052,
@@ -761,7 +761,7 @@
     "volume": 0.0571447971903607,
     "volume_fraction": 0.4416374054802649,
     "twinning_propensity": 0.4927173860777782,
-    "twinning_threshold": 0.2676022431464111,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.34954045543104956,
       0.6782299932978451,
@@ -790,7 +790,7 @@
     "volume": 0.05148933124176528,
     "volume_fraction": 0.4464353111346063,
     "twinning_propensity": 0.4703501823147797,
-    "twinning_threshold": 0.2718723900339733,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.13005500716180135,
       0.7221246168157975,
@@ -819,7 +819,7 @@
     "volume": 0.010102455951828826,
     "volume_fraction": 0.7481350683694117,
     "twinning_propensity": 0.3299108446292043,
-    "twinning_threshold": 0.3492064292920262,
+    "twinning_threshold": 0.23664226655997195,
     "twinning_normal": [
       -0.17088930723629925,
       0.9135644480783773,
@@ -848,7 +848,7 @@
     "volume": 0.11003620549756063,
     "volume_fraction": 0.6146305042547408,
     "twinning_propensity": 0.38083658811742777,
-    "twinning_threshold": 0.24238885341520244,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.7931810968044086,
       0.382671228678173,
@@ -877,7 +877,7 @@
     "volume": 0.011192262732105976,
     "volume_fraction": 0.4275259341899921,
     "twinning_propensity": 0.4973932457513614,
-    "twinning_threshold": 0.34369897806060296,
+    "twinning_threshold": 0.21892969511329555,
     "twinning_normal": [
       0.6095965341546525,
       -0.4049704953307053,
@@ -906,7 +906,7 @@
     "volume": 0.005168969541841614,
     "volume_fraction": 0.5052663870915182,
     "twinning_propensity": 0.45389642225009597,
-    "twinning_threshold": 0.3876466946856692,
+    "twinning_threshold": 0.36027040571249025,
     "twinning_normal": [
       -0.46869302146699937,
       -0.6934093956810186,
@@ -941,7 +941,7 @@
     "volume": 0.006904005022547535,
     "volume_fraction": 1,
     "twinning_propensity": 0.21993801725763024,
-    "twinning_threshold": 0.3705158809192618,
+    "twinning_threshold": 0.30517581657732973,
     "twinning_normal": [
       0.8993721356976552,
       0.29674866105497666,
@@ -970,7 +970,7 @@
     "volume": 0.007954590146643995,
     "volume_fraction": 0.41359288460426974,
     "twinning_propensity": 0.4888294263175413,
-    "twinning_threshold": 0.36242841303101825,
+    "twinning_threshold": 0.27916562660489924,
     "twinning_normal": [
       -0.3098567120025012,
       0.5935806378882549,
@@ -1010,7 +1010,7 @@
     "volume": 0.010300933391304869,
     "volume_fraction": 0.7540659096293675,
     "twinning_propensity": 0.3308343109209636,
-    "twinning_threshold": 0.3481532207725937,
+    "twinning_threshold": 0.2332550316368084,
     "twinning_normal": [
       -0.9291615314856261,
       0.1071651424445757,
@@ -1039,7 +1039,7 @@
     "volume": 0.023394771881750754,
     "volume_fraction": 0.6996486636672041,
     "twinning_propensity": 0.3412745176151631,
-    "twinning_threshold": 0.30671797510475435,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.017257466541802824,
       0.9063891224053637,
@@ -1068,7 +1068,7 @@
     "volume": 0.011716016844083105,
     "volume_fraction": 0.5923454690195983,
     "twinning_propensity": 0.40363705787551374,
-    "twinning_threshold": 0.34127048336927374,
+    "twinning_threshold": 0.2111193879638435,
     "twinning_normal": [
       0.8613751846833828,
       -0.22164742497493212,
@@ -1113,7 +1113,7 @@
     "volume": 0.00625657197874595,
     "volume_fraction": 0.6244826287875851,
     "twinning_propensity": 0.36264262448333734,
-    "twinning_threshold": 0.3762516192756665,
+    "twinning_threshold": 0.32362258463178,
     "twinning_normal": [
       -0.8544269585931629,
       -0.12084020037458362,
@@ -1132,7 +1132,13 @@
       "zx": -0.09722222222222204,
       "zz": -0.0972222222222221
     },
-    "lamellae": []
+    "lamellae": [
+      {
+        "center": -0.030779042134384177,
+        "width": 0.06507760208520516,
+        "volume": 0.003916329843570088
+      }
+    ]
   },
   {
     "cid": 39,
@@ -1142,7 +1148,7 @@
     "volume": 0.007317564759248313,
     "volume_fraction": 0.5072836542005678,
     "twinning_propensity": 0.449298488606099,
-    "twinning_threshold": 0.3671711629069314,
+    "twinning_threshold": 0.29441883403259694,
     "twinning_normal": [
       0.553259413854218,
       -0.6226436311192719,
@@ -1163,19 +1169,19 @@
     },
     "lamellae": [
       {
-        "center": -0.10247051897005946,
-        "width": 0.020599396832611243,
-        "volume": 0.0006633639505236562
+        "center": -0.07894466948400206,
+        "width": 0.01850529871681616,
+        "volume": 0.0010384818413279454
       },
       {
-        "center": -0.018236709819214214,
-        "width": 0.02471927619913349,
-        "volume": 0.0020446613191731264
+        "center": 0.0004031668545277367,
+        "width": 0.02220635846017939,
+        "volume": 0.0017865393763555845
       },
       {
-        "center": 0.0847152697048705,
-        "width": 0.02471927619913349,
-        "volume": 0.00100391502832677
+        "center": 0.08564895885818971,
+        "width": 0.02220635846017939,
+        "volume": 0.0008892373486860741
       }
     ]
   },
@@ -1187,7 +1193,7 @@
     "volume": 0.031907586021360027,
     "volume_fraction": 0.7839760683130914,
     "twinning_propensity": 0.2831748106193353,
-    "twinning_threshold": 0.2924610321060751,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.8813479608071706,
       -0.06103912755932872,
@@ -1216,7 +1222,7 @@
     "volume": 0.016032156165207118,
     "volume_fraction": 0.40697222528941807,
     "twinning_propensity": 0.49378671568364035,
-    "twinning_threshold": 0.32510571012351075,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.12918726964157337,
       -0.6435948084235149,
@@ -1245,7 +1251,7 @@
     "volume": 0.005067483401029664,
     "volume_fraction": 0.5996066829541143,
     "twinning_propensity": 0.3972446288725306,
-    "twinning_threshold": 0.38885086777217653,
+    "twinning_threshold": 0.36414315935708574,
     "twinning_normal": [
       0.24219336851810894,
       -0.8548168875046134,
@@ -1266,19 +1272,14 @@
     },
     "lamellae": [
       {
-        "center": -0.11302168899837442,
-        "width": 0.024933940369826022,
-        "volume": 0.0006291396958260129
+        "center": -0.10051071593400804,
+        "width": 0.038567353631939784,
+        "volume": 0.0011351680098177124
       },
       {
-        "center": -0.01637771094135214,
-        "width": 0.029920728443791227,
-        "volume": 0.0016108140571475993
-      },
-      {
-        "center": 0.08609742929715228,
-        "width": 0.029920728443791227,
-        "volume": 0.0008071287206867176
+        "center": 0.05453746392406486,
+        "width": 0.04628082435832774,
+        "volume": 0.001910764602293911
       }
     ]
   },
@@ -1290,7 +1291,7 @@
     "volume": 0.011357882534913752,
     "volume_fraction": 0.4175911454729733,
     "twinning_propensity": 0.48247686844756943,
-    "twinning_threshold": 0.3429169545038896,
+    "twinning_threshold": 0.2164146209820463,
     "twinning_normal": [
       0.1489723094067296,
       -0.6532292707820573,
@@ -1311,9 +1312,19 @@
     },
     "lamellae": [
       {
-        "center": -0.0026082713494842147,
-        "width": 0.040046936489649174,
-        "volume": 0.004797558615246029
+        "center": -0.14961006058680185,
+        "width": 0.017466144470994885,
+        "volume": 0.00040041259439107493
+      },
+      {
+        "center": -0.06752245800058497,
+        "width": 0.02095937336519386,
+        "volume": 0.0023373439533390687
+      },
+      {
+        "center": 0.03568732235317962,
+        "width": 0.02095937336519386,
+        "volume": 0.0019989467116772654
       }
     ]
   },
@@ -1325,7 +1336,7 @@
     "volume": 0.0068215276130051735,
     "volume_fraction": 0.4731838608885117,
     "twinning_propensity": 0.4750267453721079,
-    "twinning_threshold": 0.37121089907232857,
+    "twinning_threshold": 0.3074110717208874,
     "twinning_normal": [
       0.5732029223746347,
       -0.5695104945849296,
@@ -1346,14 +1357,19 @@
     },
     "lamellae": [
       {
-        "center": -0.0749428056082061,
-        "width": 0.02602270886332768,
-        "volume": 0.0015243007912501523
+        "center": -0.11843579838959849,
+        "width": 0.016608255208828897,
+        "volume": 0.0002432824609051636
       },
       {
-        "center": 0.053178023581311296,
-        "width": 0.031227250635993214,
-        "volume": 0.0016990222032793306
+        "center": -0.042218304138182575,
+        "width": 0.019929906250594678,
+        "volume": 0.0016754153935689194
+      },
+      {
+        "center": 0.039274434661099644,
+        "width": 0.019929906250594678,
+        "volume": 0.0013018417184215954
       }
     ]
   },
@@ -1365,7 +1381,7 @@
     "volume": 0.01392871482918664,
     "volume_fraction": 0.4647605833689474,
     "twinning_propensity": 0.45770623845503927,
-    "twinning_threshold": 0.3322500043430036,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.6466075521553822,
       0.3939175600526957,
@@ -1394,7 +1410,7 @@
     "volume": 0.08193694069542866,
     "volume_fraction": 0.7052175240648418,
     "twinning_propensity": 0.29708941128782584,
-    "twinning_threshold": 0.25339523368886374,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.8278369920115614,
       0.14345697857577588,
@@ -1423,7 +1439,7 @@
     "volume": 0.033335798214668214,
     "volume_fraction": 0.5066566966836633,
     "twinning_propensity": 0.45477083892736536,
-    "twinning_threshold": 0.2905080730327482,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.5858225225213782,
       0.6034233253267155,
@@ -1452,7 +1468,7 @@
     "volume": 0.0403909461323889,
     "volume_fraction": 0.7125477956426135,
     "twinning_propensity": 0.33678145162780093,
-    "twinning_threshold": 0.2821122253497715,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.45139572331753863,
       -0.7912471111892705,
@@ -1481,7 +1497,7 @@
     "volume": 0.01344503362192927,
     "volume_fraction": 0.8066206709504911,
     "twinning_propensity": 0.2678066563758343,
-    "twinning_threshold": 0.33407179428153266,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.39287963272506776,
       0.7818728263654667,
@@ -1510,7 +1526,7 @@
     "volume": 0.12505766646584002,
     "volume_fraction": 0.4292547629763457,
     "twinning_propensity": 0.4919904762627825,
-    "twinning_threshold": 0.23777796854741964,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.12319083338327161,
       -0.71602243194349,
@@ -1539,7 +1555,7 @@
     "volume": 0.08356584733251628,
     "volume_fraction": 0.528922271212667,
     "twinning_propensity": 0.41903772338594675,
-    "twinning_threshold": 0.25264347292633316,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.8095687133756473,
       -0.13155449729747587,
@@ -1568,7 +1584,7 @@
     "volume": 0.007468411275460942,
     "volume_fraction": 0.5607906425489477,
     "twinning_propensity": 0.411401033037726,
-    "twinning_threshold": 0.3660056924527724,
+    "twinning_threshold": 0.2906705523282582,
     "twinning_normal": [
       -0.7285077056860042,
       0.45424336739479343,
@@ -1597,7 +1613,7 @@
     "volume": 0.016997054161870584,
     "volume_fraction": 0.4640461335004052,
     "twinning_propensity": 0.46862669685237446,
-    "twinning_threshold": 0.3221858525932091,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.7537694856875464,
       0.18259654612603854,
@@ -1626,7 +1642,7 @@
     "volume": 0.04964049892578379,
     "volume_fraction": 0.5895975185578034,
     "twinning_propensity": 0.3854845489862187,
-    "twinning_threshold": 0.27338840956796395,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.45601455634844285,
       0.7249192128852125,
@@ -1655,7 +1671,7 @@
     "volume": 0.06505821810372933,
     "volume_fraction": 1,
     "twinning_propensity": 0.2072428253756803,
-    "twinning_threshold": 0.26239058413993266,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.6674739709113107,
       -0.6741225026773304,
@@ -1684,7 +1700,7 @@
     "volume": 0.023187367969456155,
     "volume_fraction": 0.6352376479370507,
     "twinning_propensity": 0.324411325287113,
-    "twinning_threshold": 0.30713805945341804,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.6850402336823503,
       0.4346521236900146,
@@ -1713,7 +1729,7 @@
     "volume": 0.009978367826476446,
     "volume_fraction": 0.45323779203216386,
     "twinning_propensity": 0.4783063468145326,
-    "twinning_threshold": 0.3498772359557381,
+    "twinning_threshold": 0.23879965487965624,
     "twinning_normal": [
       -0.7407990409917043,
       -0.19746784181845872,
@@ -1734,14 +1750,9 @@
     },
     "lamellae": [
       {
-        "center": -0.10415220272821568,
-        "width": 0.03564406141632123,
-        "volume": 0.002007392612514385
-      },
-      {
-        "center": 0.07719129932917959,
-        "width": 0.042772873699585476,
-        "volume": 0.0025102479243588275
+        "center": 0.007329494619031568,
+        "width": 0.04859872100527052,
+        "volume": 0.004536112278637224
       }
     ]
   },
@@ -1753,7 +1764,7 @@
     "volume": 0.006590202537681656,
     "volume_fraction": 0.7581321367690388,
     "twinning_propensity": 0.2862309063591579,
-    "twinning_threshold": 0.3732137570127888,
+    "twinning_threshold": 0.3138524840688598,
     "twinning_normal": [
       -0.0037293684177684416,
       -0.868529982339583,
@@ -1782,7 +1793,7 @@
     "volume": 0.005633155220850391,
     "volume_fraction": 0.4958528899961312,
     "twinning_propensity": 0.45948670645551365,
-    "twinning_threshold": 0.38247013656236317,
+    "twinning_threshold": 0.34362202304796763,
     "twinning_normal": [
       -0.534370837264629,
       -0.6330013658327609,
@@ -1803,19 +1814,9 @@
     },
     "lamellae": [
       {
-        "center": -0.04461760952848913,
-        "width": 0.013906365152626273,
-        "volume": 0.0007472008347005035
-      },
-      {
-        "center": 0.013752277111358652,
-        "width": 0.016687638183151526,
-        "volume": 0.0016063345434159542
-      },
-      {
-        "center": 0.08421246004816439,
-        "width": 0.016687638183151526,
-        "volume": 0.00044029605682451966
+        "center": -0.005750274711866246,
+        "width": 0.032020730838561655,
+        "volume": 0.0028160858578563427
       }
     ]
   },
@@ -1827,7 +1828,7 @@
     "volume": 0.04477180074121971,
     "volume_fraction": 0.43558308900817755,
     "twinning_propensity": 0.484215654379844,
-    "twinning_threshold": 0.2777182503942194,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.729102971927294,
       0.0368640008598317,
@@ -1856,7 +1857,7 @@
     "volume": 0.08349140995086543,
     "volume_fraction": 0.6490352844232974,
     "twinning_propensity": 0.3536295813733841,
-    "twinning_threshold": 0.2526774526745766,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.1702352773627844,
       0.8594398315827186,
@@ -1885,7 +1886,7 @@
     "volume": 0.010167248560562406,
     "volume_fraction": 0.5601623924808196,
     "twinning_propensity": 0.42154020822200716,
-    "twinning_threshold": 0.34885997659057133,
+    "twinning_threshold": 0.23552803640711983,
     "twinning_normal": [
       0.4479282805782674,
       -0.7506655263356943,
@@ -1906,14 +1907,19 @@
     },
     "lamellae": [
       {
-        "center": -0.06540150291646586,
-        "width": 0.04229829483115698,
-        "volume": 0.003039928151494933
+        "center": -0.09665639766436077,
+        "width": 0.02669188095466509,
+        "volume": 0.0012318843601711272
       },
       {
-        "center": 0.10802577779110872,
-        "width": 0.05075795379738837,
-        "volume": 0.0026521943782327247
+        "center": 0.011113798278353626,
+        "width": 0.03203025714559811,
+        "volume": 0.003305610392961877
+      },
+      {
+        "center": 0.12797964025864692,
+        "width": 0.03203025714559811,
+        "volume": 0.0011404440641146537
       }
     ]
   },
@@ -1925,7 +1931,7 @@
     "volume": 0.0072525814381481195,
     "volume_fraction": 0.6442892755878602,
     "twinning_propensity": 0.3767392922812367,
-    "twinning_threshold": 0.3676819064895201,
+    "twinning_threshold": 0.2960614418047579,
     "twinning_normal": [
       0.8841670757777715,
       -0.20530449248331314,
@@ -1946,9 +1952,9 @@
     },
     "lamellae": [
       {
-        "center": -0.05341069142802165,
-        "width": 0.05177506699183862,
-        "volume": 0.004664051619086461
+        "center": -0.0458980063949655,
+        "width": 0.050489304291586025,
+        "volume": 0.004682236289736624
       }
     ]
   },
@@ -1960,7 +1966,7 @@
     "volume": 0.007592807055428319,
     "volume_fraction": 0.7276779711574041,
     "twinning_propensity": 0.3351319262779537,
-    "twinning_threshold": 0.36506506002944866,
+    "twinning_threshold": 0.28764537456397377,
     "twinning_normal": [
       -0.0007940271632508877,
       -0.9211450429807139,
@@ -1979,7 +1985,13 @@
       "zx": 0.09722222222222204,
       "zz": -0.0972222222222221
     },
-    "lamellae": []
+    "lamellae": [
+      {
+        "center": 0.04225356861933727,
+        "width": 0.06750471084141008,
+        "volume": 0.005553889084344744
+      }
+    ]
   },
   {
     "cid": 65,
@@ -1989,7 +2001,7 @@
     "volume": 0.06610001171920653,
     "volume_fraction": 0.47108779538304046,
     "twinning_propensity": 0.47614515918049266,
-    "twinning_threshold": 0.26175991191988307,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.780896093615834,
       -0.19683983744636532,
@@ -2018,7 +2030,7 @@
     "volume": 0.03351372007552714,
     "volume_fraction": 0.6019718959010557,
     "twinning_propensity": 0.3846697554081739,
-    "twinning_threshold": 0.2902716328882708,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.22832300868683564,
       -0.8407813492935803,
@@ -2047,7 +2059,7 @@
     "volume": 0.009708290883785537,
     "volume_fraction": 0.4119055917292396,
     "twinning_propensity": 0.4983858800009524,
-    "twinning_threshold": 0.3513714972118773,
+    "twinning_threshold": 0.24360536411741673,
     "twinning_normal": [
       -0.016679245765401807,
       -0.6835037127189811,
@@ -2068,9 +2080,9 @@
     },
     "lamellae": [
       {
-        "center": 0.06380278629048827,
-        "width": 0.048934321493126626,
-        "volume": 0.003978863052066147
+        "center": 0.001201708335687779,
+        "width": 0.03400873885589,
+        "volume": 0.004008142961292788
       }
     ]
   },
@@ -2082,7 +2094,7 @@
     "volume": 0.007291047617217121,
     "volume_fraction": 0.6456228388354914,
     "twinning_propensity": 0.3723985466681915,
-    "twinning_threshold": 0.3673789357557972,
+    "twinning_threshold": 0.29508705446262395,
     "twinning_normal": [
       -0.11775769394560268,
       0.894607030039259,
@@ -2103,9 +2115,9 @@
     },
     "lamellae": [
       {
-        "center": 0.03556590928855001,
-        "width": 0.059598171288096004,
-        "volume": 0.004721578484210157
+        "center": 0.04558505749586965,
+        "width": 0.06215990253197287,
+        "volume": 0.004712956365709235
       }
     ]
   },
@@ -2117,7 +2129,7 @@
     "volume": 0.008039575849334674,
     "volume_fraction": 0.7052924928368188,
     "twinning_propensity": 0.31676270298911324,
-    "twinning_threshold": 0.3618293105653513,
+    "twinning_threshold": 0.2772388469057055,
     "twinning_normal": [
       -0.26443458400138187,
       -0.8317051120876179,
@@ -2136,7 +2148,13 @@
       "zx": -0.13888888888888795,
       "zz": 0.444444444444442
     },
-    "lamellae": []
+    "lamellae": [
+      {
+        "center": -0.022062883646462625,
+        "width": 0.07241615996107105,
+        "volume": 0.0056726262901249
+      }
+    ]
   },
   {
     "cid": 70,
@@ -2146,7 +2164,7 @@
     "volume": 0.004316602123357702,
     "volume_fraction": 0.4887664265040107,
     "twinning_propensity": 0.4390306564251914,
-    "twinning_threshold": 0.3987377823005819,
+    "twinning_threshold": 0.3959405684693779,
     "twinning_normal": [
       0.7713933872191086,
       0.09972374621448757,
@@ -2175,7 +2193,7 @@
     "volume": 0.09185519427191387,
     "volume_fraction": 1,
     "twinning_propensity": 0.20114487935571346,
-    "twinning_threshold": 0.2490657564734322,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.817122558831791,
       -0.48628130219023513,
@@ -2204,7 +2222,7 @@
     "volume": 0.05528660064457097,
     "volume_fraction": 0.4800752446825696,
     "twinning_propensity": 0.44339283701299087,
-    "twinning_threshold": 0.26894875864875967,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.7537398644991712,
       0.1399110518619694,
@@ -2233,7 +2251,7 @@
     "volume": 0.012299466186666493,
     "volume_fraction": 1,
     "twinning_propensity": 0.23318768850338173,
-    "twinning_threshold": 0.3387100711003017,
+    "twinning_threshold": 0.20288481931467287,
     "twinning_normal": [
       0.16101560761188705,
       -0.9144759504672488,
@@ -2262,7 +2280,7 @@
     "volume": 0.034321773065527576,
     "volume_fraction": 0.7228825211373386,
     "twinning_propensity": 0.3405362289786714,
-    "twinning_threshold": 0.2892159392010513,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.749211466864542,
       0.5433079890773547,
@@ -2291,7 +2309,7 @@
     "volume": 0.13326730370860407,
     "volume_fraction": 0.48126384726778887,
     "twinning_propensity": 0.4425812208562206,
-    "twinning_threshold": 0.23552327946061005,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.6703699717088549,
       -0.37433006643222944,
@@ -2320,7 +2338,7 @@
     "volume": 0.1450164850203091,
     "volume_fraction": 0.4997665291191562,
     "twinning_propensity": 0.45036083555309503,
-    "twinning_threshold": 0.23256388135882392,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.6258077216018514,
       0.5304998048521632,
@@ -2349,7 +2367,7 @@
     "volume": 0.0656586011972716,
     "volume_fraction": 0.6815468626358225,
     "twinning_propensity": 0.36061994439382433,
-    "twinning_threshold": 0.2620257034609615,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.8394798744060862,
       0.37611214224181955,
@@ -2378,7 +2396,7 @@
     "volume": 0.009568638377304768,
     "volume_fraction": 0.6837708366324624,
     "twinning_propensity": 0.3474513269714819,
-    "twinning_threshold": 0.3521633044098831,
+    "twinning_threshold": 0.24615190351964492,
     "twinning_normal": [
       0.16853022187747477,
       -0.8856385801351989,
@@ -2407,7 +2425,7 @@
     "volume": 0.021861491881272586,
     "volume_fraction": 0.5339982708503113,
     "twinning_propensity": 0.4268857613396979,
-    "twinning_threshold": 0.309931475726987,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.8007317861052565,
       -0.2609821475196416,
@@ -2436,7 +2454,7 @@
     "volume": 0.1135215955196678,
     "volume_fraction": 0.6353896260610241,
     "twinning_propensity": 0.3691989645243223,
-    "twinning_threshold": 0.24125615837816847,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.8328198714334634,
       -0.3026441034920601,
@@ -2465,7 +2483,7 @@
     "volume": 0.009005394754584405,
     "volume_fraction": 0.6021775998276795,
     "twinning_propensity": 0.3926467644714544,
-    "twinning_threshold": 0.3554994573606388,
+    "twinning_threshold": 0.25688133988036066,
     "twinning_normal": [
       0.1621836633057309,
       -0.8693431408785235,
@@ -2494,7 +2512,7 @@
     "volume": 0.007957209798543498,
     "volume_fraction": 0.4750193328240574,
     "twinning_propensity": 0.4689850772901065,
-    "twinning_threshold": 0.3624098345729617,
+    "twinning_threshold": 0.27910587623183786,
     "twinning_normal": [
       -0.10061395906143017,
       0.795125753803949,
@@ -2515,9 +2533,19 @@
     },
     "lamellae": [
       {
-        "center": 0.03460000861479945,
-        "width": 0.04799041910681975,
-        "volume": 0.0037811808186342098
+        "center": -0.06333544232761389,
+        "width": 0.016824470697251598,
+        "volume": 0.000992617427781123
+      },
+      {
+        "center": 0.010116751735365664,
+        "width": 0.020189364836701917,
+        "volume": 0.0017234652577293136
+      },
+      {
+        "center": 0.09182289966318835,
+        "width": 0.020189364836701917,
+        "volume": 0.0010674540159041025
       }
     ]
   },
@@ -2529,7 +2557,7 @@
     "volume": 0.011210792157770197,
     "volume_fraction": 0.7372814417967192,
     "twinning_propensity": 0.28482766192019193,
-    "twinning_threshold": 0.34361081725090725,
+    "twinning_threshold": 0.21864616021213779,
     "twinning_normal": [
       -0.012772298862405745,
       0.8487542817016067,
@@ -2548,7 +2576,13 @@
       "zx": 0.1388888888888894,
       "zz": -0.0972222222222221
     },
-    "lamellae": []
+    "lamellae": [
+      {
+        "center": -0.02556090439363015,
+        "width": 0.07884825919637398,
+        "volume": 0.008297190039915154
+      }
+    ]
   },
   {
     "cid": 84,
@@ -2558,7 +2592,7 @@
     "volume": 0.007361917202957824,
     "volume_fraction": 0.6577658689249084,
     "twinning_propensity": 0.35566815138281355,
-    "twinning_threshold": 0.3668255987873609,
+    "twinning_threshold": 0.293307461657227,
     "twinning_normal": [
       -0.7716504384839014,
       -0.44079338896236336,
@@ -2577,7 +2611,18 @@
       "zx": 0.1388888888888894,
       "zz": -0.0972222222222221
     },
-    "lamellae": []
+    "lamellae": [
+      {
+        "center": -0.09001677799998226,
+        "width": 0.03761638517536209,
+        "volume": 0.00111559757702193
+      },
+      {
+        "center": 0.043857278211387685,
+        "width": 0.04513966221043451,
+        "volume": 0.003715746666286495
+      }
+    ]
   },
   {
     "cid": 85,
@@ -2587,7 +2632,7 @@
     "volume": 0.0053692566202891735,
     "volume_fraction": 0.5069741270051975,
     "twinning_propensity": 0.44001606401325793,
-    "twinning_threshold": 0.3853491593306358,
+    "twinning_threshold": 0.35288127825274934,
     "twinning_normal": [
       0.8161784083646243,
       -0.020405367421070214,
@@ -2616,7 +2661,7 @@
     "volume": 0.007515857631357564,
     "volume_fraction": 0.7012846370497159,
     "twinning_propensity": 0.2928881145572909,
-    "twinning_threshold": 0.3656447800427046,
+    "twinning_threshold": 0.2895098181554626,
     "twinning_normal": [
       0.36163872459179325,
       -0.7462348841567075,
@@ -2645,7 +2690,7 @@
     "volume": 0.006173214404052316,
     "volume_fraction": 1,
     "twinning_propensity": 0.22911414902149918,
-    "twinning_threshold": 0.37704020872152705,
+    "twinning_threshold": 0.32615877538771515,
     "twinning_normal": [
       0.8016036421054422,
       -0.4646960649222748,
@@ -2674,7 +2719,7 @@
     "volume": 0.012511836338808507,
     "volume_fraction": 0.4353291740395735,
     "twinning_propensity": 0.47920369889296976,
-    "twinning_threshold": 0.3378130809746805,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.4781204408988099,
       0.5376836845715465,
@@ -2695,9 +2740,14 @@
     },
     "lamellae": [
       {
-        "center": 0.003931068593358872,
-        "width": 0.04443347954897568,
-        "volume": 0.005418316980066148
+        "center": -0.08550062911900536,
+        "width": 0.02409243406845421,
+        "volume": 0.0021021273235477906
+      },
+      {
+        "center": 0.034469311243905454,
+        "width": 0.02891092088214505,
+        "volume": 0.003343214596336688
       }
     ]
   },
@@ -2709,7 +2759,7 @@
     "volume": 0.010014457229977401,
     "volume_fraction": 0.47565834363863313,
     "twinning_propensity": 0.45636495831511037,
-    "twinning_threshold": 0.34968114132142536,
+    "twinning_threshold": 0.23816899287746596,
     "twinning_normal": [
       -0.741843753401122,
       -0.24204009692346223,
@@ -2730,9 +2780,9 @@
     },
     "lamellae": [
       {
-        "center": 0.0646808326683471,
-        "width": 0.0499998134035457,
-        "volume": 0.00476474698674273
+        "center": 0.02558496670930413,
+        "width": 0.0410638359318161,
+        "volume": 0.00478064944456031
       }
     ]
   },
@@ -2744,7 +2794,7 @@
     "volume": 0.031033497774545497,
     "volume_fraction": 0.4879070459733074,
     "twinning_propensity": 0.4597829521236372,
-    "twinning_threshold": 0.29370728425822695,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.7822629472027938,
       0.22106711956235403,
@@ -2773,7 +2823,7 @@
     "volume": 0.024141812411700284,
     "volume_fraction": 0.5155507211676584,
     "twinning_propensity": 0.448878790195542,
-    "twinning_threshold": 0.3052401308825685,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.1542072403031454,
       0.8331280719643934,
@@ -2802,7 +2852,7 @@
     "volume": 0.004671645699145487,
     "volume_fraction": 0.4403194201504599,
     "twinning_propensity": 0.4783541626519817,
-    "twinning_threshold": 0.3938318855432409,
+    "twinning_threshold": 0.3801626626517781,
     "twinning_normal": [
       -0.07198406634230245,
       -0.7286599518036022,
@@ -2823,14 +2873,14 @@
     },
     "lamellae": [
       {
-        "center": -0.04473470495498312,
-        "width": 0.021368239939442795,
-        "volume": 0.001077279056247433
+        "center": -0.09767951952687708,
+        "width": 0.024019582485190618,
+        "volume": 0.0005463557854209184
       },
       {
-        "center": 0.06386306750923286,
-        "width": 0.025641887927331353,
-        "volume": 0.0009693960634651593
+        "center": 0.00390044950026687,
+        "width": 0.02882349898222874,
+        "volume": 0.0015146199481085563
       }
     ]
   },
@@ -2842,7 +2892,7 @@
     "volume": 0.012163397966309624,
     "volume_fraction": 0.7486698682290835,
     "twinning_propensity": 0.33201487897761733,
-    "twinning_threshold": 0.3392943350831292,
+    "twinning_threshold": 0.2047638768141756,
     "twinning_normal": [
       -0.6237781262676484,
       -0.6938436193379095,
@@ -2861,7 +2911,18 @@
       "zx": 0.13888888888888795,
       "zz": 0.444444444444442
     },
-    "lamellae": []
+    "lamellae": [
+      {
+        "center": -0.0983079359909934,
+        "width": 0.05118468786506846,
+        "volume": 0.0028209951417341303
+      },
+      {
+        "center": 0.06292885216435509,
+        "width": 0.06142162543808215,
+        "volume": 0.006267688520059043
+      }
+    ]
   },
   {
     "cid": 94,
@@ -2900,7 +2961,7 @@
     "volume": 0.01761791011083942,
     "volume_fraction": 0.4394015245619379,
     "twinning_propensity": 0.4775722658465446,
-    "twinning_threshold": 0.32040751674138634,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.724599302599014,
       0.07124588338460885,
@@ -2929,7 +2990,7 @@
     "volume": 0.09703277237499577,
     "volume_fraction": 0.40388040704306566,
     "twinning_propensity": 0.4887175801845605,
-    "twinning_threshold": 0.2470171221647663,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.004403964933249342,
       0.6336389266251827,
@@ -2958,7 +3019,7 @@
     "volume": 0.026177188586592758,
     "volume_fraction": 0.6130652209807037,
     "twinning_propensity": 0.3859461829550794,
-    "twinning_threshold": 0.30146994993738924,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.7626358383333731,
       0.4528675004703924,
@@ -2987,7 +3048,7 @@
     "volume": 0.009436079381738283,
     "volume_fraction": 0.710115341777753,
     "twinning_propensity": 0.29135164555920584,
-    "twinning_threshold": 0.35292746572548994,
+    "twinning_threshold": 0.24860953071064876,
     "twinning_normal": [
       0.4530760851074348,
       0.701577801102103,
@@ -3016,7 +3077,7 @@
     "volume": 0.02219388091532913,
     "volume_fraction": 0.4267057458584199,
     "twinning_propensity": 0.4939947824427354,
-    "twinning_threshold": 0.30921296981518326,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.6892363583968446,
       -0.21760791210180402,
@@ -3045,7 +3106,7 @@
     "volume": 0.0724100436589164,
     "volume_fraction": 0.6998588450989883,
     "twinning_propensity": 0.3512544086283214,
-    "twinning_threshold": 0.2581724382411203,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.24998794582779424,
       0.8876462570598985,
@@ -3074,7 +3135,7 @@
     "volume": 0.32542353144865155,
     "volume_fraction": 0.6917232594189708,
     "twinning_propensity": 0.35023147576691555,
-    "twinning_threshold": 0.20626291927647672,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.5474134611115696,
       0.7310340833273474,
@@ -3103,7 +3164,7 @@
     "volume": 0.14670968100296816,
     "volume_fraction": 0.5491090183581478,
     "twinning_propensity": 0.4083687339343452,
-    "twinning_threshold": 0.23216053260922506,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.6048272673688807,
       0.5764716711412853,
@@ -3132,7 +3193,7 @@
     "volume": 0.023601959537360596,
     "volume_fraction": 0.5142513323544181,
     "twinning_propensity": 0.432579989332091,
-    "twinning_threshold": 0.3063026446546537,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.5806654763625593,
       0.5750556692799617,
@@ -3161,7 +3222,7 @@
     "volume": 0.10987302481625591,
     "volume_fraction": 0.534063369461966,
     "twinning_propensity": 0.42113158521317084,
-    "twinning_threshold": 0.24244290686435208,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.8216303782083492,
       0.13458803910474562,
@@ -3190,7 +3251,7 @@
     "volume": 0.331403079094533,
     "volume_fraction": 0.6815322827219256,
     "twinning_propensity": 0.35995168284135914,
-    "twinning_threshold": 0.20571029549610112,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.9170750996383322,
       -0.05696336249626768,
@@ -3219,7 +3280,7 @@
     "volume": 0.06030054265632924,
     "volume_fraction": 0.4561506507088238,
     "twinning_propensity": 0.47786615384950487,
-    "twinning_threshold": 0.2654285530496079,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.18874303431796505,
       0.7497860403808818,
@@ -3248,7 +3309,7 @@
     "volume": 0.04484096724240352,
     "volume_fraction": 0.6153086764716141,
     "twinning_propensity": 0.38428860358484923,
-    "twinning_threshold": 0.2776529519281916,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.24943730967778383,
       0.8512067304120127,
@@ -3277,7 +3338,7 @@
     "volume": 0.02346960122486877,
     "volume_fraction": 0.5009177726415899,
     "twinning_propensity": 0.4382176854563697,
-    "twinning_threshold": 0.30656747814650254,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.3512980270588708,
       0.7204082008419948,
@@ -3306,7 +3367,7 @@
     "volume": 0.010977363916734435,
     "volume_fraction": 0.44469264264724956,
     "twinning_propensity": 0.4740681955972734,
-    "twinning_threshold": 0.3447340527964267,
+    "twinning_threshold": 0.22225860978553488,
     "twinning_normal": [
       0.04600532264758092,
       0.7346805396757013,
@@ -3335,7 +3396,7 @@
     "volume": 0.15941734778628938,
     "volume_fraction": 0.6426873503719397,
     "twinning_propensity": 0.37623674434210375,
-    "twinning_threshold": 0.22929678552538707,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.7173606013013204,
       0.552067717523663,
@@ -3364,7 +3425,7 @@
     "volume": 0.130263033234002,
     "volume_fraction": 0.8776033144334273,
     "twinning_propensity": 0.2568987468399282,
-    "twinning_threshold": 0.23632908891744636,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.049469626387042186,
       -0.9014424853661619,
@@ -3393,7 +3454,7 @@
     "volume": 0.008355953616480437,
     "volume_fraction": 0.4892870500610639,
     "twinning_propensity": 0.4608559466133657,
-    "twinning_threshold": 0.35966227346249435,
+    "twinning_threshold": 0.2702694162382218,
     "twinning_normal": [
       0.07068051582536988,
       0.8145364890882918,
@@ -3422,7 +3483,7 @@
     "volume": 0.04311049899922362,
     "volume_fraction": 0.47512616695364585,
     "twinning_propensity": 0.4738288098257424,
-    "twinning_threshold": 0.2793229763199162,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.7963776645180479,
       0.14902878754887322,
@@ -3451,7 +3512,7 @@
     "volume": 0.009843695361593083,
     "volume_fraction": 0.6340673641894561,
     "twinning_propensity": 0.36090407446095957,
-    "twinning_threshold": 0.3506163626023163,
+    "twinning_threshold": 0.24117676781003722,
     "twinning_normal": [
       0.7741399897677086,
       0.39975311806342384,
@@ -3480,7 +3541,7 @@
     "volume": 0.04161206537681328,
     "volume_fraction": 0.7084687292956311,
     "twinning_propensity": 0.31546708947664115,
-    "twinning_threshold": 0.2808335239125183,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.7487980418749968,
       -0.44986802876362963,
@@ -3509,7 +3570,7 @@
     "volume": 0.1070545523263487,
     "volume_fraction": 0.7325217476814551,
     "twinning_propensity": 0.33647271833796455,
-    "twinning_threshold": 0.24339157882844814,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.04155710823968742,
       -0.9261985877786904,
@@ -3538,7 +3599,7 @@
     "volume": 0.014354321254333224,
     "volume_fraction": 0.6256674700100014,
     "twinning_propensity": 0.3683796170095112,
-    "twinning_threshold": 0.33070697382125863,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.5202080641442752,
       0.7019145184585791,
@@ -3567,7 +3628,7 @@
     "volume": 0.019990190034268124,
     "volume_fraction": 0.5609618430556454,
     "twinning_propensity": 0.41719229672817293,
-    "twinning_threshold": 0.3142296448683156,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.8651926541846134,
       0.07292273293684416,
@@ -3596,7 +3657,7 @@
     "volume": 0.03230775407568294,
     "volume_fraction": 0.8087465577078298,
     "twinning_propensity": 0.2745686258903943,
-    "twinning_threshold": 0.29190370580335034,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.4899100957717536,
       -0.7398651243519199,
@@ -3625,7 +3686,7 @@
     "volume": 0.18283560910783775,
     "volume_fraction": 0.9045274159621702,
     "twinning_propensity": 0.2560927534832758,
-    "twinning_threshold": 0.22465754811228322,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.9130772741350649,
       0.07867549603356142,
@@ -3654,7 +3715,7 @@
     "volume": 0.3849700764022293,
     "volume_fraction": 0.7486903900737115,
     "twinning_propensity": 0.28109913537485126,
-    "twinning_threshold": 0.20122595075058342,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.728363049545537,
       0.4427450804945203,
@@ -3683,7 +3744,7 @@
     "volume": 0.037109155904888134,
     "volume_fraction": 0.5904627720142214,
     "twinning_propensity": 0.38461651783599526,
-    "twinning_threshold": 0.2857852607938966,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       -0.19571237325528615,
       0.8334788298402759,
@@ -3712,7 +3773,7 @@
     "volume": 0.1939971972286665,
     "volume_fraction": 0.7809091617288471,
     "twinning_propensity": 0.273149202492428,
-    "twinning_threshold": 0.22268443633154408,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.1056577219386668,
       0.8584708036393149,
@@ -3741,7 +3802,7 @@
     "volume": 0.007817422969395353,
     "volume_fraction": 0.7991508844455559,
     "twinning_propensity": 0.2833429612214133,
-    "twinning_threshold": 0.36341129415170825,
+    "twinning_threshold": 0.2823266808461935,
     "twinning_normal": [
       0.6980159594088207,
       0.5595767287306752,
@@ -3770,7 +3831,7 @@
     "volume": 0.347226936227675,
     "volume_fraction": 0.5374140369585068,
     "twinning_propensity": 0.434039810945342,
-    "twinning_threshold": 0.2043022655712468,
+    "twinning_threshold": 0.2,
     "twinning_normal": [
       0.1378019284366228,
       -0.848557855849166,

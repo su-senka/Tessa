@@ -74,7 +74,7 @@ public class LegacyParityTests
         var python = Load("python_seed42_tiny.json");
         var config = FixtureCase.BaseConfig() with
         {
-            Model = new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22 },
+            Model = new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22, ThresholdCells = ThresholdCells.All },
         };
         var cells = FixtureCase.Tiny.BuildCells(config);
         FixtureCase.Solve(config, cells, seed: 42);
