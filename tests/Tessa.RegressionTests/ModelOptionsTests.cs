@@ -6,16 +6,16 @@ using Tessa.Voronoi;
 
 namespace Tessa.RegressionTests;
 
-// The opt-in model options (config "model" section). Each one is pinned by its own
-// snapshot and checked to do what it says; with all options off, the output is the
-// reference output (SimulationSnapshotTests).
+// The model options (config "model" section). Each non-default value is pinned by its own
+// snapshot and checked to do what it says; with the defaults, the output is the reference
+// output (SimulationSnapshotTests).
 public class ModelOptionsTests
 {
-    public static TheoryData<string> Options() => new() { "exact-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-variant-order", "lamella-2.2-placement", "per-grain-streams" };
+    public static TheoryData<string> Options() => new() { "legacy-cell-volume", "full-precision-geometry", "canonical-normal-sign", "lamella-2.2-variant-order", "lamella-2.2-placement", "per-grain-streams" };
 
     private static ModelOptions Model(string option) => option switch
     {
-        "exact-cell-volume" => new ModelOptions { ExactCellVolume = true },
+        "legacy-cell-volume" => new ModelOptions { ExactCellVolume = false },
         "full-precision-geometry" => new ModelOptions { FullPrecisionGeometry = true },
         "canonical-normal-sign" => new ModelOptions { CanonicalNormalSign = true },
         "lamella-2.2-variant-order" => new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22 },

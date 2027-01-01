@@ -290,8 +290,10 @@ internal static class DeterministicHelpers
             FirstLamellaBound(cell, points, rules), LastLamellaBound(cell, points, rules)), cell.MaxLamellaWidth);
         maxWidth = ComputeMaxWidth(points, cell.GrowthRates, cell.MinDistanceAmongLamellae, maxWidth);
 
-        var minWidths = Enumerable.Repeat(minWidth, points.Count).ToArray();
-        var maxWidths = Enumerable.Repeat(maxWidth, points.Count).ToArray();
+        // The reachable volume range. The lamellae get half-widths θ_j·w, so the Tessa rules
+        // check it on those (the paper's Υ); Lamella-2.2 checked it on w alone.
+        var minWidths = ReachableWidths(cell, points.Count, minWidth, rules);
+        var maxWidths = ReachableWidths(cell, points.Count, maxWidth, rules);
 
         if (!(VolumeOfLamellae(cell, points, minWidths) <= targetVolume &&
               targetVolume <= VolumeOfLamellae(cell, points, maxWidths)))
@@ -314,6 +316,11 @@ internal static class DeterministicHelpers
         rules == PlacementRules.Tessa
             ? (cell.B - cell.MinDistanceFromEndpoints - points[^1]) / cell.GrowthRates[points.Count - 1]
             : cell.B - cell.MinDistanceFromEndpoints - points[^1];
+
+    private static double[] ReachableWidths(Cell cell, int count, double width, PlacementRules rules) =>
+        rules == PlacementRules.Tessa
+            ? Enumerable.Range(0, count).Select(i => cell.GrowthRates[i] * width).ToArray()
+            : Enumerable.Repeat(width, count).ToArray();
 
     // ── Private utilities ────────────────────────────────────────────────────
 

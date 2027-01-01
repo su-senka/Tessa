@@ -224,21 +224,31 @@ public class ConfigTests
     }
 
     [Fact]
+    public void PaperModelIsTheDefault()
+    {
+        var model = ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir()).Model;
+        Assert.True(model.ExactCellVolume);
+        Assert.Equal(ThresholdCells.Inner, model.ThresholdCells);
+        Assert.True(model.IsReferenceModel);
+    }
+
+    [Fact]
     public void ModelOptionsAreParsed()
     {
         var cfg = TinyConfigMinimal();
         cfg["model"] = System.Text.Json.JsonElement.Parse("""
-            { "exact_cell_volume": true, "full_precision_geometry": true,
+            { "exact_cell_volume": false, "full_precision_geometry": true,
               "canonical_normal_sign": true, "twin_variant_order": "lamella-2.2", "placement_rules": "lamella-2.2",
-              "random_streams": "per-grain", "consistent_neper_export": true,
+              "threshold_cells": "all", "random_streams": "per-grain", "consistent_neper_export": true,
               "neper_regularization": true }
             """);
         var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
-        Assert.True(model.ExactCellVolume);
+        Assert.False(model.ExactCellVolume);
         Assert.True(model.FullPrecisionGeometry);
         Assert.True(model.CanonicalNormalSign);
         Assert.Equal(TwinVariantOrder.Lamella22, model.TwinVariantOrder);
         Assert.Equal(PlacementRules.Lamella22, model.PlacementRules);
+        Assert.Equal(ThresholdCells.All, model.ThresholdCells);
         Assert.Equal(RandomStreams.PerGrain, model.RandomStreams);
         Assert.True(model.ConsistentNeperExport);
         Assert.True(model.NeperRegularization);
@@ -347,6 +357,7 @@ public class ConfigTests
         Assert.True(new ModelOptions { NeperRegularization = true }.IsReferenceModel);
         Assert.False(new ModelOptions { ConsistentNeperExport = true, CanonicalNormalSign = true }.IsReferenceModel);
         Assert.False(new ModelOptions { TwinVariantOrder = TwinVariantOrder.Lamella22 }.IsReferenceModel);
+        Assert.False(new ModelOptions { ThresholdCells = ThresholdCells.All }.IsReferenceModel);
     }
 
     [Theory]
@@ -354,6 +365,7 @@ public class ConfigTests
     [InlineData("""{ "exact_cell_volume": 1 }""", "model.exact_cell_volume: expected bool, got number")]
     [InlineData("""{ "placement_rules": "python" }""", "model.placement_rules: expected one of tessa, lamella-2.2")]
     [InlineData("""{ "twin_variant_order": "crystals" }""", "model.twin_variant_order: expected one of tessa, lamella-2.2")]
+    [InlineData("""{ "threshold_cells": "boundary" }""", "model.threshold_cells: expected one of inner, all")]
     [InlineData("""{ "random_streams": "parallel" }""", "model.random_streams: expected one of shared, per-grain")]
     [InlineData("""[]""", "model: expected an object")]
     public void InvalidModelOptionsFail(string modelJson, string expectedError)

@@ -5,16 +5,22 @@ namespace Tessa.Config;
 // non-default choice is recorded in the run manifest (run.json).
 //
 // Config: an optional "model" object, e.g.
-//   "model": { "exact_cell_volume": true, "canonical_normal_sign": true }
+//   "model": { "exact_cell_volume": false, "canonical_normal_sign": true }
 public sealed record ModelOptions
 {
     public static ModelOptions Default { get; } = new();
 
-    // S1. By default a cell's volume is the volume-function sample at 99 % of its Feret
-    // interval and the 100 kept samples are treated as spanning the whole interval (the
-    // original code read 100 of the 101 samples). When set, all 101 samples are used and the
-    // cell volume is the exact voro++ volume.
-    public bool ExactCellVolume { get; init; }
+    // S1. By default all 101 volume-function samples are used and the cell volume is the exact
+    // voro++ volume. Off reproduces the original code, which read 100 of the 101 samples,
+    // treated them as spanning the whole Feret interval (lamella volumes about 1 % small) and
+    // took the sample at 99 % of the interval as the cell volume.
+    public bool ExactCellVolume { get; init; } = true;
+
+    // Which grains give V_min and V_max of the Hall–Petch twinning threshold. Inner (default):
+    // the inner grains, the ones that may twin, as in the paper (V_min = 0.0005 there). All:
+    // every grain of the window, as the original code did, so V_min comes from a grain cut by
+    // the window boundary.
+    public ThresholdCells ThresholdCells { get; init; } = ThresholdCells.Inner;
 
     // S2. By default Feret intervals, volumes and volume functions are rounded to 6
     // significant digits, as the former Feret tool's text files were. When set, the
@@ -161,14 +167,25 @@ public enum TwinVariantOrder
     Lamella22,
 }
 
+public enum ThresholdCells
+{
+    // V_min and V_max over the inner grains (the reference).
+    Inner,
+
+    // V_min and V_max over every grain of the window (the original Lamella-2.2 code).
+    All,
+}
+
 public enum PlacementRules
 {
-    // Reference behaviour: max-width bound (p0 − a − ξ)/θ₀ and (b − ξ − p_last)/θ_last,
+    // Reference behaviour: max-width bound (p0 − a − ξ)/θ₀ and (b − ξ − p_last)/θ_last, the
+    // reachable-volume check on the half-widths θ_j·w,
     // 100 × max_lamellae_per_cell placement attempts with 100 000 point draws each, and the
     // best single-lamella fallback is kept even outside the tolerance.
     Tessa,
 
-    // The original Lamella-2.2 code: max-width bound p0 − a − ξ and b − ξ − p_last,
+    // The original Lamella-2.2 code: max-width bound p0 − a − ξ and b − ξ − p_last, the
+    // reachable-volume check on w alone (not θ_j·w),
     // 10 000 attempts with 10 000 point draws each, and no lamellae unless the
     // single-lamella fallback meets the tolerance.
     Lamella22,

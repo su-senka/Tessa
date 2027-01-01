@@ -8,11 +8,12 @@ models can't be mixed up silently.
 
 ```json
 "model": {
-  "exact_cell_volume": false,
+  "exact_cell_volume": true,
   "full_precision_geometry": false,
   "canonical_normal_sign": false,
   "twin_variant_order": "tessa",
   "placement_rules": "tessa",
+  "threshold_cells": "inner",
   "random_streams": "shared",
   "consistent_neper_export": false,
   "neper_regularization": false,
@@ -27,11 +28,12 @@ models can't be mixed up silently.
 
 | Key | Default | Effect when changed |
 | --- | --- | --- |
-| `exact_cell_volume` | `false` | Use the exact cell volume and all 101 volume-function samples. |
+| `exact_cell_volume` | `true` | `false` reads 100 of the 101 volume-function samples and takes the cell volume from them, as the original code did. |
 | `full_precision_geometry` | `false` | Use full-precision Feret geometry instead of 6 significant digits. |
 | `canonical_normal_sign` | `false` | Give each grain's twinning normal a canonical sign. |
 | `twin_variant_order` | `"tessa"` | `"lamella-2.2"` gives the twinning normals the original code's signs. |
 | `placement_rules` | `"tessa"` | `"lamella-2.2"` restores the original code's lamella placement rules. |
+| `threshold_cells` | `"inner"` | `"all"` takes V_min and V_max of the twinning threshold over all grains, as the original code did. |
 | `random_streams` | `"shared"` | `"per-grain"` gives each grain its own random stream and places grains in parallel. |
 | `consistent_neper_export` | `false` | Keep the two Neper segment files consistent; the original export can crash Neper. |
 | `neper_regularization` | `false` | Run Neper's lamellar pass with `-regularization 1`, as the original code did. |
@@ -46,11 +48,24 @@ models can't be mixed up silently.
 
 ## Corrections of the original code
 
+The defaults follow the paper. These options reproduce the original Lamella-2.2 code, as
+`LegacyParityTests` checks against a Python run:
+
+```json
+"model": {
+  "exact_cell_volume": false,
+  "threshold_cells": "all",
+  "placement_rules": "lamella-2.2",
+  "twin_variant_order": "lamella-2.2"
+}
+```
+
 - **`exact_cell_volume`.** The original code read only the first 100 of voro++'s 101
   volume-function samples and used them as if they spanned the whole Feret interval, so the
-  grain volume is slightly underestimated. `true` uses all samples at their true positions and
-  voro++'s exact cell volume. This changes the target lamella volume, the Hall–Petch thresholds
-  and the lamella volumes.
+  grain volume is slightly underestimated and lamella volumes come out about 1 % small. The
+  default uses all samples at their true positions and voro++'s exact cell volume; `false`
+  restores the original reading. It changes the target lamella volume, the Hall–Petch
+  thresholds and the lamella volumes.
 - **`full_precision_geometry`.** The former Feret tool wrote 6 significant digits, and the
   reference model reproduces that rounding. `true` uses full double precision and writes
   `data/feret` and `data/volume_function` with round-trip precision.
@@ -60,9 +75,16 @@ models can't be mixed up silently.
 - **`twin_variant_order`.** `"lamella-2.2"` enumerates the {114} variants in the order of the
   Python `crystals` package, which reproduces the original code's normals, Schmid factors and
   volume fractions exactly.
-- **`placement_rules`.** `"lamella-2.2"` restores three placement details of the original code
-  (the half-width bound at the interval ends, the number of placement attempts, and what
-  happens when only the single-lamella fallback finds candidates).
+- **`placement_rules`.** `"lamella-2.2"` restores four placement details of the original code:
+  the half-width bound at the interval ends and the reachable-volume check, both without the
+  growth rates θ_j (so with θ ≠ 1 end lamellae could come closer than ξ and accepted placements
+  could miss the 5 % tolerance), the number of placement attempts, and what happens when only
+  the single-lamella fallback finds candidates.
+- **`threshold_cells`.** The Hall–Petch threshold (paper, Eq. 4.3) interpolates between V_min
+  and V_max. The paper takes them over the inner grains, the ones that may twin; the original
+  code took them over every grain of the window, so V_min came from a tiny grain cut by the
+  window boundary and every inner grain's threshold was too high. `"all"` restores that.
+  Boundary grains outside [V_min, V_max] get the nearer extreme threshold.
 
 ## Speed
 

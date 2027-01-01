@@ -324,6 +324,10 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         Option(new(L.T("Twin variant order"), Choice(order)), order == "tessa");
         var placement = model["placement_rules"]!.GetValue<string>();
         Option(new(L.T("Placement rules"), Choice(placement)), placement == "tessa");
+        // Runs without a threshold_cells entry predate the option: they used all grains.
+        var thresholdCells = model["threshold_cells"]?.GetValue<string>() ?? "all";
+        Option(new(L.T("Threshold volumes"), thresholdCells == "inner" ? L.T("Inner grains (reference)") : L.T("All grains (original Lamella 2.2)")),
+            thresholdCells == "inner");
         // Runs made before Tessa 0.3 have no random_streams entry: they used one stream.
         bool perGrain = model["random_streams"]?.GetValue<string>() == "per-grain";
         Option(new(L.T("Random numbers"), perGrain ? L.T("One stream per grain") : L.T("One stream")), !perGrain);
@@ -331,10 +335,10 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         modelRows.Add(new(L.T("Neper input"), model["consistent_neper_export"]?.GetValue<bool>() == true ? L.T("Consistent") : L.T("As the original code")));
         // Older runs have no neper_regularization entry: they used it.
         modelRows.Add(new(L.T("Neper regularization"), model["neper_regularization"]?.GetValue<bool>() ?? true ? L.T("On (original)") : L.T("Off")));
-        foreach (var (key, label) in new[] { ("exact_cell_volume", L.T("Exact grain volumes")), ("full_precision_geometry", L.T("Full-precision geometry")), ("canonical_normal_sign", L.T("Canonical normal sign")) })
+        foreach (var (key, label, defaultOn) in new[] { ("exact_cell_volume", L.T("Exact grain volumes"), true), ("full_precision_geometry", L.T("Full-precision geometry"), false), ("canonical_normal_sign", L.T("Canonical normal sign"), false) })
         {
             bool on = model[key]!.GetValue<bool>();
-            Option(new InfoRow(label, on ? L.T("On") : L.T("Off")), !on);
+            Option(new InfoRow(label, on ? L.T("On") : L.T("Off")), on == defaultOn);
         }
         if (model["lamella_width_exponent"]?.GetValue<double>() is double alpha && alpha != 1)
             Option(new InfoRow(L.T("Width exponent α"), Num(alpha)), false);

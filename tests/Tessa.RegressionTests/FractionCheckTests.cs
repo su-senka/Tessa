@@ -53,7 +53,7 @@ public sealed class FractionCheckTests : IDisposable
         }
 
         var summary = FractionCheck.Summary(rows);
-        Assert.Equal(17, summary["twinning_grains"]!.GetValue<int>());
+        Assert.Equal(23, summary["twinning_grains"]!.GetValue<int>());
         Assert.Equal(0, summary["neper_input"]!["grains_with_skipped_segments"]!.GetValue<int>());
         Assert.Equal(0, summary["neper_input"]!["grains_with_misassigned_orientations"]!.GetValue<int>());
     }

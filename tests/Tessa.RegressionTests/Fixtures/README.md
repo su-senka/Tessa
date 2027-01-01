@@ -60,10 +60,13 @@ seeded with 42 on import), one fresh Python process per file:
 
 - `python_seed42_tiny.json` — the tiny example run through the original Python code
   (`Lamella-2.2_`, sharing the xoshiro256** RNG), seed 42.
-- `csharp_seed42_tiny.json` — `results.json` from the C# pipeline for the same run.
+- `csharp_seed42_tiny.json` — `results.json` from the C# pipeline for the same run with the
+  current defaults.
 
-`LegacyParityTests` documents the known differences between them; `EndToEndTests` requires
-the current pipeline to keep reproducing the C# file.
+`LegacyParityTests` documents the known differences between the Python file and the C# code
+run with the original model's options; `EndToEndTests` requires the current pipeline to keep
+reproducing the C# file. After an intentional change, rewrite it from that test's
+`results.json`.
 
 ## Snapshots
 

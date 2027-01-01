@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Tessa.Config;
 using Tessa.Runner;
 using Tessa.Solver;
 using Xunit;
@@ -199,6 +200,41 @@ public sealed class RunnerTests : IDisposable
 
         // Threshold for mid must be strictly between minLoc and maxLoc.
         Assert.True(mid.TwinningThreshold > 0.2 && mid.TwinningThreshold < 0.4);
+    }
+
+    [Fact]
+    public void ComputeTwinningThresholds_InnerCellsSetTheRange()
+    {
+        var tiny  = MakeCellWithVolume(0.1);
+        var small = MakeCellWithVolume(1.0);
+        var large = MakeCellWithVolume(8.0);
+        var huge  = MakeCellWithVolume(20.0);
+        small.IsInner = true;
+        large.IsInner = true;
+
+        Pipeline.ComputeTwinningThresholds([tiny, small, large, huge], minLoc: 0.4, maxLoc: 0.2);
+
+        Assert.Equal(0.4, small.TwinningThreshold, precision: 10);
+        Assert.Equal(0.2, large.TwinningThreshold, precision: 10);
+        // Boundary cells outside the inner range get the nearer extreme.
+        Assert.Equal(0.4, tiny.TwinningThreshold, precision: 12);
+        Assert.Equal(0.2, huge.TwinningThreshold, precision: 12);
+    }
+
+    [Fact]
+    public void ComputeTwinningThresholds_AllCellsSetTheRangeInTheOriginalCode()
+    {
+        var tiny  = MakeCellWithVolume(0.1);
+        var small = MakeCellWithVolume(1.0);
+        var large = MakeCellWithVolume(8.0);
+        small.IsInner = true;
+        large.IsInner = true;
+
+        Pipeline.ComputeTwinningThresholds([tiny, small, large], minLoc: 0.4, maxLoc: 0.2, ThresholdCells.All);
+
+        Assert.Equal(0.4, tiny.TwinningThreshold, precision: 10);
+        Assert.True(small.TwinningThreshold < 0.4);
+        Assert.Equal(0.2, large.TwinningThreshold, precision: 10);
     }
 
     // ── WritePlaceholderTess ─────────────────────────────────────────────────

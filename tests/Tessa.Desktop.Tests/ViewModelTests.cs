@@ -193,7 +193,7 @@ public sealed class ViewModelTests : IDisposable
         var run = Assert.Single(RunLibrary.Discover([_dir]));
         Assert.Equal("found", run.Name);
         Assert.Equal(5, run.Cells);
-        Assert.Equal(7, run.Lamellae);
+        Assert.Equal(6, run.Lamellae);
         Assert.Equal(0.2, run.MacroscopicStrain);
         Assert.True(run.IsReferenceModel);
     }
@@ -526,12 +526,20 @@ public sealed class ViewModelTests : IDisposable
         Assert.True(palette.Count > 10);
         Assert.Equal(SectionLegend.Quality, section.Legend);
 
-        // Only the worst elements: anywhere in the cube, each marked.
-        section.WorstThreshold = 10;
+        // Only the worst elements: anywhere in the cube, each marked. The threshold is the first
+        // histogram edge with elements below it.
+        int worst = 0;
+        foreach (var bin in quality["min_dihedral_histogram"]!.AsArray())
+        {
+            worst += bin!["elements"]!.GetValue<int>();
+            section.WorstThreshold = bin["to"]!.GetValue<double>();
+            if (worst > 0) break;
+        }
         section.WorstOnly = true;
-        int below10 = quality["elements_with_dihedral_below"]!["10"]!.GetValue<int>();
-        Assert.Equal(below10, section.SceneTriangles.Select(t => t.Tag).Distinct().Count());
-        Assert.Equal(below10 <= 300 ? below10 : 0, section.SceneMarkers.Count);
+        // Only the surface of the kept elements is drawn, so one enclosed by other worst
+        // elements shows no face of its own; its marker still shows it.
+        Assert.InRange(section.SceneTriangles.Select(t => t.Tag).Distinct().Count(), 1, worst);
+        Assert.Equal(worst <= 300 ? worst : 0, section.SceneMarkers.Count);
 
         // Many worst elements: no markers.
         section.WorstThreshold = 30;
