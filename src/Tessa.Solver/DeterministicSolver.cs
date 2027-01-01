@@ -301,17 +301,18 @@ internal static class DeterministicHelpers
         return new Candidate(points, width, error);
     }
 
-    // D1: upper bounds on the half-width from the Feret interval ends. Note the operator
-    // precedence of the Tessa form (inherited from python-legacy): only ξ and p_last are
-    // divided by the growth rate. Lamella-2.2 does not divide at all.
-    private static double FirstLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
+    // D1: upper bounds on the common half-width w from the Feret interval ends. The end
+    // lamellae have half-widths θ₀·w and θ_last·w, so keeping them ξ from the ends needs
+    // w ≤ (p0 − a − ξ)/θ₀ and w ≤ (b − ξ − p_last)/θ_last. Lamella-2.2 does not divide by
+    // the growth rates, so with θ > 1 its end lamellae can come closer than ξ.
+    internal static double FirstLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
         rules == PlacementRules.Tessa
-            ? points[0] - cell.A - cell.MinDistanceFromEndpoints / cell.GrowthRates[0]
+            ? (points[0] - cell.A - cell.MinDistanceFromEndpoints) / cell.GrowthRates[0]
             : points[0] - cell.A - cell.MinDistanceFromEndpoints;
 
-    private static double LastLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
+    internal static double LastLamellaBound(Cell cell, List<double> points, PlacementRules rules) =>
         rules == PlacementRules.Tessa
-            ? cell.B - cell.MinDistanceFromEndpoints - points[^1] / cell.GrowthRates[^1]
+            ? (cell.B - cell.MinDistanceFromEndpoints - points[^1]) / cell.GrowthRates[points.Count - 1]
             : cell.B - cell.MinDistanceFromEndpoints - points[^1];
 
     // ── Private utilities ────────────────────────────────────────────────────
