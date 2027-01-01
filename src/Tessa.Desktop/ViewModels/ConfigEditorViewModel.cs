@@ -275,7 +275,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             F("use_moving_average", L.T("Average over neighbours"), FieldKind.Toggle),
         ]));
         Sections.Add(new ConfigSection(L.T("Model"),
-            L.T("Off by default: the reference model. Changes are recorded in run.json."),
+            L.T("The defaults are the reference model. Changes are recorded in run.json."),
         [
             F("model.exact_cell_volume", L.T("Exact grain volumes"), FieldKind.Toggle, L.T("Use voro++'s exact volume and all 101 volume-function samples.")),
             F("model.full_precision_geometry", L.T("Full-precision geometry"), FieldKind.Toggle, L.T("Don't round Feret values to 6 significant digits.")),

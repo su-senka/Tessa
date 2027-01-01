@@ -66,7 +66,7 @@
   "Sample direction v": "Směr ve vzorku v",
   "Average over neighbours": "Průměrovat přes sousedy",
   "Model": "Model",
-  "Off by default: the reference model. Changes are recorded in run.json.": "Ve výchozím stavu vypnuto: referenční model. Změny se zapíší do run.json.",
+  "The defaults are the reference model. Changes are recorded in run.json.": "Výchozí hodnoty dávají referenční model. Změny se zapíší do run.json.",
   "Exact grain volumes": "Přesné objemy zrn",
   "Use voro++'s exact volume and all 101 volume-function samples.": "Použít přesný objem z voro++ a všech 101 vzorků objemové funkce.",
   "Full-precision geometry": "Geometrie v plné přesnosti",

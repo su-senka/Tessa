@@ -39,10 +39,10 @@ internal sealed record SimulationInputs(
 
 public static class Pipeline
 {
-    // Number of volume-function samples per cell the reference model uses. voro++ produces
-    // FeretGeometry.DefaultSamples + 1 = 101 values (k = 0..100); like the original code
-    // (FERET_PARTITION_NUMBER), the model keeps the first 100, so a cell's "volume" is the
-    // sample at k = 99. ModelOptions.ExactCellVolume uses all 101 and the exact volume.
+    // Number of volume-function samples per cell the original code used. voro++ produces
+    // FeretGeometry.DefaultSamples + 1 = 101 values (k = 0..100); with ExactCellVolume off,
+    // like the original code (FERET_PARTITION_NUMBER), the model keeps the first 100, so a
+    // cell's "volume" is the sample at k = 99. The default uses all 101 and the exact volume.
     private const int FeretPartitionNumber = 100;
 
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };

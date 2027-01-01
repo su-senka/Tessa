@@ -224,17 +224,26 @@ public class ConfigTests
     }
 
     [Fact]
+    public void PaperModelIsTheDefault()
+    {
+        var model = ConfigLoader.FromMapping(TinyConfigMinimal(), TinyDir()).Model;
+        Assert.True(model.ExactCellVolume);
+        Assert.Equal(ThresholdCells.Inner, model.ThresholdCells);
+        Assert.True(model.IsReferenceModel);
+    }
+
+    [Fact]
     public void ModelOptionsAreParsed()
     {
         var cfg = TinyConfigMinimal();
         cfg["model"] = System.Text.Json.JsonElement.Parse("""
-            { "exact_cell_volume": true, "full_precision_geometry": true,
+            { "exact_cell_volume": false, "full_precision_geometry": true,
               "canonical_normal_sign": true, "twin_variant_order": "lamella-2.2", "placement_rules": "lamella-2.2",
               "threshold_cells": "all", "random_streams": "per-grain", "consistent_neper_export": true,
               "neper_regularization": true }
             """);
         var model = ConfigLoader.FromMapping(cfg, TinyDir()).Model;
-        Assert.True(model.ExactCellVolume);
+        Assert.False(model.ExactCellVolume);
         Assert.True(model.FullPrecisionGeometry);
         Assert.True(model.CanonicalNormalSign);
         Assert.Equal(TwinVariantOrder.Lamella22, model.TwinVariantOrder);

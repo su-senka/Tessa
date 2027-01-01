@@ -23,6 +23,7 @@ public class LegacyParityTests
     // The options that give the original code's model (the Tessa defaults follow the paper).
     private static readonly ModelOptions OriginalCode = new()
     {
+        ExactCellVolume = false,
         PlacementRules = PlacementRules.Lamella22,
         ThresholdCells = ThresholdCells.All,
     };

@@ -526,14 +526,20 @@ public sealed class ViewModelTests : IDisposable
         Assert.True(palette.Count > 10);
         Assert.Equal(SectionLegend.Quality, section.Legend);
 
-        // Only the worst elements: anywhere in the cube, each marked.
-        section.WorstThreshold = 10;
+        // Only the worst elements: anywhere in the cube, each marked. The threshold is the first
+        // histogram edge with elements below it.
+        int worst = 0;
+        foreach (var bin in quality["min_dihedral_histogram"]!.AsArray())
+        {
+            worst += bin!["elements"]!.GetValue<int>();
+            section.WorstThreshold = bin["to"]!.GetValue<double>();
+            if (worst > 0) break;
+        }
         section.WorstOnly = true;
-        int below10 = quality["elements_with_dihedral_below"]!["10"]!.GetValue<int>();
         // Only the surface of the kept elements is drawn, so one enclosed by other worst
         // elements shows no face of its own; its marker still shows it.
-        Assert.InRange(section.SceneTriangles.Select(t => t.Tag).Distinct().Count(), 1, below10);
-        Assert.Equal(below10 <= 300 ? below10 : 0, section.SceneMarkers.Count);
+        Assert.InRange(section.SceneTriangles.Select(t => t.Tag).Distinct().Count(), 1, worst);
+        Assert.Equal(worst <= 300 ? worst : 0, section.SceneMarkers.Count);
 
         // Many worst elements: no markers.
         section.WorstThreshold = 30;

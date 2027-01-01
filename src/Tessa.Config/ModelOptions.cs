@@ -5,16 +5,16 @@ namespace Tessa.Config;
 // non-default choice is recorded in the run manifest (run.json).
 //
 // Config: an optional "model" object, e.g.
-//   "model": { "exact_cell_volume": true, "canonical_normal_sign": true }
+//   "model": { "exact_cell_volume": false, "canonical_normal_sign": true }
 public sealed record ModelOptions
 {
     public static ModelOptions Default { get; } = new();
 
-    // S1. By default a cell's volume is the volume-function sample at 99 % of its Feret
-    // interval and the 100 kept samples are treated as spanning the whole interval (the
-    // original code read 100 of the 101 samples). When set, all 101 samples are used and the
-    // cell volume is the exact voro++ volume.
-    public bool ExactCellVolume { get; init; }
+    // S1. By default all 101 volume-function samples are used and the cell volume is the exact
+    // voro++ volume. Off reproduces the original code, which read 100 of the 101 samples,
+    // treated them as spanning the whole Feret interval (lamella volumes about 1 % small) and
+    // took the sample at 99 % of the interval as the cell volume.
+    public bool ExactCellVolume { get; init; } = true;
 
     // Which grains give V_min and V_max of the Hall–Petch twinning threshold. Inner (default):
     // the inner grains, the ones that may twin, as in the paper (V_min = 0.0005 there). All:

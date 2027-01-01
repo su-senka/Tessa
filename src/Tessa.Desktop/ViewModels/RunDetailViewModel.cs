@@ -335,10 +335,10 @@ public sealed partial class RunDetailViewModel : ObservableObject, IPage
         modelRows.Add(new(L.T("Neper input"), model["consistent_neper_export"]?.GetValue<bool>() == true ? L.T("Consistent") : L.T("As the original code")));
         // Older runs have no neper_regularization entry: they used it.
         modelRows.Add(new(L.T("Neper regularization"), model["neper_regularization"]?.GetValue<bool>() ?? true ? L.T("On (original)") : L.T("Off")));
-        foreach (var (key, label) in new[] { ("exact_cell_volume", L.T("Exact grain volumes")), ("full_precision_geometry", L.T("Full-precision geometry")), ("canonical_normal_sign", L.T("Canonical normal sign")) })
+        foreach (var (key, label, defaultOn) in new[] { ("exact_cell_volume", L.T("Exact grain volumes"), true), ("full_precision_geometry", L.T("Full-precision geometry"), false), ("canonical_normal_sign", L.T("Canonical normal sign"), false) })
         {
             bool on = model[key]!.GetValue<bool>();
-            Option(new InfoRow(label, on ? L.T("On") : L.T("Off")), !on);
+            Option(new InfoRow(label, on ? L.T("On") : L.T("Off")), on == defaultOn);
         }
         if (model["lamella_width_exponent"]?.GetValue<double>() is double alpha && alpha != 1)
             Option(new InfoRow(L.T("Width exponent α"), Num(alpha)), false);
